@@ -221,13 +221,9 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       event.preventDefault();const button=event.submitter;button.disabled=true;
       const rate=Number($('rateValue').value), source=$('rateSource').value.trim(), captured=new Date($('rateDate').value).toISOString();
       if(!(rate>0)||!source){$('rateMessage').innerHTML=note('أدخل سعراً موجباً ومصدراً واضحاً.','error');button.disabled=false;return;}
-      const created=await supabase.from('exchange_rates').insert({base_currency:'USD',quote_currency:'SYP',rate,source,captured_at:captured,is_active:false,is_demo:false}).select('id').single();
-      if(created.error){$('rateMessage').innerHTML=note(created.error.message,'error');button.disabled=false;return;}
-      const disabled=await supabase.from('exchange_rates').update({is_active:false}).eq('base_currency','USD').eq('quote_currency','SYP').eq('is_active',true).eq('is_demo',false);
-      if(disabled.error){$('rateMessage').innerHTML=note('تم تسجيل السعر الجديد لكنه لم يفعل لأن تعطيل السعر السابق فشل: '+disabled.error.message,'error');button.disabled=false;return;}
-      const enabled=await supabase.from('exchange_rates').update({is_active:true}).eq('id',created.data.id);
-      $('rateMessage').innerHTML=note(enabled.error?.message||'تم اعتماد سعر الصرف الجديد.',''+(enabled.error?'error':'ok'));button.disabled=false;
-      if(!enabled.error)renderTab('rates');
+      const saved=await supabase.rpc('admin_set_usd_syp_rate',{p_rate:rate,p_source:source,p_captured_at:captured});
+      $('rateMessage').innerHTML=note(saved.error?.message||'تم اعتماد سعر الصرف الجديد.',''+(saved.error?'error':'ok'));button.disabled=false;
+      if(!saved.error)renderTab('rates');
     });
     target.innerHTML+=shell('سجل أسعار الصرف','السجلات التجريبية لا تدخل في حساب أسعار التجار.',
       rates.data.length?'<div class="dash-list">'+rates.data.map(item=>'<div class="dash-row"><div><strong>1 USD = '+Number(item.rate).toLocaleString('en-US')+' SYP</strong><div class="muted">'+esc(item.source)+' · '+dateText(item.captured_at)+'</div></div><span class="tag">'+(item.is_demo?'تجريبي':item.is_active?'نشط':'غير نشط')+'</span></div>').join('')+'</div>':'<div class="empty">لا توجد سجلات لأسعار الصرف.</div>');
