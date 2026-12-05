@@ -65,6 +65,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
         if (tab==='shops') return await adminShops(target);
         if (tab==='categories') return await adminTaxonomy(target);
       }
+      if (role==='customer' && tab==='overview') return await customerOverview(target);
       if (role==='merchant') {
         if (tab==='overview') return await merchantOverview(target);
         if (tab==='shops') return await merchantShops(target);
@@ -91,6 +92,17 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       button.disabled=false;
       if(!result.error) await refreshUser();
     });
+  }
+
+  async function customerOverview(target) {
+    const requests=await query(supabase.from('product_requests').select('id,status').eq('requested_by',session().user.id));
+    const pending=requests.data.filter(item=>item.status==='pending').length;
+    const approved=requests.data.filter(item=>item.status==='approved').length;
+    target.innerHTML=shell('مرحباً '+esc(profile()?.display_name||session().user.email),'هذه مساحتك الشخصية في جوال سوريا.',
+      stats([stat(requests.data.length,'إجمالي طلباتي'),stat(pending,'قيد المراجعة'),stat(approved,'تمت الموافقة')])+
+      '<div class="dash-actions"><button class="btn" id="customerNewRequest">طلب إضافة منتج</button><button class="btn ghost" id="customerProfile">تعديل الملف الشخصي</button></div>'+
+      '<p class="muted">يمكنك تصفح المنتجات والمتاجر دون الحاجة إلى تسجيل الدخول، واستخدام هذه اللوحة لإدارة بياناتك وطلباتك.</p>');
+    $('customerNewRequest').onclick=()=>selectTab('requests');$('customerProfile').onclick=()=>selectTab('profile');
   }
 
   async function userRequests(target,isMerchant) {
