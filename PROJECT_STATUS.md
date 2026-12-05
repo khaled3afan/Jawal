@@ -8,7 +8,8 @@
 - المستودع: https://github.com/khaled3afan/Jawal
 - الفرع الرئيسي: `main`
 - واجهة الويب المنشورة: https://jawwal-syria.netlify.app
-- منصة الاستضافة: Netlify
+- الاستضافة الحالية: Netlify (ستبقى النسخة المنشورة كما هي حتى نجاح التحقق من GitHub Pages).
+- الاستضافة المستهدفة: GitHub Pages من المجلد `site` عبر GitHub Actions؛ الإعداد أُضيف لكن Pages لم يُفعّل بعد.
 - قاعدة البيانات والمصادقة: Supabase
 - مشروع Supabase: `jawwal-syria`
 - Project ID: `xcgyliicitfyersrkgza`
@@ -74,8 +75,20 @@
 - Production URL: https://jawwal-syria.netlify.app
 - إعداد البناء: publish = `site`
 - آخر نشر مؤكد في سجل المشروع: Deploy ID `6b13668798d6e45aa6663198`، الحالة `ready` بتاريخ 2026-12-05.
-- النشر التلقائي من GitHub إلى Netlify مفعل.
+- النشر التلقائي من GitHub إلى Netlify كان مفعلاً؛ لا تعتمد على Netlify للإصدارات الجديدة بعد توقف نشر الإنتاج بسبب حدود الرصيد.
+- لا تحذف إعداد Netlify أو الموقع المنشور قبل التحقق من GitHub Pages واستقرار تسجيل الدخول.
 - نجاح النشر لا يثبت وحده سلامة جميع وظائف الواجهة؛ يلزم اختبار المتصفح.
+
+### GitHub Pages
+- المستودع عام (`khaled3afan/Jawal`) والفرع الافتراضي `main`؛ GitHub API أظهر أن Pages غير مفعّل حالياً (`has_pages=false`) وقت بدء النقل.
+- عنوان Project Pages المتوقع: `https://khaled3afan.github.io/Jawal/`.
+- Workflow: `.github/workflows/deploy-pages.yml` ينشر محتويات `site/` عند تغييراتها على `main` أو عند التشغيل اليدوي.
+- أضيف `site/.nojekyll` لتعطيل معالجة Jekyll.
+- يلزم من إعدادات المستودع: Settings → Pages → Build and deployment → Source → GitHub Actions. بعد ذلك يجب التحقق من نجاح Workflow وفتح رابط الموقع.
+- `site/_headers` إعداد خاص بـ Netlify ولن يطبق GitHub Pages رؤوسه؛ لا تعتمد على هذه الرؤوس بعد الانتقال.
+- يلزم إضافة عنوان تأكيد البريد `https://khaled3afan.github.io/Jawal/` إلى قائمة Redirect URLs في Supabase Auth قبل اختبار التسجيل/تأكيد البريد على Pages، مع الإبقاء على روابط التطوير الحالية.
+- تم تعديل `emailRedirectTo` في `site/index.html` ليستخدم مسار المجلد الحالي (`new URL('./', window.location.href)`) حتى لا يعيد المستخدم إلى جذر `github.io` خارج `/Jawal/`.
+- حالة النقل: إعداد الملفات محفوظ في GitHub؛ Pages لم يُفعّل بعد، ولم يُختبر النشر أو تدفق Auth على النطاق الجديد.
 
 ### Supabase
 - Project ID: `xcgyliicitfyersrkgza`
@@ -292,3 +305,14 @@ Enums التي ظهرت في التدقيق:
 - الملفات المتأثرة: `site/index.html`, `site/dashboards.js`, `supabase/migrations/20261205090000_add_current_admin_check_rpc.sql`.
 - التحقق: تم فحص بناء JavaScript syntax للوحدة الجديدة وجسم سكربت الصفحة ونجحا بعد إضافة صفحة ملخص المستخدم. نجحت migrations وفحوص RPC وصلاحيات EXECUTE. نشر Netlify للالتزام `98b8d7d7d13a7b4c28723b84a4383c396036a632` أصبح `ready` بعد إضافة RPC الذري لسعر الصرف وربطه بالواجهة. لم يتم بعد اختبار واجهات اللوحات من متصفح بجلسات فعلية لكل دور؛ يلزم اختبار قبول منفصل للمستخدم والتاجر والمدير، خصوصاً اعتماد طلب المنتج وتفعيل سعر الصرف.
 - حدود التنفيذ الحالية: لا توجد إدارة فروع مستقلة أو اشتراكات أو تقييمات؛ إدارة المتجر الحالية تخص بيانات المتجر الأساسية. إضافة منتج من مراجعة الطلب تعتمد المنتج فوراً، بينما التكرارات تحتاج مراجعة بشرية من المدير قبل الاعتماد.
+
+
+### 2026-12-05 — بدء الانتقال من Netlify إلى GitHub Pages
+- تم التحقق من أن المستودع عام، وأن GitHub Pages غير مفعّل قبل هذه الخطوة (has_pages=false).
+- أُضيف Workflow للنشر من المجلد site/: .github/workflows/deploy-pages.yml باستخدام GitHub Actions Pages.
+- أُضيف site/.nojekyll لتقديم الملفات الثابتة كما هي.
+- عُدّل مسار إعادة توجيه تأكيد البريد في site/index.html ليحافظ على مسار Project Pages الفرعي /Jawal/ بدلاً من إعادة التوجيه إلى جذر نطاق المستخدم.
+- commits: workflow 0f072d3f131ad249dfc19749a38aff1a9ee3be39، nojekyll bc1124c39e60e265a34ead430d3a69ec37e95845، تعديل رابط التأكيد 4f848f21e5f185a5208b962929b2c1d4d8536d72.
+- لم يتم تعطيل Netlify أو حذف إعداداته؛ سيبقى الموقع الحالي متاحاً إلى أن ينجح النشر الجديد واختبار الوظائف.
+- الخطوة المعلقة: تفعيل GitHub Pages من Settings → Pages → Source: GitHub Actions، ثم إضافة Redirect URL في Supabase Auth، وتشغيل Workflow والتحقق من الموقع وتسجيل الدخول/تأكيد البريد.
+- حالة التحقق: ملفات إعداد النشر committed؛ لا يوجد حتى الآن نشر GitHub Pages ناجح، ولا يجوز اعتبار النقل مكتملاً.
