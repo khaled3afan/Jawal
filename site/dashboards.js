@@ -142,27 +142,69 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
   async function merchantShops(target) {
     const [govs,shops]=await Promise.all([
       query(supabase.from('governorates').select('id,name_ar').order('name_ar')),
-      query(supabase.from('shops').select('id,name,description,address,governorate_id,status,is_verified,created_at').eq('owner_id',session().user.id).order('created_at',{ascending:false}))
+      query(supabase.from('shops').select('id,name,description,address,city,area,governorate_id,status,is_verified,created_at').eq('owner_id',session().user.id).order('created_at',{ascending:false}))
     ]);
-    target.innerHTML=shell('إضافة متجر جديد','يمكن للحساب التجاري إدارة أكثر من متجر.',
+    let map=null, pickerTarget=null;
+    const pickerHtml='<div id="shopLocationPicker" class="shop-location-picker hidden"><div class="shop-map-toolbar"><strong>حرّك الخريطة حتى يصبح المؤشر فوق موقع المتجر</strong><span id="shopMapCoordinates" class="muted">لم يتم تحديد الموقع</span></div><div id="shopMapStage" class="shop-map-stage"><div id="shopLocationMap"></div><div class="shop-map-center-pin" aria-hidden="true">📍</div></div><div class="shop-map-actions"><button type="button" class="btn ghost" id="shopUseGps">تحديد موقعي الحالي</button><button type="button" class="btn" id="shopConfirmLocation">تأكيد هذا الموقع</button><button type="button" class="btn outline" id="shopCancelLocation">إلغاء</button></div><div id="shopMapMessage" class="muted"></div></div>';
+    const closePicker=()=>{if(map){map.remove();map=null;}$('shopLocationPicker')?.classList.add('hidden');pickerTarget=null;};
+    function openPicker(latId,lngId,statusId){
+      if(!window.L){$('shopLocationPicker').classList.remove('hidden');$('shopMapMessage').textContent='تعذر تحميل الخريطة. تحقق من اتصال الإنترنت ثم أعد المحاولة.';return;}
+      pickerTarget={latId,lngId,statusId};$('shopLocationPicker').classList.remove('hidden');
+      if(map){map.remove();map=null;}
+      const lat=Number($(latId).value),lng=Number($(lngId).value),hasPoint=$(latId).value!==''&&$(lngId).value!==''&&Number.isFinite(lat)&&Number.isFinite(lng);
+      map=window.L.map('shopLocationMap').setView(hasPoint?[lat,lng]:[34.8,38.9],hasPoint?16:6);
+      window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(map);
+      const updateCoords=()=>{const p=map.getCenter();$('shopMapCoordinates').textContent='خط العرض: '+p.lat.toFixed(6)+' · خط الطول: '+p.lng.toFixed(6);};
+      map.on('move',updateCoords);map.on('moveend',updateCoords);map.on('click',e=>map.panTo(e.latlng));updateCoords();
+      $('shopMapMessage').textContent='يمكنك تحريك الخريطة أو استخدام GPS، ثم تأكيد الموقع.';
+      setTimeout(()=>map&&map.invalidateSize(),120);
+    }
+    target.innerHTML=shell('إضافة متجر جديد','يمكن للحساب التجاري إنشاء عدة متاجر. يلزم تأكيد موقع كل متجر على الخريطة قبل الحفظ.',
       '<form id="newShop" class="formgrid">'+field('اسم المتجر','msName','text','','required')+
       '<div><label class="label">المحافظة</label><select class="field" id="msGov" required><option value="">اختر المحافظة</option>'+options(govs.data||[],'id','name_ar')+'</select></div>'+
-      '<div class="full">'+field('العنوان التفصيلي','msAddress')+'</div><div class="full"><label class="label">وصف المتجر</label><textarea class="field" id="msDescription" rows="2"></textarea></div><div class="full"><button class="btn">إنشاء المتجر</button><span id="msMessage"></span></div></form>');
+      field('المدينة','msCity','text','','required')+field('المنطقة / الحي','msArea')+
+      '<div class="full">'+field('العنوان التفصيلي / الشارع','msAddress','text','','required')+'</div>'+
+      '<div class="full"><label class="label">موقع المتجر على الخريطة <span class="tag">مطلوب</span></label><input type="hidden" id="msLat"><input type="hidden" id="msLng"><button type="button" class="btn ghost" id="msPickLocation">اختيار الموقع من الخريطة</button><div id="msLocationStatus" class="muted">لم يتم تأكيد موقع المتجر بعد.</div></div>'+
+      '<div class="full"><label class="label">وصف المتجر</label><textarea class="field" id="msDescription" rows="2"></textarea></div><div class="full"><button class="btn">إنشاء المتجر</button><span id="msMessage"></span></div></form>')+
+      pickerHtml+
+      shell('متاجري','تعديل معلومات المتجر الأساسية وموقع كل فرع. حالة التوثيق والتفعيل يحددها المدير.',
+      shops.data.length?'<div class="dash-list">'+shops.data.map(shop=>'<form class="dash-row shop-edit" data-shop="'+shop.id+'"><div class="shop-edit-fields">'+field('اسم المتجر','sn'+shop.id,'text',shop.name,'required')+
+      '<div><label class="label">المحافظة</label><select class="field" id="sg'+shop.id+'">'+options(govs.data||[],'id','name_ar',shop.governorate_id)+'</select></div>'+
+      field('المدينة','sc'+shop.id,'text',shop.city||'','required')+field('المنطقة / الحي','sar'+shop.id,'text',shop.area||'')+
+      field('العنوان التفصيلي','sa'+shop.id,'text',shop.address||'','required')+
+      '<div class="full"><label class="label">إحداثيات الموقع</label><input type="hidden" id="slat'+shop.id+'"><input type="hidden" id="slng'+shop.id+'"><button type="button" class="btn ghost" data-pick-location data-lat="slat'+shop.id+'" data-lng="slng'+shop.id+'" data-status="sstatus'+shop.id+'">تحديد / تحديث الموقع من الخريطة</button><div class="muted" id="sstatus'+shop.id+'">يمكنك اختيار الموقع لتحديث إحداثيات المتجر.</div></div>'+
+      '<div class="full muted">الحالة: '+statusText(shop.status)+' · '+(shop.is_verified?'موثق':'غير موثق')+'</div><div class="full"><label class="label">الوصف</label><textarea class="field" id="sd'+shop.id+'" rows="2">'+esc(shop.description||'')+'</textarea></div></div><div><button class="btn ghost">حفظ التعديلات</button></div></form>').join('')+'</div>':'<div class="empty">لم تنشئ متجراً بعد.</div>'));
+    $('msPickLocation').addEventListener('click',()=>openPicker('msLat','msLng','msLocationStatus'));
+    target.querySelectorAll('[data-pick-location]').forEach(button=>button.addEventListener('click',()=>openPicker(button.dataset.lat,button.dataset.lng,button.dataset.status)));
+    $('shopUseGps').addEventListener('click',()=>{
+      if(!navigator.geolocation){$('shopMapMessage').textContent='المتصفح لا يدعم تحديد الموقع.';return;}
+      $('shopMapMessage').textContent='جارٍ تحديد موقعك…';
+      navigator.geolocation.getCurrentPosition(position=>{if(map){map.setView([position.coords.latitude,position.coords.longitude],17);$('shopMapMessage').textContent='تم تحديد موقعك. حرّك الخريطة قليلاً إذا لزم ثم أكد الموقع.';}},error=>{$('shopMapMessage').textContent=error.code===1?'لم تسمح للمتصفح بالوصول إلى موقعك. يمكنك اختيار الموقع يدوياً.':'تعذر تحديد الموقع حالياً. اختره يدوياً من الخريطة.';},{enableHighAccuracy:true,timeout:15000,maximumAge:60000});
+    });
+    $('shopConfirmLocation').addEventListener('click',()=>{
+      if(!map||!pickerTarget){$('shopMapMessage').textContent='اختر موقعاً من الخريطة أولاً.';return;}
+      const point=map.getCenter();$(pickerTarget.latId).value=point.lat.toFixed(7);$(pickerTarget.lngId).value=point.lng.toFixed(7);
+      $(pickerTarget.statusId).textContent='تم تأكيد الموقع: '+point.lat.toFixed(5)+', '+point.lng.toFixed(5);closePicker();
+    });
+    $('shopCancelLocation').addEventListener('click',closePicker);
     $('newShop').addEventListener('submit',async event=>{
       event.preventDefault();const button=event.submitter;button.disabled=true;
-      const result=await supabase.from('shops').insert({owner_id:session().user.id,name:$('msName').value.trim(),governorate_id:Number($('msGov').value),address:$('msAddress').value.trim()||null,description:$('msDescription').value.trim()||null}).select('id').single();
-      $('msMessage').innerHTML=note(result.error?.message||'تم إنشاء المتجر.',''+(result.error?'error':'ok'));button.disabled=false;
-      if(!result.error)renderTab('shops');
+      const lat=Number($('msLat').value),lng=Number($('msLng').value);
+      if($('msLat').value===''||$('msLng').value===''||!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180){
+        $('msMessage').innerHTML=note('يجب تحديد موقع المتجر وتأكيده على الخريطة قبل الإنشاء.','error');button.disabled=false;return;
+      }
+      const result=await supabase.from('shops').insert({owner_id:session().user.id,name:$('msName').value.trim(),governorate_id:Number($('msGov').value),city:$('msCity').value.trim(),area:$('msArea').value.trim()||null,address:$('msAddress').value.trim(),location:'SRID=4326;POINT('+lng+' '+lat+')',description:$('msDescription').value.trim()||null}).select('id').single();
+      $('msMessage').innerHTML=note(result.error?.message||'تم إنشاء المتجر وحفظ موقعه الجغرافي.',''+(result.error?'error':'ok'));button.disabled=false;
+      if(!result.error){closePicker();renderTab('shops');}
     });
-    target.innerHTML+=shell('متاجري','تعديل معلومات المتجر الأساسية. حالة التوثيق والتفعيل يحددها المدير.',
-      shops.data.length?'<div class="dash-list">'+shops.data.map(shop=>'<form class="dash-row shop-edit" data-shop="'+shop.id+'"><div class="shop-edit-fields">'+field('اسم المتجر','sn'+shop.id,'text',shop.name,'required')+field('العنوان','sa'+shop.id,'text',shop.address||'')+'<div><label class="label">المحافظة</label><select class="field" id="sg'+shop.id+'">'+options(govs.data||[],'id','name_ar',shop.governorate_id)+'</select></div><div class="muted">الحالة: '+statusText(shop.status)+' · '+(shop.is_verified?'موثق':'غير موثق')+'</div><div class="full"><label class="label">الوصف</label><textarea class="field" id="sd'+shop.id+'" rows="2">'+esc(shop.description||'')+'</textarea></div></div><div><button class="btn ghost">حفظ</button></div></form>').join('')+'</div>':'<div class="empty">لم تضف أي متجر بعد.</div>');
     target.querySelectorAll('.shop-edit').forEach(form=>form.addEventListener('submit',async event=>{
-      event.preventDefault();const id=form.dataset.shop;
-      const result=await supabase.from('shops').update({name:$('sn'+id).value.trim(),address:$('sa'+id).value.trim()||null,governorate_id:Number($('sg'+id).value),description:$('sd'+id).value.trim()||null}).eq('id',id);
+      event.preventDefault();const id=form.dataset.shop,latValue=$('slat'+id).value,lngValue=$('slng'+id).value;
+      const patch={name:$('sn'+id).value.trim(),address:$('sa'+id).value.trim(),city:$('sc'+id).value.trim(),area:$('sar'+id).value.trim()||null,governorate_id:Number($('sg'+id).value),description:$('sd'+id).value.trim()||null};
+      if(latValue!==''&&lngValue!==''){const lat=Number(latValue),lng=Number(lngValue);if(!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180){alert('إحداثيات الموقع غير صحيحة.');return;}patch.location='SRID=4326;POINT('+lng+' '+lat+')';}
+      const result=await supabase.from('shops').update(patch).eq('id',id);
       if(result.error)alert(result.error.message);else alert('تم تحديث بيانات المتجر.');
     }));
   }
-
   async function merchantOffers(target) {
     const [shops,products,offers]=await Promise.all([
       query(supabase.from('shops').select('id,name').eq('owner_id',session().user.id).order('name')),
