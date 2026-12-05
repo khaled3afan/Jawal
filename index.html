@@ -83,7 +83,7 @@ if(tab==='requests'){const [g,rr]=await Promise.all([supabase.from('categories')
 function modal(title,content){$('modalRoot').innerHTML='<div class="modalback" id="modalBack"><div class="modal"><div class="modalhead"><h2>'+esc(title)+'</h2><button class="close" id="modalClose">×</button></div>'+content+'</div></div>';$('modalClose').addEventListener('click',()=> $('modalRoot').innerHTML='');$('modalBack').addEventListener('click',e=>{if(e.target.id==='modalBack')$('modalRoot').innerHTML='';});}
 $('searchBtn').addEventListener('click',doSearch);$('searchInput').addEventListener('keydown',e=>{if(e.key==='Enter')doSearch();});
 function doSearch(){const q=$('searchInput').value.trim().toLowerCase();const filtered=products.filter(p=>(!currentCategory||p.category_id===currentCategory)&&(!q||[p.name,p.model,p.description,p.brands?.name].filter(Boolean).join(' ').toLowerCase().includes(q)));$('productsHeading').textContent=q?'نتائج البحث':'أحدث المنتجات';renderProducts(filtered);}
-supabase.auth.onAuthStateChange(async(_event,s)=>{session=s;if(s){await refreshUser();}nav();});
+supabase.auth.onAuthStateChange((_event,s)=>{session=s;nav();});
 (async()=>{await refreshUser();nav();await loadHome();if(session)show('homeView');})();
 </script>
 </body></html>
