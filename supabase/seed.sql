@@ -52,10 +52,10 @@ UPDATE public.profiles SET display_name = CASE
  ELSE display_name END
 WHERE id IN ('158fec4d-5c5d-447f-889a-f658c3af86c1','38b0bbe1-b466-45e0-8d35-87797c31625f');
 
-INSERT INTO public.shops (id,owner_id,name,description,governorate_id,address,opening_hours) VALUES
-('50000000-0000-4000-8000-000000000001','158fec4d-5c5d-447f-889a-f658c3af86c1','متجر جوال سوريا التجريبي - حلب','فرع تجريبي. جميع البيانات افتراضية.',3,'حلب - عنوان تجريبي غير حقيقي','{"sunday":"09:00-20:00","monday":"09:00-20:00","tuesday":"09:00-20:00","wednesday":"09:00-20:00","thursday":"09:00-20:00","friday":"closed","saturday":"09:00-20:00"}'::jsonb),
-('50000000-0000-4000-8000-000000000002','158fec4d-5c5d-447f-889a-f658c3af86c1','متجر جوال سوريا التجريبي - دمشق','فرع تجريبي. العنوان والأسعار غير حقيقية.',1,'دمشق - عنوان تجريبي غير حقيقي','{"sunday":"10:00-19:00","monday":"10:00-19:00","tuesday":"10:00-19:00","wednesday":"10:00-19:00","thursday":"10:00-19:00","friday":"closed","saturday":"10:00-19:00"}'::jsonb),
-('50000000-0000-4000-8000-000000000003','158fec4d-5c5d-447f-889a-f658c3af86c1','متجر جوال سوريا التجريبي - حمص','فرع تجريبي. البيانات افتراضية.',4,'حمص - عنوان تجريبي غير حقيقي','{"sunday":"09:00-18:00","monday":"09:00-18:00","tuesday":"09:00-18:00","wednesday":"09:00-18:00","thursday":"09:00-18:00","friday":"closed","saturday":"09:00-18:00"}'::jsonb)
+INSERT INTO public.shops (id,owner_id,name,description,governorate_id,address,opening_hours,is_demo) VALUES
+('50000000-0000-4000-8000-000000000001','158fec4d-5c5d-447f-889a-f658c3af86c1','متجر جوال سوريا التجريبي - حلب','فرع تجريبي. جميع البيانات افتراضية.',3,'حلب - عنوان تجريبي غير حقيقي','{"sunday":"09:00-20:00","monday":"09:00-20:00","tuesday":"09:00-20:00","wednesday":"09:00-20:00","thursday":"09:00-20:00","friday":"closed","saturday":"09:00-20:00"}'::jsonb,true),
+('50000000-0000-4000-8000-000000000002','158fec4d-5c5d-447f-889a-f658c3af86c1','متجر جوال سوريا التجريبي - دمشق','فرع تجريبي. العنوان والأسعار غير حقيقية.',1,'دمشق - عنوان تجريبي غير حقيقي','{"sunday":"10:00-19:00","monday":"10:00-19:00","tuesday":"10:00-19:00","wednesday":"10:00-19:00","thursday":"10:00-19:00","friday":"closed","saturday":"10:00-19:00"}'::jsonb,true),
+('50000000-0000-4000-8000-000000000003','158fec4d-5c5d-447f-889a-f658c3af86c1','متجر جوال سوريا التجريبي - حمص','فرع تجريبي. البيانات افتراضية.',4,'حمص - عنوان تجريبي غير حقيقي','{"sunday":"09:00-18:00","monday":"09:00-18:00","tuesday":"09:00-18:00","wednesday":"09:00-18:00","thursday":"09:00-18:00","friday":"closed","saturday":"09:00-18:00"}'::jsonb,true)
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO public.shop_contacts (id,shop_id,type,value,is_primary) VALUES
