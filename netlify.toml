@@ -1,1 +1,2 @@
-[build]\n  publish = "site"\n
+[build]
+  publish = "site"
