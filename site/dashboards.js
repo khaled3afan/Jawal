@@ -142,7 +142,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
   async function merchantShops(target) {
     const [govs,shops]=await Promise.all([
       query(supabase.from('governorates').select('id,name_ar').order('name_ar')),
-      query(supabase.from('shops').select('id,name,description,address,city,area,governorate_id,status,is_verified,created_at').eq('owner_id',session().user.id).order('created_at',{ascending:false}))
+      query(supabase.from('shops').select('id,name,description,address,city,area,location,governorate_id,status,is_verified,created_at').eq('owner_id',session().user.id).order('created_at',{ascending:false}))
     ]);
     let map=null, pickerTarget=null;
     const pickerHtml='<div id="shopLocationPicker" class="shop-location-picker hidden"><div class="shop-map-toolbar"><strong>حرّك الخريطة حتى يصبح المؤشر فوق موقع المتجر</strong><span id="shopMapCoordinates" class="muted">لم يتم تحديد الموقع</span></div><div id="shopMapStage" class="shop-map-stage"><div id="shopLocationMap"></div><div class="shop-map-center-pin" aria-hidden="true">📍</div></div><div class="shop-map-actions"><button type="button" class="btn ghost" id="shopUseGps">تحديد موقعي الحالي</button><button type="button" class="btn" id="shopConfirmLocation">تأكيد هذا الموقع</button><button type="button" class="btn outline" id="shopCancelLocation">إلغاء</button></div><div id="shopMapMessage" class="muted"></div></div>';
@@ -168,11 +168,11 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       '<div class="full"><label class="label">وصف المتجر</label><textarea class="field" id="msDescription" rows="2"></textarea></div><div class="full"><button class="btn">إنشاء المتجر</button><span id="msMessage"></span></div></form>')+
       pickerHtml+
       shell('متاجري','تعديل معلومات المتجر الأساسية وموقع كل فرع. حالة التوثيق والتفعيل يحددها المدير.',
-      shops.data.length?'<div class="dash-list">'+shops.data.map(shop=>'<form class="dash-row shop-edit" data-shop="'+shop.id+'"><div class="shop-edit-fields">'+field('اسم المتجر','sn'+shop.id,'text',shop.name,'required')+
+      shops.data.length?'<div class="dash-list">'+shops.data.map(shop=>'<form class="dash-row shop-edit" data-shop="'+shop.id+'" data-has-location="'+(shop.location?'true':'false')+'"><div class="shop-edit-fields">'+field('اسم المتجر','sn'+shop.id,'text',shop.name,'required')+
       '<div><label class="label">المحافظة</label><select class="field" id="sg'+shop.id+'">'+options(govs.data||[],'id','name_ar',shop.governorate_id)+'</select></div>'+
       field('المدينة','sc'+shop.id,'text',shop.city||'','required')+field('المنطقة / الحي','sar'+shop.id,'text',shop.area||'')+
       field('العنوان التفصيلي','sa'+shop.id,'text',shop.address||'','required')+
-      '<div class="full"><label class="label">إحداثيات الموقع</label><input type="hidden" id="slat'+shop.id+'"><input type="hidden" id="slng'+shop.id+'"><button type="button" class="btn ghost" data-pick-location data-lat="slat'+shop.id+'" data-lng="slng'+shop.id+'" data-status="sstatus'+shop.id+'">تحديد / تحديث الموقع من الخريطة</button><div class="muted" id="sstatus'+shop.id+'">يمكنك اختيار الموقع لتحديث إحداثيات المتجر.</div></div>'+
+      '<div class="full"><label class="label">إحداثيات الموقع</label><input type="hidden" id="slat'+shop.id+'"><input type="hidden" id="slng'+shop.id+'"><button type="button" class="btn ghost" data-pick-location data-lat="slat'+shop.id+'" data-lng="slng'+shop.id+'" data-status="sstatus'+shop.id+'">تحديد / تحديث الموقع من الخريطة</button><div class="muted" id="sstatus'+shop.id+'">'+(shop.location?'يوجد موقع محفوظ. يمكنك تحديثه من الخريطة.':'هذا المتجر بلا إحداثيات حالياً؛ يجب تحديد موقعه قبل حفظ التعديلات.')+'</div></div>'+
       '<div class="full muted">الحالة: '+statusText(shop.status)+' · '+(shop.is_verified?'موثق':'غير موثق')+'</div><div class="full"><label class="label">الوصف</label><textarea class="field" id="sd'+shop.id+'" rows="2">'+esc(shop.description||'')+'</textarea></div></div><div><button class="btn ghost">حفظ التعديلات</button></div></form>').join('')+'</div>':'<div class="empty">لم تنشئ متجراً بعد.</div>'));
     $('msPickLocation').addEventListener('click',()=>openPicker('msLat','msLng','msLocationStatus'));
     target.querySelectorAll('[data-pick-location]').forEach(button=>button.addEventListener('click',()=>openPicker(button.dataset.lat,button.dataset.lng,button.dataset.status)));
@@ -200,6 +200,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
     target.querySelectorAll('.shop-edit').forEach(form=>form.addEventListener('submit',async event=>{
       event.preventDefault();const id=form.dataset.shop,latValue=$('slat'+id).value,lngValue=$('slng'+id).value;
       const patch={name:$('sn'+id).value.trim(),address:$('sa'+id).value.trim(),city:$('sc'+id).value.trim(),area:$('sar'+id).value.trim()||null,governorate_id:Number($('sg'+id).value),description:$('sd'+id).value.trim()||null};
+      if((latValue===''||lngValue==='')&&form.dataset.hasLocation!=='true'){alert('يجب تحديد موقع المتجر على الخريطة قبل حفظه.');return;}
       if(latValue!==''&&lngValue!==''){const lat=Number(latValue),lng=Number(lngValue);if(!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180){alert('إحداثيات الموقع غير صحيحة.');return;}patch.location='SRID=4326;POINT('+lng+' '+lat+')';}
       const result=await supabase.from('shops').update(patch).eq('id',id);
       if(result.error)alert(result.error.message);else alert('تم تحديث بيانات المتجر.');
