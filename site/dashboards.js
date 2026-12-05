@@ -223,7 +223,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
 
   async function adminRequests(target) {
     const [requests,cats]=await Promise.all([
-      query(supabase.from('product_requests').select('id,product_name,brand_name,details,status,admin_note,created_at,requested_by,categories(name_ar)').order('created_at',{ascending:false}).limit(200)),
+      query(supabase.from('product_requests').select('id,product_name,brand_name,details,status,admin_note,created_at,requested_by,category_id,categories(name_ar)').order('created_at',{ascending:false}).limit(200)),
       query(supabase.from('categories').select('id,name_ar').order('sort_order'))
     ]);
     target.innerHTML=shell('طلبات إضافة المنتجات','يمكنك إنشاء المنتج واعتماده مباشرة، أو رفض الطلب مع توضيح السبب.',
@@ -275,11 +275,11 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
 
   async function adminShops(target) {
     const [shops,merchants]=await Promise.all([
-      query(supabase.from('shops').select('id,name,address,status,is_verified,is_demo,created_at,profiles:owner_id(display_name)').order('created_at',{ascending:false}).limit(300)),
+      query(supabase.from('shops').select('id,name,address,status,is_verified,is_demo,owner_id,created_at').order('created_at',{ascending:false}).limit(300)),
       query(supabase.from('profiles').select('id,display_name,phone,created_at').eq('account_type','merchant').order('created_at',{ascending:false}).limit(300))
     ]);
     target.innerHTML=shell('إدارة المتاجر','إيقاف متجر يمنع ظهوره ضمن المتاجر النشطة. لا يتم تغيير نوع حساب التاجر.',
-      shops.data.length?'<div class="dash-list">'+shops.data.map(shop=>'<div class="dash-row"><div><strong>'+esc(shop.name)+'</strong><div class="muted">'+esc(shop.profiles?.display_name||'تاجر')+' · '+esc(shop.address||'')+' · '+(shop.is_verified?'موثق':'غير موثق')+'</div></div><div class="shop-admin-controls"><span class="tag">'+(shop.is_demo?'تجريبي':statusText(shop.status))+'</span><button class="btn '+(shop.status==='active'?'danger':'ghost')+'" data-shop-status="'+shop.id+'" data-next="'+(shop.status==='active'?'suspended':'active')+'">'+(shop.status==='active'?'إيقاف':'إعادة تفعيل')+'</button><button class="btn ghost" data-shop-verify="'+shop.id+'" data-verified="'+(!shop.is_verified)+'">'+(shop.is_verified?'إلغاء التوثيق':'توثيق')+'</button></div></div>').join('')+'</div>':'<div class="empty">لا توجد متاجر.</div>');
+      shops.data.length?'<div class="dash-list">'+shops.data.map(shop=>'<div class="dash-row"><div><strong>'+esc(shop.name)+'</strong><div class="muted">'+esc(merchants.data.find(m=>m.id===shop.owner_id)?.display_name||'تاجر')+' · '+esc(shop.address||'')+' · '+(shop.is_verified?'موثق':'غير موثق')+'</div></div><div class="shop-admin-controls"><span class="tag">'+(shop.is_demo?'تجريبي':statusText(shop.status))+'</span><button class="btn '+(shop.status==='active'?'danger':'ghost')+'" data-shop-status="'+shop.id+'" data-next="'+(shop.status==='active'?'suspended':'active')+'">'+(shop.status==='active'?'إيقاف':'إعادة تفعيل')+'</button><button class="btn ghost" data-shop-verify="'+shop.id+'" data-verified="'+(!shop.is_verified)+'">'+(shop.is_verified?'إلغاء التوثيق':'توثيق')+'</button></div></div>').join('')+'</div>':'<div class="empty">لا توجد متاجر.</div>');
     target.innerHTML+=shell('حسابات التجار','عرض الحسابات التجارية المسجلة.',
       merchants.data.length?'<div class="dash-list">'+merchants.data.map(user=>'<div class="dash-row"><div><strong>'+esc(user.display_name||'تاجر دون اسم')+'</strong><div class="muted">'+esc(user.phone||'لا يوجد هاتف')+' · '+dateText(user.created_at)+'</div></div><span class="tag">تاجر</span></div>').join('')+'</div>':'<div class="empty">لا توجد حسابات تجار.</div>');
     target.querySelectorAll('[data-shop-status]').forEach(button=>button.onclick=async()=>{
