@@ -1,0 +1,324 @@
+const $ = id => document.getElementById(id);
+const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money = value => Number(value || 0).toLocaleString('en-US',{maximumFractionDigits:2}) + ' $';
+const note = (message, type) => '<div class="notice '+(type || '')+'">'+esc(message)+'</div>';
+const statusText = value => ({pending:'قيد المراجعة',approved:'مقبول',rejected:'مرفوض',active:'نشط',suspended:'موقوف',in_stock:'متوفر',low_stock:'كمية محدودة',out_of_stock:'غير متوفر'}[value] || value || '—');
+const dateText = value => value ? new Date(value).toLocaleString('ar-SY') : '—';
+
+export function initDashboard({supabase,getSession,getProfile,refreshUser,show}) {
+  let role = 'customer';
+  let activeTab = 'overview';
+  let admin = false;
+  const root = () => $('accountContent');
+  const session = () => getSession();
+  const profile = () => getProfile();
+  const setPage = (title,subtitle,tabs,initial) => {
+    activeTab = initial || tabs[0][0];
+    $('accountTitle').textContent = title;
+    $('accountSubtitle').textContent = subtitle;
+    $('accountTabs').innerHTML = tabs.map((tab,i) => '<button class="tab '+(tab[0]===activeTab?'active':'')+'" data-dash-tab="'+esc(tab[0])+'">'+esc(tab[1])+'</button>').join('');
+    $('accountTabs').querySelectorAll('[data-dash-tab]').forEach(button => button.addEventListener('click', () => {
+      activeTab = button.dataset.dashTab;
+      $('accountTabs').querySelectorAll('.tab').forEach(item => item.classList.toggle('active',item===button));
+      renderTab(activeTab);
+    }));
+    renderTab(activeTab);
+  };
+  const query = async (builder) => {
+    const result = await builder;
+    if (result.error) throw result.error;
+    return result;
+  };
+  const fail = (target,error) => { target.innerHTML = note(error?.message || 'تعذر تحميل البيانات. تحقق من الاتصال والصلاحيات.','error'); };
+  const shell = (heading,sub,body) => '<div class="panel"><div class="dash-heading"><div><h3>'+heading+'</h3><div class="muted">'+(sub || '')+'</div></div></div>'+body+'</div>';
+  const stat = (value,label) => '<div class="stat"><b>'+esc(value)+'</b><span>'+esc(label)+'</span></div>';
+  const stats = items => '<div class="statrow">'+items.join('')+'</div>';
+  const field = (label,id,type,value,extra) => '<div><label class="label" for="'+id+'">'+label+'</label><input class="field" id="'+id+'" type="'+(type||'text')+'" value="'+esc(value||'')+'" '+(extra||'')+'></div>';
+  const options = (rows,idField,labelField,selected) => rows.map(row => '<option value="'+esc(row[idField])+'" '+(String(row[idField])===String(selected)?'selected':'')+'>'+esc(row[labelField])+'</option>').join('');
+  const tabsFor = () => role==='admin'
+    ? [['overview','نظرة عامة'],['rates','سعر الصرف'],['requests','طلبات المنتجات'],['products','الكتالوج'],['shops','التجار والمتاجر'],['categories','الأقسام والعلامات'],['profile','ملفي']]
+    : role==='merchant'
+      ? [['overview','نظرة عامة'],['shops','متاجري'],['offers','عروضي وأسعاري'],['requests','طلبات المنتجات'],['profile','ملفي']]
+      : [['overview','نظرة عامة'],['requests','طلباتي'],['profile','ملفي']];
+  async function open() {
+    if (!session()) { show('authView'); return; }
+    show('accountView');
+    $('accountContent').innerHTML = '<div class="empty">جارٍ التحقق من الصلاحيات وتحميل لوحة التحكم…</div>';
+    try {
+      const adminCheck = await supabase.rpc('is_current_user_admin');
+      admin = !adminCheck.error && adminCheck.data === true;
+      role = admin ? 'admin' : (profile()?.account_type === 'merchant' ? 'merchant' : 'customer');
+      const title = role==='admin' ? 'لوحة تحكم المدير' : role==='merchant' ? 'لوحة التاجر' : 'حساب المستخدم';
+      const subtitle = role==='admin' ? 'إدارة المنصة والكتالوج والأسعار والطلبات' : role==='merchant' ? 'إدارة متاجرك وعروضك وأسعارك' : 'إعدادات حسابك وطلباتك في جوال سوريا';
+      setPage(title,subtitle,tabsFor(),'overview');
+    } catch (error) { fail(root(),error); }
+  }
+  async function renderTab(tab) {
+    const target = root();
+    target.innerHTML = '<div class="empty">جارٍ تحميل القسم…</div>';
+    try {
+      if (role==='admin') {
+        if (tab==='overview') return await adminOverview(target);
+        if (tab==='rates') return await adminRates(target);
+        if (tab==='requests') return await adminRequests(target);
+        if (tab==='products') return await adminProducts(target);
+        if (tab==='shops') return await adminShops(target);
+        if (tab==='categories') return await adminTaxonomy(target);
+      }
+      if (role==='merchant') {
+        if (tab==='overview') return await merchantOverview(target);
+        if (tab==='shops') return await merchantShops(target);
+        if (tab==='offers') return await merchantOffers(target);
+        if (tab==='requests') return await userRequests(target,true);
+      } else if (tab==='requests') return await userRequests(target,false);
+      if (tab==='profile') return await profilePanel(target);
+    } catch (error) { fail(target,error); }
+  }
+
+  async function profilePanel(target) {
+    const [govResult] = await Promise.all([query(supabase.from('governorates').select('id,name_ar').order('name_ar'))]);
+    const p=profile()||{};
+    target.innerHTML=shell('الملف الشخصي','تعديل بيانات الحساب وتفضيلات عرض الأسعار',
+      '<form id="dashProfile" class="formgrid">'+field('الاسم الكامل','dpName','text',p.display_name,'required')+field('رقم الهاتف','dpPhone','tel',p.phone)+
+      '<div><label class="label">المحافظة</label><select class="field" id="dpGov"><option value="">غير محددة</option>'+options(govResult.data||[],'id','name_ar',p.governorate_id)+'</select></div>'+
+      '<div><label class="label">عملة عرض الأسعار</label><select class="field" id="dpCurrency"><option value="USD" '+(p.preferred_currency!=='SYP'?'selected':'')+'>الدولار الأمريكي</option><option value="SYP" '+(p.preferred_currency==='SYP'?'selected':'')+'>الليرة السورية</option></select></div>'+
+      '<div class="full"><button class="btn">حفظ التغييرات</button><span id="dpMessage"></span></div></form>');
+    $('dashProfile').addEventListener('submit',async event=>{
+      event.preventDefault();
+      const button=event.submitter; button.disabled=true;
+      const result=await supabase.from('profiles').update({display_name:$('dpName').value.trim(),phone:$('dpPhone').value.trim(),governorate_id:$('dpGov').value?Number($('dpGov').value):null,preferred_currency:$('dpCurrency').value}).eq('id',session().user.id);
+      $('dpMessage').innerHTML=note(result.error?.message||'تم حفظ بيانات الحساب.',''+(result.error?'error':'ok'));
+      button.disabled=false;
+      if(!result.error) await refreshUser();
+    });
+  }
+
+  async function userRequests(target,isMerchant) {
+    const [cats,requests] = await Promise.all([
+      query(supabase.from('categories').select('id,name_ar').order('sort_order')),
+      query(supabase.from('product_requests').select('id,product_name,brand_name,details,status,admin_note,created_at,reviewed_at').eq('requested_by',session().user.id).order('created_at',{ascending:false}))
+    ]);
+    target.innerHTML=shell('طلب إضافة منتج','إذا لم تجد المنتج في الكتالوج، أرسل طلباً للإدارة لمراجعته.',
+      '<form id="dashRequest" class="formgrid">'+field('اسم المنتج','drName','text','','required')+
+      '<div><label class="label">القسم</label><select class="field" id="drCategory" required><option value="">اختر القسم</option>'+options(cats.data||[],'id','name_ar')+'</select></div>'+
+      field('العلامة التجارية','drBrand')+field('الموديل / التفاصيل','drDetails')+
+      '<div class="full"><button class="btn">إرسال الطلب</button><span id="drMessage"></span></div></form>');
+    $('dashRequest').addEventListener('submit',async event=>{
+      event.preventDefault(); const button=event.submitter; button.disabled=true;
+      const result=await supabase.from('product_requests').insert({requested_by:session().user.id,product_name:$('drName').value.trim(),category_id:Number($('drCategory').value),brand_name:$('drBrand').value.trim()||null,details:$('drDetails').value.trim()||null});
+      $('drMessage').innerHTML=note(result.error?.message||'تم إرسال الطلب بنجاح.',''+(result.error?'error':'ok'));
+      button.disabled=false; if(!result.error) renderTab('requests');
+    });
+    target.innerHTML+=shell('سجل الطلبات','يمكنك متابعة حالة المراجعة وملاحظات الإدارة.',
+      requests.data?.length?'<div class="dash-list">'+requests.data.map(item=>'<article class="dash-row"><div><strong>'+esc(item.product_name)+'</strong><div class="muted">'+esc(item.brand_name||'بدون علامة محددة')+' · '+dateText(item.created_at)+'</div>'+(item.admin_note?'<p class="muted">ملاحظة الإدارة: '+esc(item.admin_note)+'</p>':'')+'</div><span class="tag">'+statusText(item.status)+'</span></article>').join('')+'</div>':'<div class="empty">لا توجد طلبات مسجلة حتى الآن.</div>');
+  }
+
+  async function merchantOverview(target) {
+    const [shops,offers,requests]=await Promise.all([
+      query(supabase.from('shops').select('id,status').eq('owner_id',session().user.id)),
+      query(supabase.from('shop_products').select('id,is_active,price,shops!inner(owner_id)').eq('shops.owner_id',session().user.id)),
+      query(supabase.from('product_requests').select('id,status').eq('requested_by',session().user.id))
+    ]);
+    target.innerHTML=shell('ملخص نشاط التاجر','نظرة سريعة على متاجرك وعروضك وطلباتك.',
+      stats([stat(shops.data.length,'إجمالي المتاجر'),stat(shops.data.filter(x=>x.status==='active').length,'متاجر نشطة'),stat(offers.data.length,'العروض المسجلة'),stat(requests.data.filter(x=>x.status==='pending').length,'طلبات قيد المراجعة')])+
+      '<div class="dash-actions"><button class="btn" id="quickShop">إضافة متجر</button><button class="btn ghost" id="quickOffer">إضافة سعر</button><button class="btn ghost" id="quickRequest">طلب منتج</button></div>'+
+      note('الأسعار تحفظ بالدولار. إدخال الليرة سيصبح متاحاً بعد تسجيل سعر صرف حقيقي من لوحة المدير.',''));
+    $('quickShop').onclick=()=>selectTab('shops'); $('quickOffer').onclick=()=>selectTab('offers'); $('quickRequest').onclick=()=>selectTab('requests');
+  }
+  function selectTab(tab) { const button=$('accountTabs').querySelector('[data-dash-tab="'+tab+'"]'); if(button)button.click(); }
+
+  async function merchantShops(target) {
+    const [govs,shops]=await Promise.all([
+      query(supabase.from('governorates').select('id,name_ar').order('name_ar')),
+      query(supabase.from('shops').select('id,name,description,address,governorate_id,status,is_verified,created_at').eq('owner_id',session().user.id).order('created_at',{ascending:false}))
+    ]);
+    target.innerHTML=shell('إضافة متجر جديد','يمكن للحساب التجاري إدارة أكثر من متجر.',
+      '<form id="newShop" class="formgrid">'+field('اسم المتجر','msName','text','','required')+
+      '<div><label class="label">المحافظة</label><select class="field" id="msGov" required><option value="">اختر المحافظة</option>'+options(govs.data||[],'id','name_ar')+'</select></div>'+
+      '<div class="full">'+field('العنوان التفصيلي','msAddress')+'</div><div class="full"><label class="label">وصف المتجر</label><textarea class="field" id="msDescription" rows="2"></textarea></div><div class="full"><button class="btn">إنشاء المتجر</button><span id="msMessage"></span></div></form>');
+    $('newShop').addEventListener('submit',async event=>{
+      event.preventDefault();const button=event.submitter;button.disabled=true;
+      const result=await supabase.from('shops').insert({owner_id:session().user.id,name:$('msName').value.trim(),governorate_id:Number($('msGov').value),address:$('msAddress').value.trim()||null,description:$('msDescription').value.trim()||null}).select('id').single();
+      $('msMessage').innerHTML=note(result.error?.message||'تم إنشاء المتجر.',''+(result.error?'error':'ok'));button.disabled=false;
+      if(!result.error)renderTab('shops');
+    });
+    target.innerHTML+=shell('متاجري','تعديل معلومات المتجر الأساسية. حالة التوثيق والتفعيل يحددها المدير.',
+      shops.data.length?'<div class="dash-list">'+shops.data.map(shop=>'<form class="dash-row shop-edit" data-shop="'+shop.id+'"><div class="shop-edit-fields">'+field('اسم المتجر','sn'+shop.id,'text',shop.name,'required')+field('العنوان','sa'+shop.id,'text',shop.address||'')+'<div><label class="label">المحافظة</label><select class="field" id="sg'+shop.id+'">'+options(govs.data||[],'id','name_ar',shop.governorate_id)+'</select></div><div class="muted">الحالة: '+statusText(shop.status)+' · '+(shop.is_verified?'موثق':'غير موثق')+'</div><div class="full"><label class="label">الوصف</label><textarea class="field" id="sd'+shop.id+'" rows="2">'+esc(shop.description||'')+'</textarea></div></div><div><button class="btn ghost">حفظ</button></div></form>').join('')+'</div>':'<div class="empty">لم تضف أي متجر بعد.</div>');
+    target.querySelectorAll('.shop-edit').forEach(form=>form.addEventListener('submit',async event=>{
+      event.preventDefault();const id=form.dataset.shop;
+      const result=await supabase.from('shops').update({name:$('sn'+id).value.trim(),address:$('sa'+id).value.trim()||null,governorate_id:Number($('sg'+id).value),description:$('sd'+id).value.trim()||null}).eq('id',id);
+      if(result.error)alert(result.error.message);else alert('تم تحديث بيانات المتجر.');
+    }));
+  }
+
+  async function merchantOffers(target) {
+    const [shops,products,offers]=await Promise.all([
+      query(supabase.from('shops').select('id,name').eq('owner_id',session().user.id).order('name')),
+      query(supabase.from('products').select('id,name,model').eq('status','approved').order('name').limit(500)),
+      query(supabase.from('shop_products').select('id,shop_id,product_id,price,availability,condition,note,is_active,shops!inner(owner_id,name),products(name,model)').eq('shops.owner_id',session().user.id).order('created_at',{ascending:false}).limit(200))
+    ]);
+    target.innerHTML=shell('إضافة عرض جديد','اختر متجراً ومنتجاً ثم أدخل السعر بالدولار الأمريكي.',
+      (shops.data.length?'':'<div class="notice">أنشئ متجراً أولاً قبل إضافة العروض.</div>')+
+      '<form id="newOffer" class="formgrid"><div><label class="label">المتجر</label><select class="field" id="moShop" required>'+options(shops.data||[],'id','name')+'</select></div><div><label class="label">المنتج المعتمد</label><select class="field" id="moProduct" required><option value="">اختر المنتج</option>'+products.data.map(p=>'<option value="'+p.id+'">'+esc(p.name+' '+(p.model||''))+'</option>').join('')+'</select></div>'+
+      field('السعر بالدولار','moPrice','number','','required min="0.01" step="0.01"')+
+      '<div><label class="label">التوفر</label><select class="field" id="moAvailability"><option value="in_stock">متوفر</option><option value="low_stock">كمية محدودة</option><option value="out_of_stock">غير متوفر</option></select></div>'+
+      '<div><label class="label">حالة المنتج</label><select class="field" id="moCondition"><option value="new">جديد</option><option value="used">مستعمل</option><option value="refurbished">مجدد</option></select></div>'+
+      field('ملاحظة','moNote')+'<div class="full"><button class="btn" '+(!shops.data.length?'disabled':'')+'>حفظ العرض</button><span id="moMessage"></span></div></form>'+
+      note('لا يوجد سعر صرف حقيقي نشط حالياً؛ لذلك لا تعرض هذه اللوحة خيار الإدخال بالليرة حتى يضيف المدير سعراً فعلياً.',''));
+    $('newOffer').addEventListener('submit',async event=>{
+      event.preventDefault();const button=event.submitter;button.disabled=true;
+      const price=Number($('moPrice').value);
+      const result=await supabase.from('shop_products').insert({shop_id:$('moShop').value,product_id:$('moProduct').value,price,currency:'USD',entered_price:price,entered_currency:'USD',condition:$('moCondition').value,availability:$('moAvailability').value,note:$('moNote').value.trim()||null,is_active:true});
+      $('moMessage').innerHTML=note(result.error?.message||'تم حفظ العرض.',''+(result.error?'error':'ok'));button.disabled=false;
+      if(!result.error)renderTab('offers');
+    });
+    target.innerHTML+=shell('عروض متاجري','يمكن تعديل السعر والتوفر أو إيقاف العرض دون حذف السجل.',
+      offers.data.length?'<div class="dash-list">'+offers.data.map(item=>'<form class="dash-row offer-edit" data-offer="'+item.id+'"><div class="offer-title"><strong>'+esc(item.products?.name||'منتج')+' '+esc(item.products?.model||'')+'</strong><div class="muted">'+esc(item.shops?.name||'')+' · '+statusText(item.condition)+' · '+(item.is_active?'منشور':'متوقف')+'</div></div><div class="offer-controls">'+field('السعر USD','op'+item.id,'number',item.price,'required min="0.01" step="0.01')+'<div><label class="label">التوفر</label><select class="field" id="oa'+item.id+'"><option value="in_stock" '+(item.availability==='in_stock'?'selected':'')+'>متوفر</option><option value="low_stock" '+(item.availability==='low_stock'?'selected':'')+'>كمية محدودة</option><option value="out_of_stock" '+(item.availability==='out_of_stock'?'selected':'')+'>غير متوفر</option></select></div><div><label class="label">النشر</label><select class="field" id="oi'+item.id+'"><option value="true" '+(item.is_active?'selected':'')+'>منشور</option><option value="false" '+(!item.is_active?'selected':'')+'>متوقف</option></select></div><button class="btn ghost">حفظ</button></div></form>').join('')+'</div>':'<div class="empty">لا توجد عروض مسجلة حتى الآن.</div>');
+    target.querySelectorAll('.offer-edit').forEach(form=>form.addEventListener('submit',async event=>{
+      event.preventDefault();const id=form.dataset.offer;
+      const result=await supabase.from('shop_products').update({price:Number($('op'+id).value),entered_price:Number($('op'+id).value),entered_currency:'USD',currency:'USD',availability:$('oa'+id).value,is_active:$('oi'+id).value==='true'}).eq('id',id);
+      if(result.error)alert(result.error.message);else alert('تم تحديث العرض.');
+    }));
+  }
+
+  async function adminOverview(target) {
+    const [users,shops,products,requests,rates]=await Promise.all([
+      query(supabase.from('profiles').select('id',{count:'exact',head:true})),
+      query(supabase.from('shops').select('id',{count:'exact',head:true})),
+      query(supabase.from('products').select('id',{count:'exact',head:true})),
+      query(supabase.from('product_requests').select('id',{count:'exact',head:true}).eq('status','pending')),
+      query(supabase.from('exchange_rates').select('id,rate,source,captured_at').eq('base_currency','USD').eq('quote_currency','SYP').eq('is_active',true).eq('is_demo',false).limit(1))
+    ]);
+    target.innerHTML=shell('نظرة عامة على المنصة','إحصاءات تشغيلية ومهام تحتاج إلى متابعة.',
+      stats([stat(users.count||0,'الحسابات'),stat(shops.count||0,'المتاجر'),stat(products.count||0,'منتجات الكتالوج'),stat(requests.count||0,'طلبات معلقة')])+
+      '<div class="dash-rate">'+(rates.data[0]?'<strong>سعر الصرف النشط: '+Number(rates.data[0].rate).toLocaleString('en-US')+' ل.س لكل دولار</strong><div class="muted">'+esc(rates.data[0].source)+' · '+dateText(rates.data[0].captured_at)+'</div>':'<strong>لا يوجد سعر صرف حقيقي نشط</strong><div class="muted">أضف السعر الذي تعتمد عليه قبل السماح للتجار بإدخال أسعار بالليرة.</div>')+'</div>'+
+      '<div class="dash-actions"><button class="btn" id="adminRatesGo">إدارة سعر الصرف</button><button class="btn ghost" id="adminRequestsGo">مراجعة الطلبات</button></div>');
+    $('adminRatesGo').onclick=()=>selectTab('rates');$('adminRequestsGo').onclick=()=>selectTab('requests');
+  }
+
+  async function adminRates(target) {
+    const rates=await query(supabase.from('exchange_rates').select('id,base_currency,quote_currency,rate,source,captured_at,is_active,is_demo').order('created_at',{ascending:false}).limit(50));
+    const active=rates.data.find(x=>x.base_currency==='USD'&&x.quote_currency==='SYP'&&x.is_active&&!x.is_demo);
+    target.innerHTML=shell('إدارة سعر الصرف','أدخل السعر المعتمد يدوياً. السعر الجديد يحفظ كسجل مستقل مع مصدر وتاريخ، ثم يصبح هو النشط.',
+      (active?note('السعر النشط حالياً: '+Number(active.rate).toLocaleString('en-US')+' ل.س لكل 1 دولار — '+esc(active.source),'ok'):note('لا يوجد سعر حقيقي نشط. لن يستطيع التاجر تحويل أسعار SYP إلى USD حتى إضافة سعر صالح.','error'))+
+      '<form id="rateForm" class="formgrid">'+field('سعر 1 دولار بالليرة السورية','rateValue','number','','required min="0.000001" step="any"')+
+      field('مصدر السعر (مثلاً: تسعير الإدارة)','rateSource','text','','required')+
+      '<div><label class="label">تاريخ ووقت اعتماد السعر</label><input class="field" id="rateDate" type="datetime-local" required value="'+new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16)+'"></div>'+
+      '<div class="full"><button class="btn">اعتماد السعر وتفعيله</button><span id="rateMessage"></span></div></form>');
+    $('rateForm').addEventListener('submit',async event=>{
+      event.preventDefault();const button=event.submitter;button.disabled=true;
+      const rate=Number($('rateValue').value), source=$('rateSource').value.trim(), captured=new Date($('rateDate').value).toISOString();
+      if(!(rate>0)||!source){$('rateMessage').innerHTML=note('أدخل سعراً موجباً ومصدراً واضحاً.','error');button.disabled=false;return;}
+      const created=await supabase.from('exchange_rates').insert({base_currency:'USD',quote_currency:'SYP',rate,source,captured_at:captured,is_active:false,is_demo:false}).select('id').single();
+      if(created.error){$('rateMessage').innerHTML=note(created.error.message,'error');button.disabled=false;return;}
+      const disabled=await supabase.from('exchange_rates').update({is_active:false}).eq('base_currency','USD').eq('quote_currency','SYP').eq('is_active',true).eq('is_demo',false);
+      if(disabled.error){$('rateMessage').innerHTML=note('تم تسجيل السعر الجديد لكنه لم يفعل لأن تعطيل السعر السابق فشل: '+disabled.error.message,'error');button.disabled=false;return;}
+      const enabled=await supabase.from('exchange_rates').update({is_active:true}).eq('id',created.data.id);
+      $('rateMessage').innerHTML=note(enabled.error?.message||'تم اعتماد سعر الصرف الجديد.',''+(enabled.error?'error':'ok'));button.disabled=false;
+      if(!enabled.error)renderTab('rates');
+    });
+    target.innerHTML+=shell('سجل أسعار الصرف','السجلات التجريبية لا تدخل في حساب أسعار التجار.',
+      rates.data.length?'<div class="dash-list">'+rates.data.map(item=>'<div class="dash-row"><div><strong>1 USD = '+Number(item.rate).toLocaleString('en-US')+' SYP</strong><div class="muted">'+esc(item.source)+' · '+dateText(item.captured_at)+'</div></div><span class="tag">'+(item.is_demo?'تجريبي':item.is_active?'نشط':'غير نشط')+'</span></div>').join('')+'</div>':'<div class="empty">لا توجد سجلات لأسعار الصرف.</div>');
+  }
+
+  async function adminRequests(target) {
+    const [requests,cats]=await Promise.all([
+      query(supabase.from('product_requests').select('id,product_name,brand_name,details,status,admin_note,created_at,requested_by,categories(name_ar)').order('created_at',{ascending:false}).limit(200)),
+      query(supabase.from('categories').select('id,name_ar').order('sort_order'))
+    ]);
+    target.innerHTML=shell('طلبات إضافة المنتجات','يمكنك إنشاء المنتج واعتماده مباشرة، أو رفض الطلب مع توضيح السبب.',
+      requests.data.length?'<div class="dash-list">'+requests.data.map(item=>'<article class="dash-row request-review" data-request="'+item.id+'"><div><strong>'+esc(item.product_name)+'</strong><div class="muted">'+esc(item.brand_name||'بدون علامة')+' · '+esc(item.categories?.name_ar||'قسم غير محدد')+' · '+dateText(item.created_at)+'</div><p>'+esc(item.details||'لا توجد تفاصيل إضافية')+'</p>'+(item.admin_note?'<div class="muted">ملاحظة سابقة: '+esc(item.admin_note)+'</div>':'')+'<span class="tag">'+statusText(item.status)+'</span></div>'+(item.status==='pending'?'<div class="review-controls"><label class="label">القسم لاعتماد المنتج</label><select class="field review-category" required><option value="">اختر القسم</option>'+options(cats.data||[],'id','name_ar',item.category_id)+'</select><input class="field review-note" placeholder="ملاحظة للإدارة / سبب الرفض"><button class="btn review-approve">اعتماد وإنشاء المنتج</button><button class="btn danger review-reject">رفض الطلب</button></div>':'')+'</article>').join('')+'</div>':'<div class="empty">لا توجد طلبات حتى الآن.</div>');
+    target.querySelectorAll('.request-review').forEach(card=>{
+      const id=card.dataset.request;
+      card.querySelector('.review-approve')?.addEventListener('click',async()=>{
+        const category=card.querySelector('.review-category').value;if(!category){alert('اختر القسم أولاً.');return;}
+        const request=requests.data.find(x=>x.id===id);
+        const product=await supabase.from('products').insert({name:request.product_name,category_id:Number(category),description:request.details||null,status:'approved',created_by:session().user.id}).select('id').single();
+        if(product.error){alert(product.error.message);return;}
+        const updated=await supabase.from('product_requests').update({status:'approved',product_id:product.data.id,admin_note:card.querySelector('.review-note').value.trim()||null,reviewed_at:new Date().toISOString()}).eq('id',id).eq('status','pending');
+        if(updated.error){alert('تم إنشاء المنتج لكن تعذر تحديث الطلب: '+updated.error.message);return;}
+        renderTab('requests');
+      });
+      card.querySelector('.review-reject')?.addEventListener('click',async()=>{
+        const updated=await supabase.from('product_requests').update({status:'rejected',admin_note:card.querySelector('.review-note').value.trim()||'تم رفض الطلب من الإدارة',reviewed_at:new Date().toISOString()}).eq('id',id).eq('status','pending');
+        if(updated.error)alert(updated.error.message);else renderTab('requests');
+      });
+    });
+  }
+
+  async function adminProducts(target) {
+    const [cats,brands,products]=await Promise.all([
+      query(supabase.from('categories').select('id,name_ar').order('sort_order')),
+      query(supabase.from('brands').select('id,name').order('name')),
+      query(supabase.from('products').select('id,name,model,status,created_at,categories(name_ar),brands(name)').order('created_at',{ascending:false}).limit(250))
+    ]);
+    target.innerHTML=shell('إضافة منتج إلى الكتالوج','المنتجات التي تنشئها الإدارة تعتمد مباشرة، ويمكن تعديل حالة المنتجات الموجودة.',
+      '<form id="adminProductForm" class="formgrid">'+field('اسم المنتج','apName','text','','required')+
+      '<div><label class="label">القسم</label><select class="field" id="apCategory" required><option value="">اختر القسم</option>'+options(cats.data||[],'id','name_ar')+'</select></div>'+
+      '<div><label class="label">العلامة التجارية</label><select class="field" id="apBrand"><option value="">بدون علامة</option>'+options(brands.data||[],'id','name')+'</select></div>'+
+      field('الموديل','apModel')+field('رابط صورة المنتج','apImage','url')+
+      '<div class="full"><label class="label">الوصف</label><textarea class="field" id="apDescription" rows="2"></textarea></div>'+
+      '<div class="full"><button class="btn">إضافة المنتج واعتماده</button><span id="apMessage"></span></div></form>');
+    $('adminProductForm').addEventListener('submit',async event=>{
+      event.preventDefault();const button=event.submitter;button.disabled=true;
+      const result=await supabase.from('products').insert({name:$('apName').value.trim(),category_id:Number($('apCategory').value),brand_id:$('apBrand').value?Number($('apBrand').value):null,model:$('apModel').value.trim()||null,image_url:$('apImage').value.trim()||null,description:$('apDescription').value.trim()||null,status:'approved',created_by:session().user.id});
+      $('apMessage').innerHTML=note(result.error?.message||'تمت إضافة المنتج إلى الكتالوج.',''+(result.error?'error':'ok'));button.disabled=false;
+      if(!result.error)renderTab('products');
+    });
+    target.innerHTML+=shell('المنتجات الحالية','تغيير الحالة يؤثر على ظهور المنتج في البحث العام.',
+      products.data.length?'<div class="dash-list">'+products.data.map(p=>'<div class="dash-row"><div><strong>'+esc(p.name)+' '+esc(p.model||'')+'</strong><div class="muted">'+esc(p.categories?.name_ar||'')+' · '+esc(p.brands?.name||'')+'</div></div><select class="field product-status" data-product="'+p.id+'" style="max-width:150px"><option value="approved" '+(p.status==='approved'?'selected':'')+'>معتمد</option><option value="pending" '+(p.status==='pending'?'selected':'')+'>معلق</option><option value="rejected" '+(p.status==='rejected'?'selected':'')+'>مرفوض</option></select></div>').join('')+'</div>':'<div class="empty">الكتالوج فارغ.</div>');
+    target.querySelectorAll('.product-status').forEach(select=>select.addEventListener('change',async()=>{
+      const result=await supabase.from('products').update({status:select.value}).eq('id',select.dataset.product);
+      if(result.error)alert(result.error.message);else alert('تم تحديث حالة المنتج.');
+    }));
+  }
+
+  async function adminShops(target) {
+    const [shops,merchants]=await Promise.all([
+      query(supabase.from('shops').select('id,name,address,status,is_verified,is_demo,created_at,profiles:owner_id(display_name)').order('created_at',{ascending:false}).limit(300)),
+      query(supabase.from('profiles').select('id,display_name,phone,created_at').eq('account_type','merchant').order('created_at',{ascending:false}).limit(300))
+    ]);
+    target.innerHTML=shell('إدارة المتاجر','إيقاف متجر يمنع ظهوره ضمن المتاجر النشطة. لا يتم تغيير نوع حساب التاجر.',
+      shops.data.length?'<div class="dash-list">'+shops.data.map(shop=>'<div class="dash-row"><div><strong>'+esc(shop.name)+'</strong><div class="muted">'+esc(shop.profiles?.display_name||'تاجر')+' · '+esc(shop.address||'')+' · '+(shop.is_verified?'موثق':'غير موثق')+'</div></div><div class="shop-admin-controls"><span class="tag">'+(shop.is_demo?'تجريبي':statusText(shop.status))+'</span><button class="btn '+(shop.status==='active'?'danger':'ghost')+'" data-shop-status="'+shop.id+'" data-next="'+(shop.status==='active'?'suspended':'active')+'">'+(shop.status==='active'?'إيقاف':'إعادة تفعيل')+'</button><button class="btn ghost" data-shop-verify="'+shop.id+'" data-verified="'+(!shop.is_verified)+'">'+(shop.is_verified?'إلغاء التوثيق':'توثيق')+'</button></div></div>').join('')+'</div>':'<div class="empty">لا توجد متاجر.</div>');
+    target.innerHTML+=shell('حسابات التجار','عرض الحسابات التجارية المسجلة.',
+      merchants.data.length?'<div class="dash-list">'+merchants.data.map(user=>'<div class="dash-row"><div><strong>'+esc(user.display_name||'تاجر دون اسم')+'</strong><div class="muted">'+esc(user.phone||'لا يوجد هاتف')+' · '+dateText(user.created_at)+'</div></div><span class="tag">تاجر</span></div>').join('')+'</div>':'<div class="empty">لا توجد حسابات تجار.</div>');
+    target.querySelectorAll('[data-shop-status]').forEach(button=>button.onclick=async()=>{
+      const result=await supabase.from('shops').update({status:button.dataset.next}).eq('id',button.dataset.shop);
+      if(result.error)alert(result.error.message);else renderTab('shops');
+    });
+    target.querySelectorAll('[data-shop-verify]').forEach(button=>button.onclick=async()=>{
+      const result=await supabase.from('shops').update({is_verified:button.dataset.verified==='true'}).eq('id',button.dataset.shop);
+      if(result.error)alert(result.error.message);else renderTab('shops');
+    });
+  }
+
+  async function adminTaxonomy(target) {
+    const [cats,brands]=await Promise.all([
+      query(supabase.from('categories').select('id,name_ar,slug,parent_id,sort_order').order('sort_order')),
+      query(supabase.from('brands').select('id,name,slug').order('name'))
+    ]);
+    target.innerHTML=shell('إضافة قسم','الأقسام مرتبطة بمنتجات وطلبات؛ لا نوفر الحذف المباشر لتجنب كسر العلاقات.',
+      '<form id="newCategory" class="formgrid">'+field('اسم القسم بالعربية','ncName','text','','required')+
+      '<div><label class="label">القسم الأب (اختياري)</label><select class="field" id="ncParent"><option value="">قسم رئيسي</option>'+options(cats.data||[],'id','name_ar')+'</select></div>'+
+      field('ترتيب العرض','ncSort','number','0')+'<div class="full"><button class="btn">إضافة القسم</button><span id="ncMessage"></span></div></form>');
+    $('newCategory').addEventListener('submit',async event=>{
+      event.preventDefault();const name=$('ncName').value.trim();
+      const result=await supabase.from('categories').insert({name_ar:name,parent_id:$('ncParent').value?Number($('ncParent').value):null,sort_order:Number($('ncSort').value||0),slug:'category-'+Date.now()});
+      $('ncMessage').innerHTML=note(result.error?.message||'تمت إضافة القسم.',''+(result.error?'error':'ok'));if(!result.error)renderTab('categories');
+    });
+    target.innerHTML+=shell('الأقسام الحالية','',
+      cats.data.length?'<div class="dash-list">'+cats.data.map(c=>'<div class="dash-row"><strong>'+esc(c.name_ar)+'</strong><span class="muted">ترتيب العرض: '+c.sort_order+'</span></div>').join('')+'</div>':'<div class="empty">لا توجد أقسام.</div>');
+    target.innerHTML+=shell('إضافة علامة تجارية','',
+      '<form id="newBrand" class="formgrid">'+field('اسم العلامة التجارية','nbName','text','','required')+'<div class="full"><button class="btn">إضافة العلامة</button><span id="nbMessage"></span></div></form>');
+    $('newBrand').addEventListener('submit',async event=>{
+      event.preventDefault();const name=$('nbName').value.trim();
+      const slug='brand-'+Date.now();
+      const result=await supabase.from('brands').insert({name,slug});
+      $('nbMessage').innerHTML=note(result.error?.message||'تمت إضافة العلامة التجارية.',''+(result.error?'error':'ok'));if(!result.error)renderTab('categories');
+    });
+    target.innerHTML+=shell('العلامات التجارية','',brands.data.length?'<div class="dash-list">'+brands.data.map(b=>'<div class="dash-row"><strong>'+esc(b.name)+'</strong><span class="muted">'+esc(b.slug)+'</span></div>').join('')+'</div>':'<div class="empty">لا توجد علامات تجارية.</div>');
+  }
+
+  async function adminProfile(target) { return profilePanel(target); }
+  return {open};
+}
