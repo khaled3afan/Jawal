@@ -318,3 +318,14 @@ Enums التي ظهرت في التدقيق:
 - حالة التحقق: ملفات إعداد النشر committed؛ لا يوجد حتى الآن نشر GitHub Pages ناجح، ولا يجوز اعتبار النقل مكتملاً.
 
 - فشل التشغيل الأول لأن Pages غير مفعّل (Get Pages site: Not Found). جرت محاولة استخدام enablement=true في configure-pages، لكن GitHub رفض إنشاء Pages site برسالة Resource not accessible by integration؛ لا يعني ذلك وجود مشكلة في ملفات الموقع، بل يلزم إجراء إعداد يدوي من واجهة GitHub.
+
+
+### 2026-12-05 — تفعيل GitHub Pages ونجاح أول نشر
+- تم حفظ إعدادات المستودع للسماح لـ GitHub Actions بصلاحيات Read and write permissions.
+- أصبح GitHub Pages مفعّلاً للمستودع (GitHub repository API: has_pages=true).
+- نجح Workflow المسمى Deploy GitHub Pages في المحاولة الرابعة ضمن Run ID: 47492186742؛ Job ID: 145588987838، وجميع خطواته بما فيها Configure Pages وUpload site files وDeploy to GitHub Pages انتهت بنجاح.
+- رابط Project Pages المتوقع/المعتمد: https://khaled3afan.github.io/Jawal/
+- لم يتم بعد التحقق يدوياً من فتح الموقع في متصفح، ولم يتم اختبار تسجيل الحساب أو تأكيد البريد أو الدخول أو لوحات المستخدم والتاجر والمدير على النطاق الجديد.
+- لم تتم إضافة Redirect URL الجديد إلى Supabase Auth بعد؛ يجب إضافته قبل اختبار تدفق تأكيد البريد.
+- لم يتم إيقاف Netlify أو حذف إعداداته. لا يعتبر الانتقال مكتملاً حتى اختبار الموقع وتدفقات المصادقة والوظائف الأساسية على GitHub Pages.
+- ملاحظة: محاولة إعادة التشغيل الثانية فشلت مؤقتاً في العثور على artifact رغم وجوده؛ إعادة تشغيل Job وحده أنتجت محاولة رابعة ناجحة. لا توجد حاجة لتغيير workflow حالياً.
