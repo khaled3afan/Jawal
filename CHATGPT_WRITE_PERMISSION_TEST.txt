@@ -1,0 +1,1 @@
+Temporary test confirming that ChatGPT can write to this repository.
