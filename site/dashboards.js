@@ -182,15 +182,15 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
   }
 
   async function adminOverview(target) {
-    const [users,shops,products,requests,rates]=await Promise.all([
-      query(supabase.from('profiles').select('id',{count:'exact',head:true})),
+    const [merchants,shops,products,requests,rates]=await Promise.all([
+      query(supabase.rpc('admin_list_merchants')),
       query(supabase.from('shops').select('id',{count:'exact',head:true})),
       query(supabase.from('products').select('id',{count:'exact',head:true})),
       query(supabase.from('product_requests').select('id',{count:'exact',head:true}).eq('status','pending')),
       query(supabase.from('exchange_rates').select('id,rate,source,captured_at').eq('base_currency','USD').eq('quote_currency','SYP').eq('is_active',true).eq('is_demo',false).limit(1))
     ]);
     target.innerHTML=shell('نظرة عامة على المنصة','إحصاءات تشغيلية ومهام تحتاج إلى متابعة.',
-      stats([stat(users.count||0,'الحسابات'),stat(shops.count||0,'المتاجر'),stat(products.count||0,'منتجات الكتالوج'),stat(requests.count||0,'طلبات معلقة')])+
+      stats([stat(merchants.data?.length||0,'حسابات التجار'),stat(shops.count||0,'المتاجر'),stat(products.count||0,'منتجات الكتالوج'),stat(requests.count||0,'طلبات معلقة')])+
       '<div class="dash-rate">'+(rates.data[0]?'<strong>سعر الصرف النشط: '+Number(rates.data[0].rate).toLocaleString('en-US')+' ل.س لكل دولار</strong><div class="muted">'+esc(rates.data[0].source)+' · '+dateText(rates.data[0].captured_at)+'</div>':'<strong>لا يوجد سعر صرف حقيقي نشط</strong><div class="muted">أضف السعر الذي تعتمد عليه قبل السماح للتجار بإدخال أسعار بالليرة.</div>')+'</div>'+
       '<div class="dash-actions"><button class="btn" id="adminRatesGo">إدارة سعر الصرف</button><button class="btn ghost" id="adminRequestsGo">مراجعة الطلبات</button></div>');
     $('adminRatesGo').onclick=()=>selectTab('rates');$('adminRequestsGo').onclick=()=>selectTab('requests');
@@ -276,12 +276,12 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
   async function adminShops(target) {
     const [shops,merchants]=await Promise.all([
       query(supabase.from('shops').select('id,name,address,status,is_verified,is_demo,owner_id,created_at').order('created_at',{ascending:false}).limit(300)),
-      query(supabase.from('profiles').select('id,display_name,phone,created_at').eq('account_type','merchant').order('created_at',{ascending:false}).limit(300))
+      query(supabase.rpc('admin_list_merchants'))
     ]);
     target.innerHTML=shell('إدارة المتاجر','إيقاف متجر يمنع ظهوره ضمن المتاجر النشطة. لا يتم تغيير نوع حساب التاجر.',
-      shops.data.length?'<div class="dash-list">'+shops.data.map(shop=>'<div class="dash-row"><div><strong>'+esc(shop.name)+'</strong><div class="muted">'+esc(merchants.data.find(m=>m.id===shop.owner_id)?.display_name||'تاجر')+' · '+esc(shop.address||'')+' · '+(shop.is_verified?'موثق':'غير موثق')+'</div></div><div class="shop-admin-controls"><span class="tag">'+(shop.is_demo?'تجريبي':statusText(shop.status))+'</span><button class="btn '+(shop.status==='active'?'danger':'ghost')+'" data-shop-status="'+shop.id+'" data-next="'+(shop.status==='active'?'suspended':'active')+'">'+(shop.status==='active'?'إيقاف':'إعادة تفعيل')+'</button><button class="btn ghost" data-shop-verify="'+shop.id+'" data-verified="'+(!shop.is_verified)+'">'+(shop.is_verified?'إلغاء التوثيق':'توثيق')+'</button></div></div>').join('')+'</div>':'<div class="empty">لا توجد متاجر.</div>');
+      shops.data.length?'<div class="dash-list">'+shops.data.map(shop=>'<div class="dash-row"><div><strong>'+esc(shop.name)+'</strong><div class="muted">'+esc(merchants.data.find(m=>m.user_id===shop.owner_id)?.display_name||'تاجر')+' · '+esc(shop.address||'')+' · '+(shop.is_verified?'موثق':'غير موثق')+'</div></div><div class="shop-admin-controls"><span class="tag">'+(shop.is_demo?'تجريبي':statusText(shop.status))+'</span><button class="btn '+(shop.status==='active'?'danger':'ghost')+'" data-shop-status="'+shop.id+'" data-next="'+(shop.status==='active'?'suspended':'active')+'">'+(shop.status==='active'?'إيقاف':'إعادة تفعيل')+'</button><button class="btn ghost" data-shop-verify="'+shop.id+'" data-verified="'+(!shop.is_verified)+'">'+(shop.is_verified?'إلغاء التوثيق':'توثيق')+'</button></div></div>').join('')+'</div>':'<div class="empty">لا توجد متاجر.</div>');
     target.innerHTML+=shell('حسابات التجار','عرض الحسابات التجارية المسجلة.',
-      merchants.data.length?'<div class="dash-list">'+merchants.data.map(user=>'<div class="dash-row"><div><strong>'+esc(user.display_name||'تاجر دون اسم')+'</strong><div class="muted">'+esc(user.phone||'لا يوجد هاتف')+' · '+dateText(user.created_at)+'</div></div><span class="tag">تاجر</span></div>').join('')+'</div>':'<div class="empty">لا توجد حسابات تجار.</div>');
+      merchants.data.length?'<div class="dash-list">'+merchants.data.map(user=>'<div class="dash-row"><div><strong>'+esc(user.display_name||'تاجر دون اسم')+'</strong><div class="muted">'+esc(user.phone||'لا يوجد هاتف')+' · '+dateText(user.created_at)+'</div></div><span class="tag">'+Number(user.shops_count||0)+' متجر</span></div>').join('')+'</div>':'<div class="empty">لا توجد حسابات تجار.</div>');
     target.querySelectorAll('[data-shop-status]').forEach(button=>button.onclick=async()=>{
       const result=await supabase.from('shops').update({status:button.dataset.next}).eq('id',button.dataset.shop);
       if(result.error)alert(result.error.message);else renderTab('shops');
