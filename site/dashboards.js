@@ -40,7 +40,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
     ? [['overview','نظرة عامة'],['rates','سعر الصرف'],['requests','طلبات المنتجات'],['products','الكتالوج'],['shops','التجار والمتاجر'],['categories','الأقسام والعلامات'],['profile','ملفي']]
     : role==='merchant'
       ? [['overview','نظرة عامة'],['orders','طلبات العملاء'],['shops','متاجري'],['offers','عروضي وأسعاري'],['requests','طلبات المنتجات'],['profile','ملفي']]
-      : [['overview','نظرة عامة'],['orders','طلباتي من المتاجر'],['requests','طلبات إضافة المنتجات'],['profile','ملفي']];
+      : [['overview','نظرة عامة'],['orders','طلباتي من المتاجر'],['profile','ملفي']];
   async function open() {
     if (!session()) { show('authView'); return; }
     show('accountView');
@@ -68,13 +68,14 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       }
       if (role==='customer' && tab==='overview') return await customerOverview(target);
       if (role==='customer' && tab==='orders') return await customerOrders(target);
+      if (role==='customer' && tab==='requests') return await customerOverview(target);
       if (role==='merchant') {
         if (tab==='overview') return await merchantOverview(target);
         if (tab==='orders') return await merchantOrders(target);
         if (tab==='shops') return await merchantShops(target);
         if (tab==='offers') return await merchantOffers(target);
         if (tab==='requests') return await userRequests(target,true);
-      } else if (tab==='requests') return await userRequests(target,false);
+      }
       if (tab==='profile') return await profilePanel(target);
     } catch (error) { fail(target,error); }
   }
@@ -98,16 +99,12 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
   }
 
   async function customerOverview(target) {
-    const [requests,orders]=await Promise.all([
-      query(supabase.from('product_requests').select('id,status').eq('requested_by',session().user.id)),
-      query(supabase.from('orders').select('id,status').eq('buyer_id',session().user.id))
-    ]);
-    const pending=requests.data.filter(item=>item.status==='pending').length;
+    const orders=await query(supabase.from('orders').select('id,status').eq('buyer_id',session().user.id));
     target.innerHTML=shell('مرحباً '+esc(profile()?.display_name||session().user.email),'هذه مساحتك الشخصية في جوال سوريا.',
-      stats([stat(orders.data.length,'طلبات المتاجر'),stat(requests.data.length,'طلبات إضافة المنتجات'),stat(pending,'طلبات إضافة قيد المراجعة')])+
-      '<div class="dash-actions"><button class="btn" id="customerOrdersGo">متابعة طلباتي من المتاجر</button><button class="btn ghost" id="customerNewRequest">طلب إضافة منتج</button><button class="btn ghost" id="customerProfile">تعديل الملف الشخصي</button></div>'+
-      '<p class="muted">يمكنك تصفح المنتجات والمتاجر دون الحاجة إلى تسجيل الدخول، وإرسال طلب إلى متجر بعد تسجيل الدخول.</p>');
-    $('customerOrdersGo').onclick=()=>selectTab('orders');$('customerNewRequest').onclick=()=>selectTab('requests');$('customerProfile').onclick=()=>selectTab('profile');
+      stats([stat(orders.data.length,'طلبات المتاجر')])+
+      '<div class="dash-actions"><button class="btn" id="customerOrdersGo" type="button">متابعة طلباتي من المتاجر</button><button class="btn ghost" id="customerProfile" type="button">تعديل الملف الشخصي</button></div>'+
+      '<p class="muted">يمكنك تصفح المنتجات والمتاجر وإرسال طلبات الشراء إلى المتاجر بعد تسجيل الدخول.</p>');
+    $('customerOrdersGo').onclick=()=>selectTab('orders');$('customerProfile').onclick=()=>selectTab('profile');
   }
 
   async function customerOrders(target) {
@@ -126,19 +123,23 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
     }));
   }
 
-  async function userRequests(target,isMerchant) {
+  async function userRequests(target) {
+    if(role!=='merchant') throw new Error('هذه الخدمة مخصصة لحسابات التجار فقط.');
     const [cats,requests] = await Promise.all([
       query(supabase.from('categories').select('id,name_ar').order('sort_order')),
       query(supabase.from('product_requests').select('id,product_name,brand_name,details,status,admin_note,created_at,reviewed_at').eq('requested_by',session().user.id).order('created_at',{ascending:false}))
     ]);
-    target.innerHTML=shell('طلب إضافة منتج','إذا لم تجد المنتج في الكتالوج، أرسل طلباً للإدارة لمراجعته.',
-      '<form id="dashRequest" class="formgrid">'+field('اسم المنتج','drName','text','','required')+
-      '<div><label class="label">القسم</label><select class="field" id="drCategory" required><option value="">اختر القسم</option>'+options(cats.data||[],'id','name_ar')+'</select></div>'+
-      field('العلامة التجارية','drBrand')+field('الموديل / التفاصيل','drDetails')+
-      '<div class="full"><button class="btn" type="submit">إرسال الطلب</button><span id="drMessage"></span></div></form>');
-    $('dashRequest').addEventListener('submit',async event=>{
+    target.innerHTML =
+      shell('طلب إضافة منتج إلى الكتالوج','هذه الخدمة مخصصة للتجار. إذا لم تجد المنتج في الكتالوج، أرسل طلباً للإدارة لمراجعته.',
+        '<form id="dashRequest" class="formgrid">'+field('اسم المنتج','drName','text','','required')+
+        '<div><label class="label">القسم</label><select class="field" id="drCategory" required><option value="">اختر القسم</option>'+options(cats.data||[],'id','name_ar')+'</select></div>'+
+        field('العلامة التجارية','drBrand')+field('الموديل / التفاصيل','drDetails')+
+        '<div class="full"><button class="btn" type="submit">إرسال الطلب</button><span id="drMessage" role="status" aria-live="polite"></span></div></form>')+
+      shell('سجل طلباتي','يمكنك متابعة حالة مراجعة طلبات المنتجات وملاحظات الإدارة.',
+        requests.data?.length?'<div class="dash-list">'+requests.data.map(item=>'<article class="dash-row"><div><strong>'+esc(item.product_name)+'</strong><div class="muted">'+esc(item.brand_name||'بدون علامة محددة')+' · '+dateText(item.created_at)+'</div>'+(item.admin_note?'<p class="muted">ملاحظة الإدارة: '+esc(item.admin_note)+'</p>':'')+'</div><span class="tag">'+statusText(item.status)+'</span></article>').join('')+'</div>':'<div class="empty">لا توجد طلبات مسجلة حتى الآن.</div>');
+    const form=$('dashRequest');
+    form.addEventListener('submit',async event=>{
       event.preventDefault();
-      const form=event.currentTarget;
       const button=form.querySelector('button[type="submit"]');
       const message=$('drMessage');
       const productName=$('drName').value.trim();
@@ -161,8 +162,6 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
           details:$('drDetails').value.trim()||null
         }).select('id,status').single();
         if(result.error) throw result.error;
-        message.innerHTML=note('تم تسجيل الطلب بنجاح، ورقمه: '+result.data.id+' — أصبح بانتظار مراجعة الإدارة.','ok');
-        form.reset();
         await renderTab('requests');
       } catch(error) {
         message.innerHTML=note('تعذر إرسال الطلب: '+(error?.message||'خطأ غير معروف'),'error');
@@ -170,8 +169,6 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
         button.textContent='إرسال الطلب';
       }
     });
-    target.innerHTML+=shell('سجل الطلبات','يمكنك متابعة حالة المراجعة وملاحظات الإدارة.',
-      requests.data?.length?'<div class="dash-list">'+requests.data.map(item=>'<article class="dash-row"><div><strong>'+esc(item.product_name)+'</strong><div class="muted">'+esc(item.brand_name||'بدون علامة محددة')+' · '+dateText(item.created_at)+'</div>'+(item.admin_note?'<p class="muted">ملاحظة الإدارة: '+esc(item.admin_note)+'</p>':'')+'</div><span class="tag">'+statusText(item.status)+'</span></article>').join('')+'</div>':'<div class="empty">لا توجد طلبات مسجلة حتى الآن.</div>');
   }
 
   async function merchantOverview(target) {
