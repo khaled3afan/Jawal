@@ -348,3 +348,23 @@ begin
  return new;
 end;
 $$;
+
+-- Root suspension also suspends public visibility of every branch.
+
+create or replace function private.shop_has_active_subscription(p_root_shop_id uuid)
+returns boolean language sql stable security definer set search_path=''
+as $$
+ select exists(
+  select 1
+  from public.shops root
+  join public.shop_subscriptions ss on ss.root_shop_id=root.id
+  where root.id=p_root_shop_id
+   and root.parent_shop_id is null
+   and root.status='active'
+   and not root.is_demo
+   and ss.is_current
+   and ss.status in ('trialing','active')
+   and ss.starts_at<=now()
+   and ss.ends_at>now()
+ );
+$$;
