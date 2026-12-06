@@ -219,7 +219,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
         if(contactResult?.error){contactError=contactResult.error;break;}
       }
       if(contactError)alert('تم تحديث بيانات المتجر، لكن تعذر حفظ وسيلة تواصل: '+contactError.message);
-      else alert('تم تحديث بيانات المتجر ووسائل التواصل.');
+      else {alert('تم تحديث بيانات المتجر ووسائل التواصل.');renderTab('shops');}
     }));
   }
   async function merchantOffers(target) {
