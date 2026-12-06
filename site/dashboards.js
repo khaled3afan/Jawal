@@ -218,7 +218,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
     const allSubs=subscriptions.data||[];
     const currentSub=rootId=>allSubs.find(item=>item.root_shop_id===rootId&&item.is_current)||null;
     const isSubActive=sub=>!!sub&&['trialing','active'].includes(sub.status)&&new Date(sub.ends_at).getTime()>Date.now();
-    const activeRoots=ownShops.filter(shop=>!shop.parent_shop_id&&!shop.is_demo&&isSubActive(currentSub(shop.id)));
+    const activeRoots=ownShops.filter(shop=>!shop.parent_shop_id&&!shop.is_demo&&shop.status==='active'&&isSubActive(currentSub(shop.id)));
     const contacts=ownShops.length
       ? await query(supabase.from('shop_contacts').select('id,shop_id,type,value,is_primary').in('shop_id',ownShops.map(x=>x.id)))
       : {data:[]};
