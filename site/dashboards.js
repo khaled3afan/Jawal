@@ -501,7 +501,15 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
           '<div class="full"><div class="muted">'+(shop.is_demo?'هذا متجر تجريبي. لا تستخدم بياناته على أنها بيانات متجر حقيقي.':'معرّف المتجر: '+esc(shop.id))+'</div><button class="btn" type="submit">حفظ بيانات المتجر</button><span class="admin-shop-message" role="status" aria-live="polite"></span></div></form></details></article>';
       }).join(''):'<div class="empty">لا توجد متاجر مسجلة لهذا التاجر حتى الآن.</div>';
     };
-    const merchantCards=merchants.map(merchant=>{
+    const merchantGroups=merchants.slice();
+    const knownOwners=new Set(merchantGroups.map(item=>item.user_id));
+    shops.forEach(shop=>{
+      if(!knownOwners.has(shop.owner_id)){
+        knownOwners.add(shop.owner_id);
+        merchantGroups.push({user_id:shop.owner_id,display_name:'مالك متجر (حساب غير مدرج كتاجر)',phone:null,created_at:null});
+      }
+    });
+    const merchantCards=merchantGroups.map(merchant=>{
       const count=shopCountByOwner.get(merchant.user_id)||0;
       return '<article class="catalog-admin-item admin-merchant-card" data-merchant-card="'+merchant.user_id+'" data-search="'+esc([merchant.display_name,merchant.phone].join(' ').toLowerCase())+'">'+
         '<div class="dash-row" style="align-items:flex-start"><div><strong>'+esc(merchant.display_name||'تاجر دون اسم')+'</strong><div class="muted">'+esc(merchant.phone||'لم يسجل رقم هاتف')+' · انضم في '+dateText(merchant.created_at)+'</div><div class="muted">'+count+' متجر / فرع مسجل</div></div><span class="tag">حساب تاجر</span></div>'+
