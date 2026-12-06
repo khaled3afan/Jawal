@@ -452,22 +452,113 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
   }
 
   async function adminShops(target) {
-    const [shops,merchants]=await Promise.all([
-      query(supabase.from('shops').select('id,name,address,status,is_verified,is_demo,owner_id,created_at').order('created_at',{ascending:false}).limit(300)),
-      query(supabase.rpc('admin_list_merchants'))
+    const [shopsResult,merchantsResult,governoratesResult]=await Promise.all([
+      query(supabase.from('shops').select('id,name,description,address,city,area,governorate_id,status,is_verified,is_demo,owner_id,created_at,governorates(name_ar)').order('created_at',{ascending:false}).limit(500)),
+      query(supabase.rpc('admin_list_merchants')),
+      query(supabase.from('governorates').select('id,name_ar').order('name_ar'))
     ]);
-    target.innerHTML=shell('إدارة المتاجر','إيقاف متجر يمنع ظهوره ضمن المتاجر النشطة. لا يتم تغيير نوع حساب التاجر.',
-      shops.data.length?'<div class="dash-list">'+shops.data.map(shop=>'<div class="dash-row"><div><strong>'+esc(shop.name)+'</strong><div class="muted">'+esc(merchants.data.find(m=>m.user_id===shop.owner_id)?.display_name||'تاجر')+' · '+esc(shop.address||'')+' · '+(shop.is_verified?'موثق':'غير موثق')+'</div></div><div class="shop-admin-controls"><span class="tag">'+(shop.is_demo?'تجريبي':statusText(shop.status))+'</span><button class="btn '+(shop.status==='active'?'danger':'ghost')+'" data-shop-status="'+shop.id+'" data-next="'+(shop.status==='active'?'suspended':'active')+'">'+(shop.status==='active'?'إيقاف':'إعادة تفعيل')+'</button><button class="btn ghost" data-shop-verify="'+shop.id+'" data-verified="'+(!shop.is_verified)+'">'+(shop.is_verified?'إلغاء التوثيق':'توثيق')+'</button></div></div>').join('')+'</div>':'<div class="empty">لا توجد متاجر.</div>');
-    target.innerHTML+=shell('حسابات التجار','عرض الحسابات التجارية المسجلة.',
-      merchants.data.length?'<div class="dash-list">'+merchants.data.map(user=>'<div class="dash-row"><div><strong>'+esc(user.display_name||'تاجر دون اسم')+'</strong><div class="muted">'+esc(user.phone||'لا يوجد هاتف')+' · '+dateText(user.created_at)+'</div></div><span class="tag">'+Number(user.shops_count||0)+' متجر</span></div>').join('')+'</div>':'<div class="empty">لا توجد حسابات تجار.</div>');
-    target.querySelectorAll('[data-shop-status]').forEach(button=>button.onclick=async()=>{
-      const result=await supabase.from('shops').update({status:button.dataset.next}).eq('id',button.dataset.shop);
-      if(result.error)alert(result.error.message);else renderTab('shops');
+    const shops=shopsResult.data||[];
+    const merchants=merchantsResult.data||[];
+    const shopIds=shops.map(shop=>shop.id);
+    const [offersResult,contactsResult]=shopIds.length?await Promise.all([
+      query(supabase.from('shop_products').select('shop_id,is_active').in('shop_id',shopIds)),
+      query(supabase.from('shop_contacts').select('shop_id,type,value,is_primary').in('shop_id',shopIds))
+    ]):[{data:[]},{data:[]}];
+    const offers=offersResult.data||[];
+    const contacts=contactsResult.data||[];
+    const offerCounts=new Map(),activeOfferCounts=new Map(),contactMap=new Map();
+    offers.forEach(item=>{
+      offerCounts.set(item.shop_id,(offerCounts.get(item.shop_id)||0)+1);
+      if(item.is_active)activeOfferCounts.set(item.shop_id,(activeOfferCounts.get(item.shop_id)||0)+1);
     });
-    target.querySelectorAll('[data-shop-verify]').forEach(button=>button.onclick=async()=>{
-      const result=await supabase.from('shops').update({is_verified:button.dataset.verified==='true'}).eq('id',button.dataset.shop);
-      if(result.error)alert(result.error.message);else renderTab('shops');
+    contacts.forEach(item=>{
+      const list=contactMap.get(item.shop_id)||[];
+      list.push(item);contactMap.set(item.shop_id,list);
     });
+    const shopCountByOwner=new Map();
+    shops.forEach(shop=>shopCountByOwner.set(shop.owner_id,(shopCountByOwner.get(shop.owner_id)||0)+1));
+    const activeCount=shops.filter(x=>x.status==='active'&&!x.is_demo).length;
+    const suspendedCount=shops.filter(x=>x.status==='suspended'&&!x.is_demo).length;
+    const verifiedCount=shops.filter(x=>x.is_verified&&!x.is_demo).length;
+    const base=location.pathname.startsWith('/Jawal')?'/Jawal':'';
+    const contactSummary=shopId=>(contactMap.get(shopId)||[]).map(item=>
+      '<span class="tag">'+(item.type==='whatsapp'?'واتساب':item.type==='phone'?'هاتف':esc(item.type))+': '+esc(item.value)+'</span>'
+    ).join(' ');
+    const merchantShopCards=merchant=>{
+      const ownShops=shops.filter(shop=>shop.owner_id===merchant.user_id);
+      return ownShops.length?ownShops.map(shop=>{
+        const gov=shop.governorates?.name_ar||governoratesResult.data.find(g=>String(g.id)===String(shop.governorate_id))?.name_ar||'محافظة غير محددة';
+        return '<article class="catalog-admin-item admin-shop-card" data-shop-card="'+shop.id+'" data-owner="'+shop.owner_id+'" data-search="'+esc([shop.name,merchant.display_name,merchant.phone,shop.address,shop.city,shop.area,gov].join(' ').toLowerCase())+'" data-status="'+shop.status+'">'+
+          '<div class="dash-row" style="align-items:flex-start"><div style="flex:1;min-width:0"><strong>'+esc(shop.name)+'</strong><div class="muted">'+esc(gov)+' · '+esc([shop.city,shop.area,shop.address].filter(Boolean).join('، ')||'لا يوجد عنوان')+'</div><div class="muted">أضيف في '+dateText(shop.created_at)+' · '+Number(offerCounts.get(shop.id)||0)+' عرض ('+Number(activeOfferCounts.get(shop.id)||0)+' نشط)</div><div class="dash-actions">'+contactSummary(shop.id)+'</div></div><div class="shop-admin-controls"><span class="tag">'+(shop.is_demo?'بيانات تجريبية':statusText(shop.status))+'</span><span class="tag">'+(shop.is_verified?'موثق':'غير موثق')+'</span><a class="btn ghost" href="'+base+'/shop/'+encodeURIComponent(shop.id)+'" target="_blank" rel="noopener">فتح صفحة المتجر</a></div></div>'+
+          '<details class="admin-shop-edit"><summary class="btn ghost">تفاصيل المتجر وإدارته</summary><form class="formgrid admin-shop-form" data-shop="'+shop.id+'" style="margin-top:12px">'+
+          field('اسم المتجر / الفرع','asName'+shop.id,'text',shop.name,'required maxlength="120"')+
+          '<div><label class="label" for="asGov'+shop.id+'">المحافظة</label><select class="field" id="asGov'+shop.id+'"><option value="">غير محددة</option>'+options(governoratesResult.data||[],'id','name_ar',shop.governorate_id)+'</select></div>'+
+          field('المدينة','asCity'+shop.id,'text',shop.city||'')+field('المنطقة / الحي','asArea'+shop.id,'text',shop.area||'')+
+          '<div class="full">'+field('العنوان التفصيلي','asAddress'+shop.id,'text',shop.address||'')+'</div>'+
+          '<div class="full"><label class="label" for="asDesc'+shop.id+'">وصف المتجر</label><textarea class="field" id="asDesc'+shop.id+'" rows="2">'+esc(shop.description||'')+'</textarea></div>'+
+          '<div><label class="label" for="asStatus'+shop.id+'">حالة المتجر</label><select class="field" id="asStatus'+shop.id+'"><option value="active" '+(shop.status==='active'?'selected':'')+'>نشط</option><option value="suspended" '+(shop.status==='suspended'?'selected':'')+'>موقوف</option></select></div>'+
+          '<div><label class="label" for="asVerified'+shop.id+'">التوثيق</label><select class="field" id="asVerified'+shop.id+'"><option value="false" '+(!shop.is_verified?'selected':'')+'>غير موثق</option><option value="true" '+(shop.is_verified?'selected':'')+'>موثق</option></select></div>'+
+          '<div class="full"><div class="muted">'+(shop.is_demo?'هذا متجر تجريبي. لا تستخدم بياناته على أنها بيانات متجر حقيقي.':'معرّف المتجر: '+esc(shop.id))+'</div><button class="btn" type="submit">حفظ بيانات المتجر</button><span class="admin-shop-message" role="status" aria-live="polite"></span></div></form></details></article>';
+      }).join(''):'<div class="empty">لا توجد متاجر مسجلة لهذا التاجر حتى الآن.</div>';
+    };
+    const merchantCards=merchants.map(merchant=>{
+      const count=shopCountByOwner.get(merchant.user_id)||0;
+      return '<article class="catalog-admin-item admin-merchant-card" data-merchant-card="'+merchant.user_id+'" data-search="'+esc([merchant.display_name,merchant.phone].join(' ').toLowerCase())+'">'+
+        '<div class="dash-row" style="align-items:flex-start"><div><strong>'+esc(merchant.display_name||'تاجر دون اسم')+'</strong><div class="muted">'+esc(merchant.phone||'لم يسجل رقم هاتف')+' · انضم في '+dateText(merchant.created_at)+'</div><div class="muted">'+count+' متجر / فرع مسجل</div></div><span class="tag">حساب تاجر</span></div>'+
+        '<details><summary class="btn ghost">عرض متاجر وفروع هذا التاجر</summary><div class="dash-list" style="margin-top:12px">'+merchantShopCards(merchant)+'</div></details></article>';
+    }).join('');
+    target.innerHTML=shell('إدارة التجار والمتاجر والفروع','كل سجل في المتاجر يمثل متجراً أو فرعاً مستقلاً. يمكنك مراجعة بيانات التاجر، فتح صفحة الفرع، تعديل بياناته، توثيقه أو إيقافه دون تغيير نوع حساب التاجر.',
+      stats([stat(merchants.length,'حسابات التجار'),stat(shops.filter(x=>!x.is_demo).length,'متاجر وفروع فعلية'),stat(activeCount,'متاجر نشطة'),stat(suspendedCount,'متاجر موقوفة'),stat(verifiedCount,'متاجر موثقة')])+
+      '<div class="formgrid"><div><label class="label" for="adminShopSearch">بحث باسم التاجر أو المتجر أو الهاتف أو العنوان</label><input class="field" id="adminShopSearch" type="search" placeholder="اكتب كلمة للبحث"></div><div><label class="label" for="adminShopFilter">تصفية حسب الحالة</label><select class="field" id="adminShopFilter"><option value="all">كل الحالات</option><option value="active">نشط</option><option value="suspended">موقوف</option><option value="verified">موثق</option><option value="unverified">غير موثق</option><option value="demo">تجريبي</option></select></div></div>'+
+      '<p class="muted">لا يوجد حالياً حقل مستقل لتعطيل حساب التاجر بالكامل؛ لذلك تقتصر الإدارة هنا على متاجره وفروعه. إيقاف فرع لا يوقف بقية فروع التاجر.</p>')+
+      shell('دليل التجار وفروعهم','يعرض جميع حسابات التجار، بما فيها الحسابات التي لم تضف متجراً بعد.',
+        merchantCards?'<div class="dash-list" id="adminMerchantCards">'+merchantCards+'</div>':'<div class="empty">لا توجد حسابات تجار.</div>');
+    const applyFilters=()=>{
+      const term=$('adminShopSearch').value.trim().toLowerCase();
+      const filter=$('adminShopFilter').value;
+      target.querySelectorAll('.admin-merchant-card').forEach(card=>{
+        const shopsInCard=[...card.querySelectorAll('.admin-shop-card')];
+        const merchantMatch=!term||card.dataset.search.includes(term);
+        let visibleShops=0;
+        shopsInCard.forEach(shop=>{
+          const matchText=!term||shop.dataset.search.includes(term)||merchantMatch;
+          const matchStatus=filter==='all'||(filter==='verified'?shop.querySelector('.admin-shop-controls .tag:nth-child(2)')?.textContent==='موثق':filter==='unverified'?shop.querySelector('.admin-shop-controls .tag:nth-child(2)')?.textContent==='غير موثق':filter==='demo'?shop.querySelector('.admin-shop-controls .tag')?.textContent==='بيانات تجريبية':shop.dataset.status===filter);
+          const visible=matchText&&matchStatus;
+          shop.hidden=!visible;if(visible)visibleShops++;
+        });
+        const showMerchant=merchantMatch? (filter==='all'||shopsInCard.length===0||visibleShops>0) : visibleShops>0;
+        card.hidden=!showMerchant;
+      });
+    };
+    $('adminShopSearch').addEventListener('input',applyFilters);
+    $('adminShopFilter').addEventListener('change',applyFilters);
+    target.querySelectorAll('.admin-shop-form').forEach(form=>form.addEventListener('submit',async event=>{
+      event.preventDefault();
+      const button=form.querySelector('button[type="submit"]');
+      const message=form.querySelector('.admin-shop-message');
+      button.disabled=true;message.innerHTML='';
+      const id=form.dataset.shop;
+      const payload={
+        name:$('asName'+id).value.trim(),
+        governorate_id:$('asGov'+id).value?Number($('asGov'+id).value):null,
+        city:$('asCity'+id).value.trim()||null,
+        area:$('asArea'+id).value.trim()||null,
+        address:$('asAddress'+id).value.trim()||null,
+        description:$('asDesc'+id).value.trim()||null,
+        status:$('asStatus'+id).value,
+        is_verified:$('asVerified'+id).value==='true'
+      };
+      if(!payload.name){message.innerHTML=note('اسم المتجر مطلوب.','error');button.disabled=false;return;}
+      try{
+        const saved=await supabase.from('shops').update(payload).eq('id',id).select('id').single();
+        if(saved.error)throw saved.error;
+        message.innerHTML=note('تم حفظ بيانات المتجر.','ok');
+        await renderTab('shops');
+      }catch(error){
+        message.innerHTML=note(error.message||'تعذر حفظ بيانات المتجر.','error');
+        button.disabled=false;
+      }
+    }));
   }
 
   async function adminTaxonomy(target) {
