@@ -144,6 +144,9 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       query(supabase.from('governorates').select('id,name_ar').order('name_ar')),
       query(supabase.from('shops').select('id,name,description,address,city,area,location,governorate_id,status,is_verified,created_at').eq('owner_id',session().user.id).order('created_at',{ascending:false}))
     ]);
+    const contacts=shops.data?.length
+      ? await query(supabase.from('shop_contacts').select('id,shop_id,type,value,is_primary').in('shop_id',shops.data.map(x=>x.id)))
+      : {data:[]};
     let map=null, pickerTarget=null;
     const pickerHtml='<div id="shopLocationPicker" class="shop-location-picker hidden"><div class="shop-map-toolbar"><strong>حرّك الخريطة حتى يصبح المؤشر فوق موقع المتجر</strong><span id="shopMapCoordinates" class="muted">لم يتم تحديد الموقع</span></div><div id="shopMapStage" class="shop-map-stage"><div id="shopLocationMap"></div><div class="shop-map-center-pin" aria-hidden="true">📍</div></div><div class="shop-map-actions"><button type="button" class="btn ghost" id="shopUseGps">تحديد موقعي الحالي</button><button type="button" class="btn" id="shopConfirmLocation">تأكيد هذا الموقع</button><button type="button" class="btn outline" id="shopCancelLocation">إلغاء</button></div><div id="shopMapMessage" class="muted"></div></div>';
     const closePicker=()=>{if(map){map.remove();map=null;}$('shopLocationPicker')?.classList.add('hidden');pickerTarget=null;};
@@ -172,6 +175,8 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       '<div><label class="label">المحافظة</label><select class="field" id="sg'+shop.id+'">'+options(govs.data||[],'id','name_ar',shop.governorate_id)+'</select></div>'+
       field('المدينة','sc'+shop.id,'text',shop.city||'','required')+field('المنطقة / الحي','sar'+shop.id,'text',shop.area||'')+
       field('العنوان التفصيلي','sa'+shop.id,'text',shop.address||'','required')+
+      field('رقم الهاتف','sphone'+shop.id,'tel',(contacts.data||[]).find(c=>c.shop_id===shop.id&&c.type==='phone')?.value||'')+
+      field('رقم واتساب','swhatsapp'+shop.id,'tel',(contacts.data||[]).find(c=>c.shop_id===shop.id&&c.type==='whatsapp')?.value||'')+
       '<div class="full"><label class="label">إحداثيات الموقع</label><input type="hidden" id="slat'+shop.id+'"><input type="hidden" id="slng'+shop.id+'"><button type="button" class="btn ghost" data-pick-location data-lat="slat'+shop.id+'" data-lng="slng'+shop.id+'" data-status="sstatus'+shop.id+'">تحديد / تحديث الموقع من الخريطة</button><div class="muted" id="sstatus'+shop.id+'">'+(shop.location?'يوجد موقع محفوظ. يمكنك تحديثه من الخريطة.':'هذا المتجر بلا إحداثيات حالياً؛ يجب تحديد موقعه قبل حفظ التعديلات.')+'</div></div>'+
       '<div class="full muted">الحالة: '+statusText(shop.status)+' · '+(shop.is_verified?'موثق':'غير موثق')+'</div><div class="full"><label class="label">الوصف</label><textarea class="field" id="sd'+shop.id+'" rows="2">'+esc(shop.description||'')+'</textarea></div></div><div><button class="btn ghost">حفظ التعديلات</button></div></form>').join('')+'</div>':'<div class="empty">لم تنشئ متجراً بعد.</div>');
     $('msPickLocation').addEventListener('click',()=>openPicker('msLat','msLng','msLocationStatus'));
@@ -203,7 +208,18 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       if((latValue===''||lngValue==='')&&form.dataset.hasLocation!=='true'){alert('يجب تحديد موقع المتجر على الخريطة قبل حفظه.');return;}
       if(latValue!==''&&lngValue!==''){const lat=Number(latValue),lng=Number(lngValue);if(!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180){alert('إحداثيات الموقع غير صحيحة.');return;}patch.location='SRID=4326;POINT('+lng+' '+lat+')';}
       const result=await supabase.from('shops').update(patch).eq('id',id);
-      if(result.error)alert(result.error.message);else alert('تم تحديث بيانات المتجر.');
+      if(result.error){alert(result.error.message);return;}
+      let contactError=null;
+      for(const [type,value] of [['phone',$('sphone'+id).value.trim()],['whatsapp',$('swhatsapp'+id).value.trim()]]){
+        const existing=(contacts.data||[]).find(c=>c.shop_id===id&&c.type===type);
+        let contactResult;
+        if(value&&existing)contactResult=await supabase.from('shop_contacts').update({value,is_primary:true}).eq('id',existing.id);
+        else if(value&&!existing)contactResult=await supabase.from('shop_contacts').insert({shop_id:id,type,value,is_primary:true});
+        else if(!value&&existing)contactResult=await supabase.from('shop_contacts').delete().eq('id',existing.id);
+        if(contactResult?.error){contactError=contactResult.error;break;}
+      }
+      if(contactError)alert('تم تحديث بيانات المتجر، لكن تعذر حفظ وسيلة تواصل: '+contactError.message);
+      else alert('تم تحديث بيانات المتجر ووسائل التواصل.');
     }));
   }
   async function merchantOffers(target) {
