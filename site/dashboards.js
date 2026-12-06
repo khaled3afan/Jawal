@@ -522,11 +522,11 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
         let visibleShops=0;
         shopsInCard.forEach(shop=>{
           const matchText=!term||shop.dataset.search.includes(term)||merchantMatch;
-          const matchStatus=filter==='all'||(filter==='verified'?shop.querySelector('.shop-admin-controls .tag:nth-child(2)')?.textContent==='موثق':filter==='unverified'?shop.querySelector('.admin-shop-controls .tag:nth-child(2)')?.textContent==='غير موثق':filter==='demo'?shop.querySelector('.shop-admin-controls .tag')?.textContent==='بيانات تجريبية':shop.dataset.status===filter);
+          const matchStatus=filter==='all'||(filter==='verified'?shop.dataset.verified==='true':filter==='unverified'?shop.dataset.verified==='false':filter==='demo'?shop.dataset.demo==='true':shop.dataset.status===filter);
           const visible=matchText&&matchStatus;
           shop.hidden=!visible;if(visible)visibleShops++;
         });
-        const showMerchant=merchantMatch? (filter==='all'||shopsInCard.length===0||visibleShops>0) : visibleShops>0;
+        const showMerchant=visibleShops>0||(shopsInCard.length===0&&merchantMatch&&filter==='all');
         card.hidden=!showMerchant;
       });
     };
