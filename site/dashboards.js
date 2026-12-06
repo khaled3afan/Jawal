@@ -206,15 +206,25 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
   function selectTab(tab) { const button=$('accountTabs').querySelector('[data-dash-tab="'+tab+'"]'); if(button)button.click(); }
 
   async function merchantShops(target) {
-    const [govs,shops]=await Promise.all([
+    const ownerId=session().user.id;
+    const [govs,shops,requests,subscriptions]=await Promise.all([
       query(supabase.from('governorates').select('id,name_ar').order('name_ar')),
-      query(supabase.from('shops').select('id,name,description,address,city,area,location,governorate_id,status,is_verified,created_at').eq('owner_id',session().user.id).order('created_at',{ascending:false}))
+      query(supabase.from('shops').select('id,name,description,address,city,area,location,governorate_id,status,is_verified,is_demo,parent_shop_id,root_shop_id,created_at').eq('owner_id',ownerId).order('created_at',{ascending:false})),
+      query(supabase.from('shop_branch_requests').select('id,root_shop_id,status,city,area,address,admin_note,created_shop_id,created_at').eq('owner_id',ownerId).order('created_at',{ascending:false})),
+      query(supabase.from('shop_subscriptions').select('id,root_shop_id,plan_code,status,starts_at,ends_at,is_current').eq('owner_id',ownerId).order('created_at',{ascending:false}))
     ]);
-    const contacts=shops.data?.length
-      ? await query(supabase.from('shop_contacts').select('id,shop_id,type,value,is_primary').in('shop_id',shops.data.map(x=>x.id)))
+    const ownShops=shops.data||[];
+    const branchRequests=requests.data||[];
+    const allSubs=subscriptions.data||[];
+    const currentSub=rootId=>allSubs.find(item=>item.root_shop_id===rootId&&item.is_current)||null;
+    const isSubActive=sub=>!!sub&&['trialing','active'].includes(sub.status)&&new Date(sub.ends_at).getTime()>Date.now();
+    const activeRoots=ownShops.filter(shop=>!shop.parent_shop_id&&!shop.is_demo&&isSubActive(currentSub(shop.id)));
+    const contacts=ownShops.length
+      ? await query(supabase.from('shop_contacts').select('id,shop_id,type,value,is_primary').in('shop_id',ownShops.map(x=>x.id)))
       : {data:[]};
-    let map=null, pickerTarget=null;
-    const pickerHtml='<div id="shopLocationPicker" class="shop-location-picker hidden"><div class="shop-map-toolbar"><strong>حرّك الخريطة حتى يصبح المؤشر فوق موقع المتجر</strong><span id="shopMapCoordinates" class="muted">لم يتم تحديد الموقع</span></div><div id="shopMapStage" class="shop-map-stage"><div id="shopLocationMap"></div><div class="shop-map-center-pin" aria-hidden="true">📍</div></div><div class="shop-map-actions"><button type="button" class="btn ghost" id="shopUseGps">تحديد موقعي الحالي</button><button type="button" class="btn" id="shopConfirmLocation">تأكيد هذا الموقع</button><button type="button" class="btn outline" id="shopCancelLocation">إلغاء</button></div><div id="shopMapMessage" class="muted"></div></div>';
+    const contactRows=contacts.data||[];
+    let map=null,pickerTarget=null;
+    const pickerHtml='<div id="shopLocationPicker" class="shop-location-picker hidden"><div class="shop-map-toolbar"><strong>حرّك الخريطة حتى يصبح المؤشر فوق موقع الفرع أو المتجر</strong><span id="shopMapCoordinates" class="muted">لم يتم تحديد الموقع</span></div><div id="shopMapStage" class="shop-map-stage"><div id="shopLocationMap"></div><div class="shop-map-center-pin" aria-hidden="true">📍</div></div><div class="shop-map-actions"><button type="button" class="btn ghost" id="shopUseGps">تحديد موقعي الحالي</button><button type="button" class="btn" id="shopConfirmLocation">تأكيد هذا الموقع</button><button type="button" class="btn outline" id="shopCancelLocation">إلغاء</button></div><div id="shopMapMessage" class="muted"></div></div>';
     const closePicker=()=>{if(map){map.remove();map=null;}$('shopLocationPicker')?.classList.add('hidden');pickerTarget=null;};
     function openPicker(latId,lngId,statusId){
       if(!window.L){$('shopLocationPicker').classList.remove('hidden');$('shopMapMessage').textContent='تعذر تحميل الخريطة. تحقق من اتصال الإنترنت ثم أعد المحاولة.';return;}
@@ -228,24 +238,54 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       $('shopMapMessage').textContent='يمكنك تحريك الخريطة أو استخدام GPS، ثم تأكيد الموقع.';
       setTimeout(()=>map&&map.invalidateSize(),120);
     }
-    target.innerHTML=shell('إضافة متجر جديد','يمكن للحساب التجاري إنشاء عدة متاجر. يلزم تأكيد موقع كل متجر على الخريطة قبل الحفظ.',
-      '<form id="newShop" class="formgrid">'+field('اسم المتجر','msName','text','','required')+
+    const requestStatus=status=>status==='pending'?'بانتظار مراجعة المدير':status==='approved'?'تمت الموافقة':status==='rejected'?'مرفوض':'غير معروف';
+    const shopCards=ownShops.length?'<div class="dash-list">'+ownShops.map(shop=>{
+      const root=ownShops.find(item=>item.id===shop.root_shop_id)||shop;
+      const sub=currentSub(root.id);
+      const subLabel=isSubActive(sub)?(sub.plan_code==='trial'?'تجربة مجانية سارية':'اشتراك ساري'):sub?'الاشتراك منتهٍ أو غير نشط':'لا يوجد اشتراك ساري';
+      const shopContacts=contactRows.filter(c=>c.shop_id===shop.id);
+      const isBranch=!!shop.parent_shop_id;
+      const gov=govs.data?.find(g=>String(g.id)===String(shop.governorate_id))?.name_ar||'محافظة غير محددة';
+      return '<form class="dash-row shop-edit" data-shop="'+shop.id+'" data-has-location="'+(shop.location?'true':'false')+'"><div class="shop-edit-fields">'+
+        '<div class="full"><strong>'+esc(shop.name)+'</strong> <span class="tag">'+(isBranch?'فرع تابع لـ '+esc(root.name):'متجر رئيسي')+'</span><div class="muted">'+(isBranch?'الفرع مشمول باشتراك المتجر الرئيسي.':'حالة الاشتراك: '+subLabel+(sub?' · حتى '+dateText(sub.ends_at):''))+'</div></div>'+
+        (isBranch?'<div class="full muted">اسم الفرع مرتبط باسم المتجر الرئيسي ولا يمكن تغييره.</div>':field('اسم المتجر الرئيسي','sn'+shop.id,'text',shop.name,'required'))+
+        '<div><label class="label">المحافظة</label><select class="field" id="sg'+shop.id+'" required>'+options(govs.data||[],'id','name_ar',shop.governorate_id)+'</select></div>'+
+        field('المدينة','sc'+shop.id,'text',shop.city||'','required')+field('المنطقة / الحي','sar'+shop.id,'text',shop.area||'')+
+        field('العنوان التفصيلي','sa'+shop.id,'text',shop.address||'','required')+
+        field('رقم الهاتف','sphone'+shop.id,'tel',shopContacts.find(c=>c.type==='phone')?.value||'')+
+        field('رقم واتساب','swhatsapp'+shop.id,'tel',shopContacts.find(c=>c.type==='whatsapp')?.value||'')+
+        '<div class="full"><label class="label">إحداثيات الموقع</label><input type="hidden" id="slat'+shop.id+'"><input type="hidden" id="slng'+shop.id+'"><button type="button" class="btn ghost" data-pick-location data-lat="slat'+shop.id+'" data-lng="slng'+shop.id+'" data-status="sstatus'+shop.id+'">تحديد / تحديث الموقع من الخريطة</button><div class="muted" id="sstatus'+shop.id+'">'+(shop.location?'يوجد موقع محفوظ. يمكنك تحديثه من الخريطة.':'هذا المتجر بلا إحداثيات حالياً؛ يجب تحديد موقعه قبل حفظ التعديلات.')+'</div></div>'+
+        '<div class="full muted">الموقع: '+esc(gov)+' · '+esc([shop.city,shop.area,shop.address].filter(Boolean).join('، '))+' · الحالة: '+statusText(shop.status)+' · '+(shop.is_verified?'موثق':'غير موثق')+'</div>'+
+        '<div class="full"><label class="label">الوصف</label><textarea class="field" id="sd'+shop.id+'" rows="2">'+esc(shop.description||'')+'</textarea></div></div><div><button class="btn ghost">حفظ التعديلات</button></div></form>';
+    }).join('')+'</div>':'<div class="empty">لم تنشئ متجراً بعد.</div>';
+    const branchForm=activeRoots.length
+      ? '<form id="branchRequestForm" class="formgrid">'+
+        '<div class="full"><label class="label">المتجر الرئيسي</label><select class="field" id="brRoot" required>'+options(activeRoots,'id','name')+'</select></div>'+
+        '<div><label class="label">المحافظة</label><select class="field" id="brGov" required><option value="">اختر المحافظة</option>'+options(govs.data||[],'id','name_ar')+'</select></div>'+
+        field('المدينة','brCity','text','','required')+field('المنطقة / الحي','brArea')+
+        '<div class="full">'+field('العنوان التفصيلي / الشارع','brAddress','text','','required')+'</div>'+
+        field('رقم الهاتف','brPhone','tel')+field('رقم واتساب','brWhatsapp','tel')+
+        '<div class="full"><label class="label">موقع الفرع على الخريطة <span class="tag">مطلوب</span></label><input type="hidden" id="brLat"><input type="hidden" id="brLng"><button type="button" class="btn ghost" id="brPickLocation">اختيار موقع الفرع</button><div id="brLocationStatus" class="muted">لم يتم تأكيد الموقع بعد.</div></div>'+
+        '<div class="full">'+field('وصف الفرع','brDescription','text','')+'</div>'+
+        '<div class="full"><button class="btn">إرسال طلب إضافة فرع</button><span id="brMessage"></span></div></form>'
+      : '<div class="notice">لا يوجد متجر رئيسي باشتراك ساري حالياً. يجب تفعيل تجربة أو اشتراك للمتجر الرئيسي قبل إرسال طلب إضافة فرع.</div>';
+    const requestCards=branchRequests.length?'<div class="dash-list">'+branchRequests.map(req=>{
+      const root=ownShops.find(shop=>shop.id===req.root_shop_id);
+      return '<div class="dash-row"><div><strong>'+esc(root?.name||'المتجر الرئيسي')+' — طلب فرع</strong><div class="muted">'+esc([req.city,req.area,req.address].filter(Boolean).join('، '))+'</div><div class="muted">أرسل في '+dateText(req.created_at)+'</div>'+(req.admin_note?'<div class="muted">ملاحظة المدير: '+esc(req.admin_note)+'</div>':'')+'</div><span class="tag">'+requestStatus(req.status)+'</span></div>';
+    }).join('')+'</div>':'<div class="empty">لا توجد طلبات فروع حتى الآن.</div>';
+    target.innerHTML=shell('إضافة متجر رئيسي جديد','أول متجر رئيسي يحصل على تجربة مجانية واحدة لمدة 90 يوماً. المتجر الرئيسي الإضافي يحتاج إلى اشتراك مستقل، ولا يظهر للعملاء قبل تفعيله.',
+      '<form id="newShop" class="formgrid">'+field('اسم المتجر الرئيسي','msName','text','','required')+
       '<div><label class="label">المحافظة</label><select class="field" id="msGov" required><option value="">اختر المحافظة</option>'+options(govs.data||[],'id','name_ar')+'</select></div>'+
       field('المدينة','msCity','text','','required')+field('المنطقة / الحي','msArea')+
       '<div class="full">'+field('العنوان التفصيلي / الشارع','msAddress','text','','required')+'</div>'+
       '<div class="full"><label class="label">موقع المتجر على الخريطة <span class="tag">مطلوب</span></label><input type="hidden" id="msLat"><input type="hidden" id="msLng"><button type="button" class="btn ghost" id="msPickLocation">اختيار الموقع من الخريطة</button><div id="msLocationStatus" class="muted">لم يتم تأكيد موقع المتجر بعد.</div></div>'+
-      '<div class="full"><label class="label">وصف المتجر</label><textarea class="field" id="msDescription" rows="2"></textarea></div><div class="full"><button class="btn">إنشاء المتجر</button><span id="msMessage"></span></div></form>')+
+      '<div class="full"><label class="label">وصف المتجر</label><textarea class="field" id="msDescription" rows="2"></textarea></div><div class="full"><button class="btn">إنشاء المتجر الرئيسي</button><span id="msMessage"></span></div></form>')+
+      shell('طلب إضافة فرع','اسم الفرع يرث اسم المتجر الرئيسي تلقائياً، ولا يظهر للعملاء إلا بعد موافقة المدير.',branchForm)+
       pickerHtml+
-      shell('متاجري','تعديل معلومات المتجر الأساسية وموقع كل فرع. حالة التوثيق والتفعيل يحددها المدير.',
-      shops.data.length?'<div class="dash-list">'+shops.data.map(shop=>'<form class="dash-row shop-edit" data-shop="'+shop.id+'" data-has-location="'+(shop.location?'true':'false')+'"><div class="shop-edit-fields">'+field('اسم المتجر','sn'+shop.id,'text',shop.name,'required')+
-      '<div><label class="label">المحافظة</label><select class="field" id="sg'+shop.id+'">'+options(govs.data||[],'id','name_ar',shop.governorate_id)+'</select></div>'+
-      field('المدينة','sc'+shop.id,'text',shop.city||'','required')+field('المنطقة / الحي','sar'+shop.id,'text',shop.area||'')+
-      field('العنوان التفصيلي','sa'+shop.id,'text',shop.address||'','required')+
-      field('رقم الهاتف','sphone'+shop.id,'tel',(contacts.data||[]).find(c=>c.shop_id===shop.id&&c.type==='phone')?.value||'')+
-      field('رقم واتساب','swhatsapp'+shop.id,'tel',(contacts.data||[]).find(c=>c.shop_id===shop.id&&c.type==='whatsapp')?.value||'')+
-      '<div class="full"><label class="label">إحداثيات الموقع</label><input type="hidden" id="slat'+shop.id+'"><input type="hidden" id="slng'+shop.id+'"><button type="button" class="btn ghost" data-pick-location data-lat="slat'+shop.id+'" data-lng="slng'+shop.id+'" data-status="sstatus'+shop.id+'">تحديد / تحديث الموقع من الخريطة</button><div class="muted" id="sstatus'+shop.id+'">'+(shop.location?'يوجد موقع محفوظ. يمكنك تحديثه من الخريطة.':'هذا المتجر بلا إحداثيات حالياً؛ يجب تحديد موقعه قبل حفظ التعديلات.')+'</div></div>'+
-      '<div class="full muted">الحالة: '+statusText(shop.status)+' · '+(shop.is_verified?'موثق':'غير موثق')+'</div><div class="full"><label class="label">الوصف</label><textarea class="field" id="sd'+shop.id+'" rows="2">'+esc(shop.description||'')+'</textarea></div></div><div><button class="btn ghost">حفظ التعديلات</button></div></form>').join('')+'</div>':'<div class="empty">لم تنشئ متجراً بعد.</div>');
+      shell('متاجري وفروعي','كل فرع له موقع ووسائل تواصل وعروض مستقلة، لكنه مشمول باشتراك المتجر الرئيسي.',shopCards)+
+      shell('طلبات الفروع','تابع حالة طلبات الفروع التي أرسلتها.',requestCards);
     $('msPickLocation').addEventListener('click',()=>openPicker('msLat','msLng','msLocationStatus'));
+    $('brPickLocation')?.addEventListener('click',()=>openPicker('brLat','brLng','brLocationStatus'));
     target.querySelectorAll('[data-pick-location]').forEach(button=>button.addEventListener('click',()=>openPicker(button.dataset.lat,button.dataset.lng,button.dataset.status)));
     $('shopUseGps').addEventListener('click',()=>{
       if(!navigator.geolocation){$('shopMapMessage').textContent='المتصفح لا يدعم تحديد الموقع.';return;}
@@ -264,20 +304,42 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       if($('msLat').value===''||$('msLng').value===''||!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180){
         $('msMessage').innerHTML=note('يجب تحديد موقع المتجر وتأكيده على الخريطة قبل الإنشاء.','error');button.disabled=false;return;
       }
-      const result=await supabase.from('shops').insert({owner_id:session().user.id,name:$('msName').value.trim(),governorate_id:Number($('msGov').value),city:$('msCity').value.trim(),area:$('msArea').value.trim()||null,address:$('msAddress').value.trim(),location:'SRID=4326;POINT('+lng+' '+lat+')',description:$('msDescription').value.trim()||null}).select('id').single();
-      $('msMessage').innerHTML=note(result.error?.message||'تم إنشاء المتجر وحفظ موقعه الجغرافي.',''+(result.error?'error':'ok'));button.disabled=false;
-      if(!result.error){closePicker();renderTab('shops');}
+      const result=await supabase.from('shops').insert({owner_id:ownerId,name:$('msName').value.trim(),governorate_id:Number($('msGov').value),city:$('msCity').value.trim(),area:$('msArea').value.trim()||null,address:$('msAddress').value.trim(),location:'SRID=4326;POINT('+lng+' '+lat+')',description:$('msDescription').value.trim()||null}).select('id').single();
+      if(result.error){$('msMessage').innerHTML=note(result.error.message,'error');button.disabled=false;return;}
+      const sub=await supabase.from('shop_subscriptions').select('plan_code,status,ends_at').eq('root_shop_id',result.data.id).eq('is_current',true).maybeSingle();
+      alert(sub.data?.plan_code==='trial'
+        ? 'تم إنشاء المتجر الرئيسي وبدأت تجربتك المجانية لمدة 90 يوماً.'
+        : 'تم إنشاء المتجر الرئيسي. يحتاج إلى تفعيل اشتراك من الإدارة قبل ظهوره للعملاء.');
+      closePicker();renderTab('shops');
+    });
+    $('branchRequestForm')?.addEventListener('submit',async event=>{
+      event.preventDefault();const button=event.submitter;button.disabled=true;
+      const latValue=$('brLat').value,lngValue=$('brLng').value,lat=Number(latValue),lng=Number(lngValue);
+      if(!latValue||!lngValue||!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180){
+        $('brMessage').innerHTML=note('يجب تحديد موقع الفرع وتأكيده على الخريطة.','error');button.disabled=false;return;
+      }
+      const result=await supabase.from('shop_branch_requests').insert({
+        root_shop_id:$('brRoot').value,owner_id:ownerId,governorate_id:Number($('brGov').value),
+        city:$('brCity').value.trim(),area:$('brArea').value.trim()||null,address:$('brAddress').value.trim(),
+        location:'SRID=4326;POINT('+lng+' '+lat+')',description:$('brDescription').value.trim()||null,
+        phone:$('brPhone').value.trim()||null,whatsapp:$('brWhatsapp').value.trim()||null
+      }).select('id').single();
+      if(result.error){$('brMessage').innerHTML=note(result.error.message,'error');button.disabled=false;return;}
+      alert('تم إرسال طلب إضافة الفرع. سيظهر بعد مراجعة المدير والموافقة عليه.');
+      renderTab('shops');
     });
     target.querySelectorAll('.shop-edit').forEach(form=>form.addEventListener('submit',async event=>{
       event.preventDefault();const id=form.dataset.shop,latValue=$('slat'+id).value,lngValue=$('slng'+id).value;
-      const patch={name:$('sn'+id).value.trim(),address:$('sa'+id).value.trim(),city:$('sc'+id).value.trim(),area:$('sar'+id).value.trim()||null,governorate_id:Number($('sg'+id).value),description:$('sd'+id).value.trim()||null};
+      const shop=ownShops.find(item=>item.id===id);
+      const patch={address:$('sa'+id).value.trim(),city:$('sc'+id).value.trim(),area:$('sar'+id).value.trim()||null,governorate_id:Number($('sg'+id).value),description:$('sd'+id).value.trim()||null};
+      if(!shop?.parent_shop_id)patch.name=$('sn'+id).value.trim();
       if((latValue===''||lngValue==='')&&form.dataset.hasLocation!=='true'){alert('يجب تحديد موقع المتجر على الخريطة قبل حفظه.');return;}
       if(latValue!==''&&lngValue!==''){const lat=Number(latValue),lng=Number(lngValue);if(!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180){alert('إحداثيات الموقع غير صحيحة.');return;}patch.location='SRID=4326;POINT('+lng+' '+lat+')';}
       const result=await supabase.from('shops').update(patch).eq('id',id);
       if(result.error){alert(result.error.message);return;}
       let contactError=null;
       for(const [type,value] of [['phone',$('sphone'+id).value.trim()],['whatsapp',$('swhatsapp'+id).value.trim()]]){
-        const existing=(contacts.data||[]).find(c=>c.shop_id===id&&c.type===type);
+        const existing=contactRows.find(c=>c.shop_id===id&&c.type===type);
         let contactResult;
         if(value&&existing)contactResult=await supabase.from('shop_contacts').update({value,is_primary:true}).eq('id',existing.id);
         else if(value&&!existing)contactResult=await supabase.from('shop_contacts').insert({shop_id:id,type,value,is_primary:true});
@@ -288,6 +350,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       else {alert('تم تحديث بيانات المتجر ووسائل التواصل.');renderTab('shops');}
     }));
   }
+
   async function merchantOffers(target) {
     const [shops,products,offers]=await Promise.all([
       query(supabase.from('shops').select('id,name').eq('owner_id',session().user.id).order('name')),
