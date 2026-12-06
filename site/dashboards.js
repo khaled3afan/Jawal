@@ -68,13 +68,12 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       }
       if (role==='customer' && tab==='overview') return await customerOverview(target);
       if (role==='customer' && tab==='orders') return await customerOrders(target);
-      if (role==='customer' && tab==='requests') return await customerOverview(target);
       if (role==='merchant') {
         if (tab==='overview') return await merchantOverview(target);
         if (tab==='orders') return await merchantOrders(target);
         if (tab==='shops') return await merchantShops(target);
         if (tab==='offers') return await merchantOffers(target);
-        if (tab==='requests') return await userRequests(target,true);
+        if (tab==='requests') return await userRequests(target);
       }
       if (tab==='profile') return await profilePanel(target);
     } catch (error) { fail(target,error); }
