@@ -518,8 +518,8 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
     target.innerHTML=shell('إدارة التجار والمتاجر والفروع','كل سجل في المتاجر يمثل متجراً أو فرعاً مستقلاً. يمكنك مراجعة بيانات التاجر، فتح صفحة الفرع، تعديل بياناته، توثيقه أو إيقافه دون تغيير نوع حساب التاجر.',
       stats([stat(merchants.length,'حسابات التجار'),stat(shops.filter(x=>!x.is_demo).length,'متاجر وفروع فعلية'),stat(activeCount,'متاجر نشطة'),stat(suspendedCount,'متاجر موقوفة'),stat(verifiedCount,'متاجر موثقة')])+
       '<div class="formgrid"><div><label class="label" for="adminShopSearch">بحث باسم التاجر أو المتجر أو الهاتف أو العنوان</label><input class="field" id="adminShopSearch" type="search" placeholder="اكتب كلمة للبحث"></div><div><label class="label" for="adminShopFilter">تصفية حسب الحالة</label><select class="field" id="adminShopFilter"><option value="all">كل الحالات</option><option value="active">نشط</option><option value="suspended">موقوف</option><option value="verified">موثق</option><option value="unverified">غير موثق</option><option value="demo">تجريبي</option></select></div></div>'+
-      '<p class="muted">لا يوجد حالياً حقل مستقل لتعطيل حساب التاجر بالكامل؛ لذلك تقتصر الإدارة هنا على متاجره وفروعه. إيقاف فرع لا يوقف بقية فروع التاجر.</p>')+
-      shell('دليل التجار وفروعهم','يعرض جميع حسابات التجار، بما فيها الحسابات التي لم تضف متجراً بعد.',
+      '<style>#adminMerchantCards.admin-flat-shop-view{display:block}#adminMerchantCards.admin-flat-shop-view>.admin-merchant-card{display:contents}#adminMerchantCards.admin-flat-shop-view>.admin-merchant-card>div.dash-row{display:none}#adminMerchantCards.admin-flat-shop-view>.admin-merchant-card>details{display:contents}#adminMerchantCards.admin-flat-shop-view>.admin-merchant-card>details>summary{display:none}#adminMerchantCards.admin-flat-shop-view .admin-shop-card{margin:10px 0}</style>'+      '<p class="muted">لا يوجد حالياً حقل مستقل لتعطيل حساب التاجر بالكامل؛ لذلك تقتصر الإدارة هنا على متاجره وفروعه. إيقاف فرع لا يوقف بقية فروع التاجر.</p>')+
+      '<div class="dash-row" style="justify-content:flex-start;gap:8px;margin:14px 0"><button type="button" class="btn" id="adminViewMerchants">عرض التجار</button><button type="button" class="btn ghost" id="adminViewShops">عرض المتاجر</button></div>'+      shell('دليل التجار والمتاجر','يمكنك التبديل بين حسابات التجار وسجلات المتاجر. عند عرض المتاجر تظهر أسماء المتاجر مباشرة دون الحاجة إلى فتح بطاقة التاجر.',
         merchantCards?'<div class="dash-list" id="adminMerchantCards">'+merchantCards+'</div>':'<div class="empty">لا توجد حسابات تجار.</div>');
     const applyFilters=()=>{
       const term=$('adminShopSearch').value.trim().toLowerCase();
@@ -538,6 +538,21 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
         card.hidden=!showMerchant;
       });
     };
+    const merchantViewButton=$('adminViewMerchants');
+    const shopViewButton=$('adminViewShops');
+    const setDirectoryView=view=>{
+      const cards=$('adminMerchantCards');
+      const isShopView=view==='shops';
+      cards.classList.toggle('admin-flat-shop-view',isShopView);
+      cards.querySelectorAll('.admin-merchant-card details').forEach(details=>{details.open=isShopView;});
+      merchantViewButton.classList.toggle('ghost',isShopView);
+      shopViewButton.classList.toggle('ghost',!isShopView);
+      merchantViewButton.setAttribute('aria-pressed',String(!isShopView));
+      shopViewButton.setAttribute('aria-pressed',String(isShopView));
+    };
+    merchantViewButton.addEventListener('click',()=>setDirectoryView('merchants'));
+    shopViewButton.addEventListener('click',()=>setDirectoryView('shops'));
+    setDirectoryView('merchants');
     $('adminShopSearch').addEventListener('input',applyFilters);
     $('adminShopFilter').addEventListener('change',applyFilters);
     target.querySelectorAll('.admin-shop-form').forEach(form=>form.addEventListener('submit',async event=>{
