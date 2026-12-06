@@ -332,25 +332,32 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
 
   async function adminRequests(target) {
     const [requests,cats]=await Promise.all([
-      query(supabase.from('product_requests').select('id,product_name,brand_name,details,status,admin_note,created_at,requested_by,category_id,categories(name_ar)').order('created_at',{ascending:false}).limit(200)),
+      query(supabase.from('product_requests').select('id,product_name,brand_name,details,status,admin_note,created_at,requested_by,category_id,product_id,categories(name_ar)').order('created_at',{ascending:false}).limit(200)),
       query(supabase.from('categories').select('id,name_ar').order('sort_order'))
     ]);
-    target.innerHTML=shell('طلبات إضافة المنتجات','يمكنك إنشاء المنتج واعتماده مباشرة، أو رفض الطلب مع توضيح السبب.',
-      requests.data.length?'<div class="dash-list">'+requests.data.map(item=>'<article class="dash-row request-review" data-request="'+item.id+'"><div><strong>'+esc(item.product_name)+'</strong><div class="muted">'+esc(item.brand_name||'بدون علامة')+' · '+esc(item.categories?.name_ar||'قسم غير محدد')+' · '+dateText(item.created_at)+'</div><p>'+esc(item.details||'لا توجد تفاصيل إضافية')+'</p>'+(item.admin_note?'<div class="muted">ملاحظة سابقة: '+esc(item.admin_note)+'</div>':'')+'<span class="tag">'+statusText(item.status)+'</span></div>'+(item.status==='pending'?'<div class="review-controls"><label class="label">القسم لاعتماد المنتج</label><select class="field review-category" required><option value="">اختر القسم</option>'+options(cats.data||[],'id','name_ar',item.category_id)+'</select><input class="field review-note" placeholder="ملاحظة للإدارة / سبب الرفض"><button class="btn review-approve">اعتماد وإنشاء المنتج</button><button class="btn danger review-reject">رفض الطلب</button></div>':'')+'</article>').join('')+'</div>':'<div class="empty">لا توجد طلبات حتى الآن.</div>');
+    target.innerHTML=shell('طلبات إضافة المنتجات','مراجعة الطلب تنشئ المنتج وتحدّث الطلب في عملية واحدة، وتربط الطلب بمنتج مطابق موجود إن وجد.',
+      requests.data.length?'<div class="dash-list">'+requests.data.map(item=>'<article class="dash-row request-review" data-request="'+item.id+'"><div><strong>'+esc(item.product_name)+'</strong><div class="muted">'+esc(item.brand_name||'بدون علامة')+' · '+esc(item.categories?.name_ar||'قسم غير محدد')+' · '+dateText(item.created_at)+'</div><p>'+esc(item.details||'لا توجد تفاصيل إضافية')+'</p>'+(item.product_id?'<div class="muted">المنتج المرتبط: '+esc(item.product_id)+'</div>':'')+(item.admin_note?'<div class="muted">ملاحظة الإدارة: '+esc(item.admin_note)+'</div>':'')+'<span class="tag">'+statusText(item.status)+'</span></div>'+(item.status==='pending'?'<div class="review-controls"><label class="label">القسم لاعتماد المنتج</label><select class="field review-category" required><option value="">اختر القسم</option>'+options(cats.data||[],'id','name_ar',item.category_id)+'</select><input class="field review-note" maxlength="1000" placeholder="ملاحظة للإدارة / سبب الرفض"><button class="btn review-approve">اعتماد وإنشاء المنتج</button><button class="btn danger review-reject">رفض الطلب</button></div>':'')+'</article>').join('')+'</div>':'<div class="empty">لا توجد طلبات حتى الآن.</div>');
     target.querySelectorAll('.request-review').forEach(card=>{
       const id=card.dataset.request;
       card.querySelector('.review-approve')?.addEventListener('click',async()=>{
-        const category=card.querySelector('.review-category').value;if(!category){alert('اختر القسم أولاً.');return;}
-        const request=requests.data.find(x=>x.id===id);
-        const product=await supabase.from('products').insert({name:request.product_name,category_id:Number(category),description:request.details||null,status:'approved',created_by:session().user.id}).select('id').single();
-        if(product.error){alert(product.error.message);return;}
-        const updated=await supabase.from('product_requests').update({status:'approved',product_id:product.data.id,admin_note:card.querySelector('.review-note').value.trim()||null,reviewed_at:new Date().toISOString()}).eq('id',id).eq('status','pending');
-        if(updated.error){alert('تم إنشاء المنتج لكن تعذر تحديث الطلب: '+updated.error.message);return;}
+        const category=card.querySelector('.review-category').value;
+        if(!category){alert('اختر القسم أولاً.');return;}
+        const button=card.querySelector('.review-approve');button.disabled=true;
+        const reviewed=await supabase.rpc('admin_review_product_request',{
+          p_request_id:id,p_action:'approve',p_category_id:Number(category),
+          p_admin_note:card.querySelector('.review-note').value.trim()||null
+        });
+        if(reviewed.error){alert(reviewed.error.message);button.disabled=false;return;}
         renderTab('requests');
       });
       card.querySelector('.review-reject')?.addEventListener('click',async()=>{
-        const updated=await supabase.from('product_requests').update({status:'rejected',admin_note:card.querySelector('.review-note').value.trim()||'تم رفض الطلب من الإدارة',reviewed_at:new Date().toISOString()}).eq('id',id).eq('status','pending');
-        if(updated.error)alert(updated.error.message);else renderTab('requests');
+        const button=card.querySelector('.review-reject');button.disabled=true;
+        const reviewed=await supabase.rpc('admin_review_product_request',{
+          p_request_id:id,p_action:'reject',p_category_id:null,
+          p_admin_note:card.querySelector('.review-note').value.trim()||null
+        });
+        if(reviewed.error){alert(reviewed.error.message);button.disabled=false;return;}
+        renderTab('requests');
       });
     });
   }
@@ -361,7 +368,19 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       query(supabase.from('brands').select('id,name').order('name')),
       query(supabase.from('products').select('id,name,model,status,created_at,categories(name_ar),brands(name)').order('created_at',{ascending:false}).limit(250))
     ]);
-    target.innerHTML=shell('إضافة منتج إلى الكتالوج','المنتجات التي تنشئها الإدارة تعتمد مباشرة، ويمكن تعديل حالة المنتجات الموجودة.',
+    const variants=products.data.length
+      ? await query(supabase.from('product_variants').select('id,product_id,label,storage_gb,ram_gb,color').in('product_id',products.data.map(p=>p.id)).order('label'))
+      : {data:[]};
+    const variantCards=productId=>{
+      const rows=variants.data.filter(v=>v.product_id===productId);
+      return rows.map(v=>'<form class="variant-edit" data-variant="'+v.id+'"><div class="variant-fields">'+
+        '<input class="field" id="vl'+v.id+'" aria-label="اسم النسخة" value="'+esc(v.label)+'" required maxlength="120">'+
+        '<input class="field" id="vs'+v.id+'" aria-label="سعة التخزين GB" type="number" min="1" step="1" placeholder="التخزين GB" value="'+esc(v.storage_gb??"")+'">'+
+        '<input class="field" id="vr'+v.id+'" aria-label="الذاكرة RAM GB" type="number" min="1" step="1" placeholder="RAM GB" value="'+esc(v.ram_gb??"")+'">'+
+        '<input class="field" id="vc'+v.id+'" aria-label="اللون" placeholder="اللون" value="'+esc(v.color||"")+'">'+
+        '<button class="btn ghost">حفظ النسخة</button></div></form>').join('');
+    };
+    target.innerHTML=shell('إضافة منتج إلى الكتالوج','المنتجات التي تنشئها الإدارة تعتمد مباشرة. أضف المتغيرات مثل اللون والذاكرة وسعة التخزين لتوحيد عروض التجار.',
       '<form id="adminProductForm" class="formgrid">'+field('اسم المنتج','apName','text','','required')+
       '<div><label class="label">القسم</label><select class="field" id="apCategory" required><option value="">اختر القسم</option>'+options(cats.data||[],'id','name_ar')+'</select></div>'+
       '<div><label class="label">العلامة التجارية</label><select class="field" id="apBrand"><option value="">بدون علامة</option>'+options(brands.data||[],'id','name')+'</select></div>'+
@@ -375,10 +394,35 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       if(!result.error)renderTab('products');
     });
     target.innerHTML+=shell('المنتجات الحالية','تغيير الحالة يؤثر على ظهور المنتج في البحث العام.',
-      products.data.length?'<div class="dash-list">'+products.data.map(p=>'<div class="dash-row"><div><strong>'+esc(p.name)+' '+esc(p.model||'')+'</strong><div class="muted">'+esc(p.categories?.name_ar||'')+' · '+esc(p.brands?.name||'')+'</div></div><select class="field product-status" data-product="'+p.id+'" style="max-width:150px"><option value="approved" '+(p.status==='approved'?'selected':'')+'>معتمد</option><option value="pending" '+(p.status==='pending'?'selected':'')+'>معلق</option><option value="rejected" '+(p.status==='rejected'?'selected':'')+'>مرفوض</option></select></div>').join('')+'</div>':'<div class="empty">الكتالوج فارغ.</div>');
+      products.data.length?'<div class="dash-list">'+products.data.map(p=>'<article class="catalog-admin-item"><div class="dash-row"><div><strong>'+esc(p.name)+' '+esc(p.model||'')+'</strong><div class="muted">'+esc(p.categories?.name_ar||'')+' · '+esc(p.brands?.name||'')+'</div></div><select class="field product-status" data-product="'+p.id+'" style="max-width:150px"><option value="approved" '+(p.status==='approved'?'selected':'')+'>معتمد</option><option value="pending" '+(p.status==='pending'?'selected':'')+'>معلق</option><option value="rejected" '+(p.status==='rejected'?'selected':'')+'>مرفوض</option></select></div>'+
+      '<div class="variant-list"><strong>المتغيرات ('+variants.data.filter(v=>v.product_id===p.id).length+')</strong>'+
+      (variantCards(p.id)||'<div class="muted">لا توجد متغيرات مسجلة.</div>')+
+      '<form class="variant-new" data-product="'+p.id+'"><div class="variant-fields"><input class="field" name="label" aria-label="اسم النسخة الجديدة" placeholder="مثلاً: 8GB / 128GB" required maxlength="120"><input class="field" name="storage_gb" type="number" min="1" step="1" placeholder="التخزين GB"><input class="field" name="ram_gb" type="number" min="1" step="1" placeholder="RAM GB"><input class="field" name="color" placeholder="اللون"><button class="btn">إضافة متغير</button></div></form></div></article>').join('')+'</div>':'<div class="empty">الكتالوج فارغ.</div>');
     target.querySelectorAll('.product-status').forEach(select=>select.addEventListener('change',async()=>{
+      select.disabled=true;
       const result=await supabase.from('products').update({status:select.value}).eq('id',select.dataset.product);
-      if(result.error)alert(result.error.message);else alert('تم تحديث حالة المنتج.');
+      if(result.error){alert(result.error.message);select.disabled=false;}else renderTab('products');
+    }));
+    target.querySelectorAll('.variant-new').forEach(form=>form.addEventListener('submit',async event=>{
+      event.preventDefault();const button=form.querySelector('button');button.disabled=true;
+      const value=name=>form.elements[name].value.trim();
+      const result=await supabase.from('product_variants').insert({
+        product_id:form.dataset.product,label:value('label'),
+        storage_gb:value('storage_gb')?Number(value('storage_gb')):null,
+        ram_gb:value('ram_gb')?Number(value('ram_gb')):null,
+        color:value('color')||null
+      });
+      if(result.error){alert(result.error.message);button.disabled=false;}else renderTab('products');
+    }));
+    target.querySelectorAll('.variant-edit').forEach(form=>form.addEventListener('submit',async event=>{
+      event.preventDefault();const id=form.dataset.variant;const button=form.querySelector('button');button.disabled=true;
+      const result=await supabase.from('product_variants').update({
+        label:$('vl'+id).value.trim(),
+        storage_gb:$('vs'+id).value?Number($('vs'+id).value):null,
+        ram_gb:$('vr'+id).value?Number($('vr'+id).value):null,
+        color:$('vc'+id).value.trim()||null
+      }).eq('id',id);
+      if(result.error){alert(result.error.message);button.disabled=false;}else renderTab('products');
     }));
   }
 
