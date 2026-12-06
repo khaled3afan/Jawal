@@ -296,3 +296,55 @@ drop trigger if exists orders_require_active_shop_subscription on public.orders;
 create trigger orders_require_active_shop_subscription before insert on public.orders
 for each row execute function public.enforce_order_shop_subscription();
 revoke all on function public.enforce_order_shop_subscription() from public,anon,authenticated;
+
+-- Additional validation and foreign-key indexes verified after initial application.
+
+alter table public.shop_branch_requests
+ alter column governorate_id set not null;
+
+create index shop_subscriptions_root_history_idx on public.shop_subscriptions(root_shop_id);
+create index shop_subscriptions_created_by_idx on public.shop_subscriptions(created_by);
+create index shop_branch_requests_root_idx on public.shop_branch_requests(root_shop_id);
+create index shop_branch_requests_governorate_idx on public.shop_branch_requests(governorate_id);
+create index shop_branch_requests_reviewed_by_idx on public.shop_branch_requests(reviewed_by);
+create index shop_branch_requests_created_shop_idx on public.shop_branch_requests(created_shop_id);
+
+create or replace function public.protect_shop_fields()
+returns trigger language plpgsql set search_path=''
+as $$
+declare v_parent public.shops%rowtype; v_root_name text;
+begin
+ if tg_op='INSERT' then
+  if new.location is null or new.governorate_id is null
+     or nullif(btrim(new.city),'') is null
+     or nullif(btrim(new.address),'') is null then
+   raise exception 'A governorate, city, detailed address, and confirmed map location are required';
+  end if;
+  if new.parent_shop_id is null then
+   new.root_shop_id:=new.id;
+  else
+   if not private.is_admin() then raise exception 'Branch shops can only be created by an administrator after approval'; end if;
+   select * into v_parent from public.shops s where s.id=new.parent_shop_id for key share;
+   if not found or v_parent.parent_shop_id is not null then raise exception 'A branch must reference an existing root shop'; end if;
+   new.owner_id:=v_parent.owner_id; new.root_shop_id:=v_parent.id; new.name:=v_parent.name; new.is_demo:=v_parent.is_demo;
+  end if;
+  if (select auth.uid()) is not null and not private.is_admin() then
+   new.is_verified:=false; new.status:='active'; new.owner_id:=(select auth.uid());
+  end if;
+ else
+  if old.parent_shop_id is null then
+   new.parent_shop_id:=null; new.root_shop_id:=old.id;
+  else
+   if new.parent_shop_id is distinct from old.parent_shop_id or new.root_shop_id is distinct from old.root_shop_id then
+    raise exception 'A branch cannot be moved to another root shop';
+   end if;
+   select s.name into v_root_name from public.shops s where s.id=old.root_shop_id;
+   new.name:=v_root_name; new.owner_id:=old.owner_id; new.is_demo:=old.is_demo;
+  end if;
+  if (select auth.uid()) is not null and not private.is_admin() then
+   new.is_verified:=old.is_verified; new.status:=old.status; new.owner_id:=old.owner_id;
+  end if;
+ end if;
+ return new;
+end;
+$$;
