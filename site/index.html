@@ -17,6 +17,14 @@
 .dash-list{display:grid;gap:10px}
 .dash-row{border:1px solid var(--line);border-radius:13px;padding:14px;display:flex;justify-content:space-between;align-items:center;gap:14px;background:#fff}
 .dash-row p{margin:8px 0;color:#506477;font-size:13px}
+.catalog-admin-item{border:1px solid var(--line);border-radius:14px;padding:12px;background:#fff;display:grid;gap:12px}
+.variant-list{border-top:1px solid var(--line);padding-top:12px;display:grid;gap:9px}
+.variant-fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:8px;align-items:center}
+.variant-fields .field{min-width:0}
+.variant-edit{padding:8px 0;border-bottom:1px dashed var(--line)}
+.variant-new{padding-top:8px}
+@media(max-width:650px){.variant-fields{grid-template-columns:repeat(2,minmax(0,1fr))}.variant-fields .btn{grid-column:1/-1}}
+
 .dash-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:18px}
 .dash-rate{margin-top:16px;padding:16px;border-radius:13px;background:#f3f8fb}
 .dash-rate strong{color:var(--navy)}
