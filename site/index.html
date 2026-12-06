@@ -250,9 +250,9 @@ async function renderRoute(){
  if(path==='/login'||path==='/register'){openAuth(path==='/register'?'signup':'login');return;}
  if(path==='/dashboard'){if(!session){pendingRoute='/dashboard';openAuth('login');return;}if(dashboard){dashboard.open();return;}openAccount();return;}
  if(path==='/shops'||path==='/products'){show('homeView');(path==='/shops'?$('shops'):$('products')).scrollIntoView({behavior:'smooth',block:'start'});return;}
- const shopMatch=path.match(/^\\/shop\\/([^/]+)$/);
+ const shopMatch=path.match(/^\/shop\/([^/]+)$/);
  if(shopMatch){await openShopDetail(shopMatch[1]);return;}
- const productMatch=path.match(/^\\/product\\/([^/]+)$/);
+ const productMatch=path.match(/^\/product\/([^/]+)$/);
  if(productMatch){
   show('homeView');let product=allProducts.find(x=>String(x.id)===productMatch[1])||products.find(x=>String(x.id)===productMatch[1]);
   if(!product){const result=await supabase.from('products').select('id,name,model,image_url,description,category_id,brands(name),categories(name_ar)').eq('id',productMatch[1]).eq('status','approved').maybeSingle();if(result.error||!result.data){modal('المنتج غير متاح','<div class="empty">لم يتم العثور على المنتج أو أنه غير منشور.</div>');return;}product=result.data;allProducts.push(product);products.push(product);}
