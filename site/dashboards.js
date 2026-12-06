@@ -275,7 +275,6 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
           message.innerHTML=note('تم إرسال رقم العملية إلى الإدارة. سيُفعّل الاشتراك بعد التحقق من وصول الحوالة.','ok');
         }
         button.disabled=false;
-        await renderTab('subscriptions');
       });
     }
   }
@@ -621,7 +620,6 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       }).eq('id',1).select('id').single();
       message.innerHTML=note(saved.error?.message||'تم حفظ إعدادات الاشتراكات والدفع.',''+(saved.error?'error':'ok'));
       button.disabled=false;
-      if(!saved.error)await renderTab('paymentSettings');
     });
   }
 
