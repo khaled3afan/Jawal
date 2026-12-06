@@ -135,12 +135,40 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       '<form id="dashRequest" class="formgrid">'+field('اسم المنتج','drName','text','','required')+
       '<div><label class="label">القسم</label><select class="field" id="drCategory" required><option value="">اختر القسم</option>'+options(cats.data||[],'id','name_ar')+'</select></div>'+
       field('العلامة التجارية','drBrand')+field('الموديل / التفاصيل','drDetails')+
-      '<div class="full"><button class="btn">إرسال الطلب</button><span id="drMessage"></span></div></form>');
+      '<div class="full"><button class="btn" type="submit">إرسال الطلب</button><span id="drMessage"></span></div></form>');
     $('dashRequest').addEventListener('submit',async event=>{
-      event.preventDefault(); const button=event.submitter; button.disabled=true;
-      const result=await supabase.from('product_requests').insert({requested_by:session().user.id,product_name:$('drName').value.trim(),category_id:Number($('drCategory').value),brand_name:$('drBrand').value.trim()||null,details:$('drDetails').value.trim()||null});
-      $('drMessage').innerHTML=note(result.error?.message||'تم إرسال الطلب بنجاح.',''+(result.error?'error':'ok'));
-      button.disabled=false; if(!result.error) renderTab('requests');
+      event.preventDefault();
+      const form=event.currentTarget;
+      const button=form.querySelector('button[type="submit"]');
+      const message=$('drMessage');
+      const productName=$('drName').value.trim();
+      const categoryValue=$('drCategory').value;
+      if(!productName || !categoryValue){
+        message.innerHTML=note('يرجى إدخال اسم المنتج واختيار القسم.','error');
+        return;
+      }
+      button.disabled=true;
+      button.textContent='جارٍ إرسال الطلب…';
+      message.innerHTML='';
+      try {
+        const currentSession=session();
+        if(!currentSession?.user?.id) throw new Error('انتهت جلسة الدخول. سجّل الدخول مجدداً ثم أعد المحاولة.');
+        const result=await supabase.from('product_requests').insert({
+          requested_by:currentSession.user.id,
+          product_name:productName,
+          category_id:Number(categoryValue),
+          brand_name:$('drBrand').value.trim()||null,
+          details:$('drDetails').value.trim()||null
+        }).select('id,status').single();
+        if(result.error) throw result.error;
+        message.innerHTML=note('تم تسجيل الطلب بنجاح، ورقمه: '+result.data.id+' — أصبح بانتظار مراجعة الإدارة.','ok');
+        form.reset();
+        await renderTab('requests');
+      } catch(error) {
+        message.innerHTML=note('تعذر إرسال الطلب: '+(error?.message||'خطأ غير معروف'),'error');
+        button.disabled=false;
+        button.textContent='إرسال الطلب';
+      }
     });
     target.innerHTML+=shell('سجل الطلبات','يمكنك متابعة حالة المراجعة وملاحظات الإدارة.',
       requests.data?.length?'<div class="dash-list">'+requests.data.map(item=>'<article class="dash-row"><div><strong>'+esc(item.product_name)+'</strong><div class="muted">'+esc(item.brand_name||'بدون علامة محددة')+' · '+dateText(item.created_at)+'</div>'+(item.admin_note?'<p class="muted">ملاحظة الإدارة: '+esc(item.admin_note)+'</p>':'')+'</div><span class="tag">'+statusText(item.status)+'</span></article>').join('')+'</div>':'<div class="empty">لا توجد طلبات مسجلة حتى الآن.</div>');
@@ -335,6 +363,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       query(supabase.from('product_requests').select('id,product_name,brand_name,details,status,admin_note,created_at,requested_by,category_id,product_id,categories(name_ar)').order('created_at',{ascending:false}).limit(200)),
       query(supabase.from('categories').select('id,name_ar').order('sort_order'))
     ]);
+    if(!Array.isArray(requests.data)) throw new Error('لم تُرجع قاعدة البيانات قائمة طلبات صالحة.');
     target.innerHTML=shell('طلبات إضافة المنتجات','مراجعة الطلب تنشئ المنتج وتحدّث الطلب في عملية واحدة، وتربط الطلب بمنتج مطابق موجود إن وجد.',
       requests.data.length?'<div class="dash-list">'+requests.data.map(item=>'<article class="dash-row request-review" data-request="'+item.id+'"><div><strong>'+esc(item.product_name)+'</strong><div class="muted">'+esc(item.brand_name||'بدون علامة')+' · '+esc(item.categories?.name_ar||'قسم غير محدد')+' · '+dateText(item.created_at)+'</div><p>'+esc(item.details||'لا توجد تفاصيل إضافية')+'</p>'+(item.product_id?'<div class="muted">المنتج المرتبط: '+esc(item.product_id)+'</div>':'')+(item.admin_note?'<div class="muted">ملاحظة الإدارة: '+esc(item.admin_note)+'</div>':'')+'<span class="tag">'+statusText(item.status)+'</span></div>'+(item.status==='pending'?'<div class="review-controls"><label class="label">القسم لاعتماد المنتج</label><select class="field review-category" required><option value="">اختر القسم</option>'+options(cats.data||[],'id','name_ar',item.category_id)+'</select><input class="field review-note" maxlength="1000" placeholder="ملاحظة للإدارة / سبب الرفض"><button class="btn review-approve">اعتماد وإنشاء المنتج</button><button class="btn danger review-reject">رفض الطلب</button></div>':'')+'</article>').join('')+'</div>':'<div class="empty">لا توجد طلبات حتى الآن.</div>');
     target.querySelectorAll('.request-review').forEach(card=>{
