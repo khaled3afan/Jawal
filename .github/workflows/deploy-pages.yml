@@ -30,6 +30,8 @@ jobs:
         uses: actions/configure-pages@v5
         with:
           enablement: true
+      - name: Validate dashboard JavaScript syntax
+        run: node --input-type=module --check < site/dashboards.js
       - name: Prepare SPA fallback for clean routes
         run: cp site/index.html site/404.html
       - name: Upload site files
