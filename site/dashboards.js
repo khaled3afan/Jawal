@@ -3,6 +3,7 @@ const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;',
 const money = value => Number(value || 0).toLocaleString('en-US',{maximumFractionDigits:2}) + ' $';
 const note = (message, type) => '<div class="notice '+(type || '')+'">'+esc(message)+'</div>';
 const statusText = value => ({pending:'قيد المراجعة',approved:'مقبول',rejected:'مرفوض',active:'نشط',suspended:'موقوف',in_stock:'متوفر',low_stock:'كمية محدودة',out_of_stock:'غير متوفر'}[value] || value || '—');
+const orderStatusText = value => ({pending:'بانتظار رد المتجر',accepted:'تم قبول الطلب',preparing:'قيد التجهيز',ready:'جاهز للاستلام',completed:'مكتمل',rejected:'مرفوض',cancelled:'ملغى'}[value] || value || '—');
 const dateText = value => value ? new Date(value).toLocaleString('ar-SY') : '—';
 
 export function initDashboard({supabase,getSession,getProfile,refreshUser,show}) {
@@ -38,8 +39,8 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
   const tabsFor = () => role==='admin'
     ? [['overview','نظرة عامة'],['rates','سعر الصرف'],['requests','طلبات المنتجات'],['products','الكتالوج'],['shops','التجار والمتاجر'],['categories','الأقسام والعلامات'],['profile','ملفي']]
     : role==='merchant'
-      ? [['overview','نظرة عامة'],['shops','متاجري'],['offers','عروضي وأسعاري'],['requests','طلبات المنتجات'],['profile','ملفي']]
-      : [['overview','نظرة عامة'],['requests','طلباتي'],['profile','ملفي']];
+      ? [['overview','نظرة عامة'],['orders','طلبات العملاء'],['shops','متاجري'],['offers','عروضي وأسعاري'],['requests','طلبات المنتجات'],['profile','ملفي']]
+      : [['overview','نظرة عامة'],['orders','طلباتي من المتاجر'],['requests','طلبات إضافة المنتجات'],['profile','ملفي']];
   async function open() {
     if (!session()) { show('authView'); return; }
     show('accountView');
@@ -66,8 +67,10 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
         if (tab==='categories') return await adminTaxonomy(target);
       }
       if (role==='customer' && tab==='overview') return await customerOverview(target);
+      if (role==='customer' && tab==='orders') return await customerOrders(target);
       if (role==='merchant') {
         if (tab==='overview') return await merchantOverview(target);
+        if (tab==='orders') return await merchantOrders(target);
         if (tab==='shops') return await merchantShops(target);
         if (tab==='offers') return await merchantOffers(target);
         if (tab==='requests') return await userRequests(target,true);
@@ -95,14 +98,32 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
   }
 
   async function customerOverview(target) {
-    const requests=await query(supabase.from('product_requests').select('id,status').eq('requested_by',session().user.id));
+    const [requests,orders]=await Promise.all([
+      query(supabase.from('product_requests').select('id,status').eq('requested_by',session().user.id)),
+      query(supabase.from('orders').select('id,status').eq('buyer_id',session().user.id))
+    ]);
     const pending=requests.data.filter(item=>item.status==='pending').length;
-    const approved=requests.data.filter(item=>item.status==='approved').length;
     target.innerHTML=shell('مرحباً '+esc(profile()?.display_name||session().user.email),'هذه مساحتك الشخصية في جوال سوريا.',
-      stats([stat(requests.data.length,'إجمالي طلباتي'),stat(pending,'قيد المراجعة'),stat(approved,'تمت الموافقة')])+
-      '<div class="dash-actions"><button class="btn" id="customerNewRequest">طلب إضافة منتج</button><button class="btn ghost" id="customerProfile">تعديل الملف الشخصي</button></div>'+
-      '<p class="muted">يمكنك تصفح المنتجات والمتاجر دون الحاجة إلى تسجيل الدخول، واستخدام هذه اللوحة لإدارة بياناتك وطلباتك.</p>');
-    $('customerNewRequest').onclick=()=>selectTab('requests');$('customerProfile').onclick=()=>selectTab('profile');
+      stats([stat(orders.data.length,'طلبات المتاجر'),stat(requests.data.length,'طلبات إضافة المنتجات'),stat(pending,'طلبات إضافة قيد المراجعة')])+
+      '<div class="dash-actions"><button class="btn" id="customerOrdersGo">متابعة طلباتي من المتاجر</button><button class="btn ghost" id="customerNewRequest">طلب إضافة منتج</button><button class="btn ghost" id="customerProfile">تعديل الملف الشخصي</button></div>'+
+      '<p class="muted">يمكنك تصفح المنتجات والمتاجر دون الحاجة إلى تسجيل الدخول، وإرسال طلب إلى متجر بعد تسجيل الدخول.</p>');
+    $('customerOrdersGo').onclick=()=>selectTab('orders');$('customerNewRequest').onclick=()=>selectTab('requests');$('customerProfile').onclick=()=>selectTab('profile');
+  }
+
+  async function customerOrders(target) {
+    const result=await query(supabase.from('orders').select('id,order_code,status,customer_name,customer_phone,customer_note,merchant_note,total_usd,created_at,updated_at,shops(name,address,city,area),order_items(product_name,variant_label,quantity,unit_price_usd,line_total_usd)').eq('buyer_id',session().user.id).order('created_at',{ascending:false}).limit(100));
+    const cards=result.data.map(order=>{
+      const items=(order.order_items||[]).map(item=>'<div class="muted">'+esc(item.product_name)+(item.variant_label?' · '+esc(item.variant_label):'')+' — '+Number(item.quantity)+' × '+money(item.unit_price_usd)+'</div>').join('');
+      return '<article class="dash-row" style="align-items:flex-start"><div style="flex:1;min-width:0"><strong>'+esc(order.order_code)+' · '+esc(order.shops?.name||'متجر')+'</strong><div class="muted">'+dateText(order.created_at)+' · '+esc(order.shops?.address||[order.shops?.city,order.shops?.area].filter(Boolean).join('، ')||'')+'</div>'+items+'<p>الإجمالي المسجل: <strong>'+money(order.total_usd)+'</strong></p>'+(order.customer_note?'<p class="muted">ملاحظتك: '+esc(order.customer_note)+'</p>':'')+(order.merchant_note?'<p class="muted">رد المتجر: '+esc(order.merchant_note)+'</p>':'')+(order.status==='pending'?'<button class="btn danger" data-cancel-order="'+order.id+'">إلغاء الطلب</button>':'')+'</div><span class="tag">'+orderStatusText(order.status)+'</span></article>';
+    }).join('');
+    target.innerHTML=shell('طلباتي من المتاجر','تظهر هنا الطلبات التي أرسلتها إلى المتاجر وحالتها الحالية.',
+      cards?'<div class="dash-list">'+cards+'</div>':'<div class="empty">لم ترسل أي طلب إلى متجر حتى الآن. افتح تفاصيل منتج ثم اختر «اطلب من المتجر».</div>');
+    target.querySelectorAll('[data-cancel-order]').forEach(button=>button.addEventListener('click',async()=>{
+      if(!confirm('هل تريد إلغاء هذا الطلب؟'))return;
+      button.disabled=true;
+      const updated=await supabase.rpc('customer_cancel_shop_order',{p_order_id:button.dataset.cancelOrder});
+      if(updated.error){alert(updated.error.message);button.disabled=false;}else renderTab('orders');
+    }));
   }
 
   async function userRequests(target,isMerchant) {
@@ -126,16 +147,37 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
   }
 
   async function merchantOverview(target) {
-    const [shops,offers,requests]=await Promise.all([
+    const [shops,offers,requests,orders]=await Promise.all([
       query(supabase.from('shops').select('id,status').eq('owner_id',session().user.id)),
       query(supabase.from('shop_products').select('id,is_active,price,shops!inner(owner_id)').eq('shops.owner_id',session().user.id)),
-      query(supabase.from('product_requests').select('id,status').eq('requested_by',session().user.id))
+      query(supabase.from('product_requests').select('id,status').eq('requested_by',session().user.id)),
+      query(supabase.from('orders').select('id,status').eq('seller_id',session().user.id))
     ]);
-    target.innerHTML=shell('ملخص نشاط التاجر','نظرة سريعة على متاجرك وعروضك وطلباتك.',
-      stats([stat(shops.data.length,'إجمالي المتاجر'),stat(shops.data.filter(x=>x.status==='active').length,'متاجر نشطة'),stat(offers.data.length,'العروض المسجلة'),stat(requests.data.filter(x=>x.status==='pending').length,'طلبات قيد المراجعة')])+
-      '<div class="dash-actions"><button class="btn" id="quickShop">إضافة متجر</button><button class="btn ghost" id="quickOffer">إضافة سعر</button><button class="btn ghost" id="quickRequest">طلب منتج</button></div>'+
+    target.innerHTML=shell('ملخص نشاط التاجر','نظرة سريعة على متاجرك وعروضك وطلبات العملاء.',
+      stats([stat(shops.data.length,'إجمالي المتاجر'),stat(offers.data.length,'العروض المسجلة'),stat(orders.data.filter(x=>x.status==='pending').length,'طلبات عملاء جديدة'),stat(requests.data.filter(x=>x.status==='pending').length,'طلبات منتجات قيد المراجعة')])+
+      '<div class="dash-actions"><button class="btn" id="quickOrders">طلبات العملاء</button><button class="btn ghost" id="quickShop">إدارة المتاجر</button><button class="btn ghost" id="quickOffer">إضافة سعر</button><button class="btn ghost" id="quickRequest">طلب منتج</button></div>'+
       note('الأسعار تحفظ بالدولار. إدخال الليرة سيصبح متاحاً بعد تسجيل سعر صرف حقيقي من لوحة المدير.',''));
-    $('quickShop').onclick=()=>selectTab('shops'); $('quickOffer').onclick=()=>selectTab('offers'); $('quickRequest').onclick=()=>selectTab('requests');
+    $('quickOrders').onclick=()=>selectTab('orders');$('quickShop').onclick=()=>selectTab('shops'); $('quickOffer').onclick=()=>selectTab('offers'); $('quickRequest').onclick=()=>selectTab('requests');
+  }
+
+  async function merchantOrders(target) {
+    const result=await query(supabase.from('orders').select('id,order_code,status,customer_name,customer_phone,customer_note,merchant_note,total_usd,created_at,shops(name),order_items(product_name,variant_label,quantity,unit_price_usd,line_total_usd)').eq('seller_id',session().user.id).order('created_at',{ascending:false}).limit(100));
+    const cards=result.data.map(order=>{
+      const items=(order.order_items||[]).map(item=>'<div class="muted">'+esc(item.product_name)+(item.variant_label?' · '+esc(item.variant_label):'')+' — '+Number(item.quantity)+' × '+money(item.unit_price_usd)+'</div>').join('');
+      const actions=order.status==='pending'
+        ? '<button class="btn" data-order-status="accepted" data-order-id="'+order.id+'">قبول الطلب</button><button class="btn danger" data-order-status="rejected" data-order-id="'+order.id+'">رفض الطلب</button>'
+        : order.status==='accepted' ? '<button class="btn" data-order-status="preparing" data-order-id="'+order.id+'">بدء التجهيز</button>'
+        : order.status==='preparing' ? '<button class="btn" data-order-status="ready" data-order-id="'+order.id+'">جاهز للاستلام</button>'
+        : order.status==='ready' ? '<button class="btn" data-order-status="completed" data-order-id="'+order.id+'">إتمام الطلب</button>' : '';
+      return '<article class="dash-row" style="align-items:flex-start"><div style="flex:1;min-width:0"><strong>'+esc(order.order_code)+' · '+esc(order.shops?.name||'متجرك')+'</strong><div class="muted">'+dateText(order.created_at)+'</div><p>العميل: '+esc(order.customer_name)+' · <a href="tel:'+esc(order.customer_phone)+'">'+esc(order.customer_phone)+'</a></p>'+items+'<p>الإجمالي: <strong>'+money(order.total_usd)+'</strong></p>'+(order.customer_note?'<p class="muted">ملاحظة العميل: '+esc(order.customer_note)+'</p>':'')+(order.merchant_note?'<p class="muted">ملاحظتك السابقة: '+esc(order.merchant_note)+'</p>':'')+'<div class="dash-actions">'+actions+'</div></div><span class="tag">'+orderStatusText(order.status)+'</span></article>';
+    }).join('');
+    target.innerHTML=shell('طلبات العملاء','حدّث حالة الطلب بالتتابع حتى يعرف العميل ما يجري. التواصل والاستلام يتمان خارج الموقع.',
+      cards?'<div class="dash-list">'+cards+'</div>':'<div class="empty">لا توجد طلبات عملاء حتى الآن.</div>');
+    target.querySelectorAll('[data-order-status]').forEach(button=>button.addEventListener('click',async()=>{
+      button.disabled=true;
+      const updated=await supabase.rpc('merchant_update_shop_order',{p_order_id:button.dataset.orderId,p_new_status:button.dataset.orderStatus,p_merchant_note:null});
+      if(updated.error){alert(updated.error.message);button.disabled=false;}else renderTab('orders');
+    }));
   }
   function selectTab(tab) { const button=$('accountTabs').querySelector('[data-dash-tab="'+tab+'"]'); if(button)button.click(); }
 
