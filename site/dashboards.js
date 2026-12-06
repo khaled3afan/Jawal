@@ -37,9 +37,9 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
   const field = (label,id,type,value,extra) => '<div><label class="label" for="'+id+'">'+label+'</label><input class="field" id="'+id+'" type="'+(type||'text')+'" value="'+esc(value||'')+'" '+(extra||'')+'></div>';
   const options = (rows,idField,labelField,selected) => rows.map(row => '<option value="'+esc(row[idField])+'" '+(String(row[idField])===String(selected)?'selected':'')+'>'+esc(row[labelField])+'</option>').join('');
   const tabsFor = () => role==='admin'
-    ? [['overview','نظرة عامة'],['rates','سعر الصرف'],['requests','طلبات المنتجات'],['products','الكتالوج'],['shops','التجار والمتاجر'],['categories','الأقسام والعلامات'],['profile','ملفي']]
+    ? [['overview','نظرة عامة'],['rates','سعر الصرف'],['requests','طلبات المنتجات'],['products','الكتالوج'],['shops','التجار والمتاجر'],['payments','طلبات الاشتراك'],['paymentSettings','إعدادات الدفع'],['categories','الأقسام والعلامات'],['profile','ملفي']]
     : role==='merchant'
-      ? [['overview','نظرة عامة'],['orders','طلبات العملاء'],['shops','متاجري'],['offers','عروضي وأسعاري'],['requests','طلبات المنتجات'],['profile','ملفي']]
+      ? [['overview','نظرة عامة'],['orders','طلبات العملاء'],['shops','متاجري'],['subscriptions','اشتراكاتي'],['offers','عروضي وأسعاري'],['requests','طلبات المنتجات'],['profile','ملفي']]
       : [['overview','نظرة عامة'],['orders','طلباتي من المتاجر'],['profile','ملفي']];
   async function open() {
     if (!session()) { show('authView'); return; }
@@ -64,6 +64,8 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
         if (tab==='requests') return await adminRequests(target);
         if (tab==='products') return await adminProducts(target);
         if (tab==='shops') return await adminShops(target);
+        if (tab==='payments') return await adminPaymentRequests(target);
+        if (tab==='paymentSettings') return await adminPaymentSettings(target);
         if (tab==='categories') return await adminTaxonomy(target);
       }
       if (role==='customer' && tab==='overview') return await customerOverview(target);
@@ -72,6 +74,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
         if (tab==='overview') return await merchantOverview(target);
         if (tab==='orders') return await merchantOrders(target);
         if (tab==='shops') return await merchantShops(target);
+        if (tab==='subscriptions') return await merchantSubscriptions(target);
         if (tab==='offers') return await merchantOffers(target);
         if (tab==='requests') return await userRequests(target);
       }
@@ -204,6 +207,78 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
     }));
   }
   function selectTab(tab) { const button=$('accountTabs').querySelector('[data-dash-tab="'+tab+'"]'); if(button)button.click(); }
+
+
+  async function merchantSubscriptions(target) {
+    const ownerId=session().user.id;
+    const [shopsResult,settingsResult,requestsResult,subsResult]=await Promise.all([
+      query(supabase.from('shops').select('id,name,status,is_demo').eq('owner_id',ownerId).is('parent_shop_id',null).eq('is_demo',false).order('created_at',{ascending:false})),
+      query(supabase.from('subscription_payment_settings').select('shamcash_enabled,shamcash_wallet_number,shamcash_account_name,whatsapp_enabled,whatsapp_number,transfer_instructions,monthly_price_syp,yearly_price_syp').eq('id',1).single()),
+      query(supabase.from('subscription_payment_requests').select('id,root_shop_id,plan_code,payment_method,status,amount_syp,transaction_reference,admin_note,created_at,subscription_id').eq('owner_id',ownerId).order('created_at',{ascending:false}).limit(100)),
+      query(supabase.from('shop_subscriptions').select('root_shop_id,plan_code,status,starts_at,ends_at,is_current').eq('owner_id',ownerId).order('created_at',{ascending:false}))
+    ]);
+    const roots=shopsResult.data||[], settings=settingsResult.data||{}, requests=requestsResult.data||[], subs=subsResult.data||[];
+    const planLabel=plan=>plan==='monthly'?'شهري (30 يوماً)':'سنوي (365 يوماً)';
+    const statusLabel=status=>({pending_review:'بانتظار مراجعة التحويل',pending_contact:'بانتظار التواصل مع الإدارة',approved:'تم التفعيل',rejected:'مرفوض'}[status]||status);
+    const priceFor=plan=>Number(plan==='monthly'?settings.monthly_price_syp:settings.yearly_price_syp);
+    const moneySyp=value=>value?Number(value).toLocaleString('ar-SY',{maximumFractionDigits:2})+' ل.س':'يحدد بعد التواصل';
+    const methodOptions=(settings.shamcash_enabled?'<option value="shamcash">تحويل عبر شام كاش</option>':'')+(settings.whatsapp_enabled?'<option value="whatsapp">التواصل عبر واتساب</option>':'');
+    const rootOptions=roots.map(shop=>'<option value="'+esc(shop.id)+'">'+esc(shop.name)+'</option>').join('');
+    const paymentInfo=()=>{
+      const method=$('spMethod')?.value,plan=$('spPlan')?.value;
+      if(!method||!plan){$('spPaymentInfo').innerHTML='<div class="muted">اختر نوع الاشتراك ووسيلة الدفع لعرض التعليمات.</div>';return;}
+      if(method==='shamcash'){
+        $('spPaymentInfo').innerHTML='<div class="notice"><strong>التحويل عبر شام كاش</strong><br>رقم المحفظة: '+esc(settings.shamcash_wallet_number||'غير محدد')+'<br>اسم صاحب المحفظة: '+esc(settings.shamcash_account_name||'غير محدد')+'<br>المبلغ المطلوب: <strong>'+moneySyp(priceFor(plan))+'</strong>'+(settings.transfer_instructions?'<br>'+esc(settings.transfer_instructions):'')+'</div>';
+        $('spReferenceWrap').classList.remove('hidden');
+      }else{
+        $('spPaymentInfo').innerHTML='<div class="notice">تواصل مع الإدارة عبر واتساب لترتيب الدفع. رقم الإدارة: <strong>'+esc(settings.whatsapp_number||'غير محدد')+'</strong>'+(settings.transfer_instructions?'<br>'+esc(settings.transfer_instructions):'')+'</div>';
+        $('spReferenceWrap').classList.add('hidden');
+      }
+    };
+    const activeFor=rootId=>subs.find(x=>x.root_shop_id===rootId&&x.is_current&&['trialing','active'].includes(x.status)&&new Date(x.ends_at).getTime()>Date.now());
+    const shopRows=roots.length?'<div class="dash-list">'+roots.map(shop=>{
+      const sub=activeFor(shop.id);
+      return '<div class="dash-row"><div><strong>'+esc(shop.name)+'</strong><div class="muted">'+(sub?(sub.plan_code==='trial'?'تجربة مجانية':'اشتراك '+(sub.plan_code==='monthly'?'شهري':'سنوي'))+' · ينتهي '+dateText(sub.ends_at):'لا يوجد اشتراك ساري')+'</div></div><span class="tag">'+(sub?'ساري':'غير مشترك')+'</span></div>';
+    }).join('')+'</div>':'<div class="empty">أنشئ متجراً رئيسياً أولاً حتى تتمكن من طلب اشتراك له.</div>';
+    const requestRows=requests.length?'<div class="dash-list">'+requests.map(req=>{
+      const shop=roots.find(x=>x.id===req.root_shop_id);
+      return '<div class="dash-row"><div><strong>'+esc(shop?.name||'متجر رئيسي')+' · '+planLabel(req.plan_code)+'</strong><div class="muted">'+dateText(req.created_at)+' · '+(req.payment_method==='shamcash'?'شام كاش':'واتساب')+' · '+moneySyp(req.amount_syp)+'</div>'+(req.transaction_reference?'<div class="muted">رقم العملية: '+esc(req.transaction_reference)+'</div>':'')+(req.admin_note?'<div class="muted">ملاحظة الإدارة: '+esc(req.admin_note)+'</div>':'')+'</div><span class="tag">'+statusLabel(req.status)+'</span></div>';
+    }).join('')+'</div>':'<div class="empty">لا توجد طلبات اشتراك حتى الآن.</div>';
+    const enabled=methodOptions.length>0;
+    target.innerHTML=shell('طلب اشتراك لمتجر رئيسي','كل اشتراك يغطي المتجر الرئيسي وجميع فروعه. لا يتم التفعيل إلا بعد مراجعة الإدارة.',
+      shopRows+
+      (roots.length?'<form id="subscriptionRequestForm" class="formgrid" style="margin-top:18px">'+
+        '<div><label class="label">المتجر الرئيسي</label><select class="field" id="spRoot" required>'+rootOptions+'</select></div>'+
+        '<div><label class="label">نوع الاشتراك</label><select class="field" id="spPlan"><option value="monthly">شهري · 30 يوماً</option><option value="yearly">سنوي · 365 يوماً</option></select></div>'+
+        '<div class="full"><label class="label">وسيلة الدفع</label><select class="field" id="spMethod" required>'+(enabled?methodOptions:'<option value="">لا توجد وسيلة دفع مفعلة حالياً</option>')+'</select></div>'+
+        '<div class="full" id="spPaymentInfo"><div class="muted">اختر نوع الاشتراك ووسيلة الدفع لعرض التعليمات.</div></div>'+
+        '<div class="full" id="spReferenceWrap"><label class="label" for="spReference">رقم عملية التحويل في شام كاش</label><input class="field" id="spReference" maxlength="120" placeholder="أدخل رقم العملية كما يظهر في إيصال التحويل"></div>'+
+        '<div class="full"><button class="btn" type="submit" '+(enabled?'':'disabled')+'>إرسال طلب الاشتراك</button><span id="spMessage" role="status" aria-live="polite"></span></div></form>':'')+
+      shell('سجل طلبات الاشتراك','تابع مراجعة طلباتك وقرارات الإدارة.',requestRows));
+    if($('spMethod')){
+      $('spMethod').addEventListener('change',paymentInfo);
+      $('spPlan').addEventListener('change',paymentInfo);
+      paymentInfo();
+      $('subscriptionRequestForm').addEventListener('submit',async event=>{
+        event.preventDefault();
+        const button=event.submitter,message=$('spMessage'),method=$('spMethod').value;
+        button.disabled=true;message.innerHTML='';
+        const payload={owner_id:ownerId,root_shop_id:$('spRoot').value,plan_code:$('spPlan').value,payment_method:method,transaction_reference:method==='shamcash'?$('spReference').value.trim():null};
+        const result=await supabase.from('subscription_payment_requests').insert(payload).select('id,status,whatsapp_number_snapshot').single();
+        if(result.error){message.innerHTML=note('تعذر إرسال الطلب: '+result.error.message,'error');button.disabled=false;return;}
+        if(method==='whatsapp'){
+          const digits=String(result.data.whatsapp_number_snapshot||'').replace(/[^0-9]/g,'');
+          const messageText=encodeURIComponent('مرحباً، أريد متابعة طلب الاشتراك رقم '+result.data.id+' في جوال سوريا. المتجر: '+$('spRoot').selectedOptions[0].text+'، الخطة: '+planLabel(payload.plan_code)+'.');
+          const link=digits?'https://wa.me/'+digits+'?text='+messageText:null;
+          message.innerHTML=note('تم تسجيل طلبك. لم يتم تفعيل الاشتراك بعد؛ أكمل التواصل مع الإدارة ثم تنتظر تأكيد الدفع.', 'ok')+(link?'<div><a class="btn" href="'+link+'" target="_blank" rel="noopener">فتح محادثة واتساب</a></div>':'');
+        }else{
+          message.innerHTML=note('تم إرسال رقم العملية إلى الإدارة. سيُفعّل الاشتراك بعد التحقق من وصول الحوالة.','ok');
+        }
+        button.disabled=false;
+        await renderTab('subscriptions');
+      });
+    }
+  }
 
   async function merchantShops(target) {
     const ownerId=session().user.id;
@@ -511,6 +586,80 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
         color:$('vc'+id).value.trim()||null
       }).eq('id',id);
       if(result.error){alert(result.error.message);button.disabled=false;}else renderTab('products');
+    }));
+  }
+
+
+  async function adminPaymentSettings(target) {
+    const result=await query(supabase.from('subscription_payment_settings').select('*').eq('id',1).single());
+    const s=result.data;
+    target.innerHTML=shell('إعدادات الاشتراكات والدفع','تظهر هذه البيانات للتجار فقط. لا تفعّل وسيلة دفع قبل إدخال بياناتها وأسعارها الصحيحة.',
+      '<form id="paymentSettingsForm" class="formgrid">'+
+      '<div class="full"><h4>شام كاش</h4><label><input id="psShamEnabled" type="checkbox" '+(s.shamcash_enabled?'checked':'')+'> تفعيل الدفع عبر شام كاش</label></div>'+
+      field('رقم محفظة شام كاش','psWallet','text',s.shamcash_wallet_number||'')+
+      field('اسم صاحب المحفظة','psWalletName','text',s.shamcash_account_name||'')+
+      field('سعر الاشتراك الشهري بالليرة السورية','psMonthly','number',s.monthly_price_syp||'','min="0.01" step="0.01"')+
+      field('سعر الاشتراك السنوي بالليرة السورية','psYearly','number',s.yearly_price_syp||'','min="0.01" step="0.01"')+
+      '<div class="full"><h4>التواصل عبر واتساب</h4><label><input id="psWhatsappEnabled" type="checkbox" '+(s.whatsapp_enabled?'checked':'')+'> تفعيل طلب الاشتراك عبر واتساب</label></div>'+
+      field('رقم واتساب الإدارة مع مفتاح الدولة','psWhatsapp','tel',s.whatsapp_number||'')+
+      '<div class="full"><label class="label" for="psInstructions">تعليمات التحويل أو الدفع</label><textarea class="field" id="psInstructions" rows="3">'+esc(s.transfer_instructions||'')+'</textarea></div>'+
+      '<div class="full"><button class="btn" type="submit">حفظ إعدادات الدفع</button><span id="psMessage" role="status" aria-live="polite"></span></div></form>')+
+      note('الأسعار الحالية تحفظ بالليرة السورية. اترك وسيلة الدفع معطلة حتى تتأكد من رقم المحفظة والأسعار.','');
+    $('paymentSettingsForm').addEventListener('submit',async event=>{
+      event.preventDefault();
+      const button=event.submitter,message=$('psMessage');
+      const shamEnabled=$('psShamEnabled').checked,whatsappEnabled=$('psWhatsappEnabled').checked;
+      const wallet=$('psWallet').value.trim(),whatsapp=$('psWhatsapp').value.trim();
+      const monthly=$('psMonthly').value?Number($('psMonthly').value):null,yearly=$('psYearly').value?Number($('psYearly').value):null;
+      if(shamEnabled&&(!wallet||!(monthly>0)||!(yearly>0))){message.innerHTML=note('لتفعيل شام كاش أدخل رقم المحفظة وسعراً موجباً للاشتراك الشهري والسنوي.','error');return;}
+      if(whatsappEnabled&&!whatsapp){message.innerHTML=note('أدخل رقم واتساب الإدارة قبل تفعيل هذه الوسيلة.','error');return;}
+      button.disabled=true;
+      const saved=await supabase.from('subscription_payment_settings').update({
+        shamcash_enabled:shamEnabled,shamcash_wallet_number:wallet||null,shamcash_account_name:$('psWalletName').value.trim()||null,
+        whatsapp_enabled:whatsappEnabled,whatsapp_number:whatsapp||null,transfer_instructions:$('psInstructions').value.trim()||null,
+        monthly_price_syp:monthly,yearly_price_syp:yearly,updated_by:session().user.id,updated_at:new Date().toISOString()
+      }).eq('id',1).select('id').single();
+      message.innerHTML=note(saved.error?.message||'تم حفظ إعدادات الاشتراكات والدفع.',''+(saved.error?'error':'ok'));
+      button.disabled=false;
+      if(!saved.error)await renderTab('paymentSettings');
+    });
+  }
+
+  async function adminPaymentRequests(target) {
+    const [requestsResult,shopsResult,merchantsResult]=await Promise.all([
+      query(supabase.from('subscription_payment_requests').select('*').order('created_at',{ascending:false}).limit(300)),
+      query(supabase.from('shops').select('id,name,owner_id')),
+      query(supabase.rpc('admin_list_merchants'))
+    ]);
+    const requests=requestsResult.data||[],shops=shopsResult.data||[],merchants=merchantsResult.data||[];
+    const shopById=new Map(shops.map(x=>[x.id,x])),merchantById=new Map(merchants.map(x=>[x.user_id,x]));
+    const statusLabel=status=>({pending_review:'بانتظار مراجعة التحويل',pending_contact:'بانتظار التواصل والتحقق',approved:'مفعّل',rejected:'مرفوض'}[status]||status);
+    const pending=requests.filter(x=>['pending_review','pending_contact'].includes(x.status));
+    const cards=requests.length?'<div class="dash-list">'+requests.map(req=>{
+      const shop=shopById.get(req.root_shop_id),merchant=merchantById.get(req.owner_id);
+      const method=req.payment_method==='shamcash'?'شام كاش':'واتساب';
+      const details=req.payment_method==='shamcash'
+        ? '<div class="muted">رقم العملية: <strong>'+esc(req.transaction_reference||'—')+'</strong></div><div class="muted">المحفظة المحفوظة وقت الطلب: '+esc(req.wallet_number_snapshot||'—')+' · '+esc(req.wallet_name_snapshot||'')+'</div>'
+        : '<div class="muted">رقم واتساب المحفوظ وقت الطلب: '+esc(req.whatsapp_number_snapshot||'—')+'</div>';
+      const waDigits=String(req.whatsapp_number_snapshot||'').replace(/[^0-9]/g,'');
+      const waLink=waDigits?'https://wa.me/'+waDigits+'?text='+encodeURIComponent('متابعة طلب اشتراك جوال سوريا '+req.id):'';
+      const actions=['pending_review','pending_contact'].includes(req.status)
+        ? '<div class="dash-actions"><button type="button" class="btn" data-review-payment="'+req.id+'" data-action="approve">تأكيد الدفع وتفعيل الاشتراك</button><button type="button" class="btn danger" data-review-payment="'+req.id+'" data-action="reject">رفض الطلب</button>'+(req.payment_method==='whatsapp'&&waLink?'<a class="btn ghost" href="'+waLink+'" target="_blank" rel="noopener">مراسلة التاجر عبر واتساب</a>':'')+'</div>'
+        : '';
+      return '<article class="catalog-admin-item"><div><strong>'+esc(shop?.name||'متجر غير معروف')+' · '+(req.plan_code==='monthly'?'اشتراك شهري':'اشتراك سنوي')+'</strong><div class="muted">التاجر: '+esc(merchant?.display_name||'حساب غير معروف')+' · '+esc(merchant?.phone||'')+'</div><div class="muted">'+dateText(req.created_at)+' · '+method+' · '+(req.amount_syp?Number(req.amount_syp).toLocaleString('ar-SY')+' ل.س':'السعر يحدد بالتواصل')+'</div>'+details+(req.admin_note?'<div class="muted">ملاحظة الإدارة: '+esc(req.admin_note)+'</div>':'')+'</div><div class="dash-actions"><span class="tag">'+statusLabel(req.status)+'</span></div>'+actions+'</article>';
+    }).join('')+'</div>':'<div class="empty">لا توجد طلبات اشتراك.</div>';
+    target.innerHTML=shell('طلبات الاشتراك والدفع','لا تضغط «تأكيد الدفع» إلا بعد التحقق من وصول الحوالة في شام كاش أو استلام المبلغ المتفق عليه عبر واتساب.',
+      stats([stat(requests.length,'كل الطلبات'),stat(pending.length,'طلبات تحتاج مراجعة'),stat(requests.filter(x=>x.status==='approved').length,'طلبات مفعّلة')])+cards);
+    target.querySelectorAll('[data-review-payment]').forEach(button=>button.addEventListener('click',async()=>{
+      const id=button.dataset.reviewPayment,action=button.dataset.action;
+      if(action==='approve'&&!confirm('هل تحققت بنفسك من وصول المبلغ؟ سيُفعّل الاشتراك فور التأكيد.'))return;
+      const adminNote=action==='reject'?prompt('سبب رفض الطلب (اختياري):') : prompt('ملاحظة إدارية (اختيارية):');
+      if(adminNote===null)return;
+      button.disabled=true;
+      const result=await supabase.rpc('admin_review_subscription_payment_request',{p_request_id:id,p_action:action,p_admin_note:adminNote.trim()||null});
+      if(result.error){alert(result.error.message);button.disabled=false;return;}
+      alert(action==='approve'?'تم التحقق وتفعيل الاشتراك.':'تم رفض طلب الاشتراك.');
+      await renderTab('payments');
     }));
   }
 
