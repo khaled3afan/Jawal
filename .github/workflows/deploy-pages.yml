@@ -30,6 +30,8 @@ jobs:
         uses: actions/configure-pages@v5
         with:
           enablement: true
+      - name: Prepare SPA fallback for clean routes
+        run: cp site/index.html site/404.html
       - name: Upload site files
         uses: actions/upload-pages-artifact@v3
         with:
