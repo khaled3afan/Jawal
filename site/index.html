@@ -101,7 +101,7 @@ function show(view){['homeView','shopDetailView','accountView','authView'].forEa
 const dashboard = initDashboard({supabase,getSession:()=>session,getProfile:()=>profile,refreshUser,show});
 function nav(){ $('nav').innerHTML = session ? '<button class="btn light" id="accountBtn">حسابي / لوحة التحكم</button>' : '<button class="btn light" id="loginBtn">تسجيل الدخول</button><button class="btn" id="signupBtn">إنشاء حساب</button>'; $('loginBtn')?.addEventListener('click',()=>navigate('/login')); $('signupBtn')?.addEventListener('click',()=>navigate('/register')); $('accountBtn')?.addEventListener('click',()=>navigate('/dashboard')); }
 async function loadHome(){
- if(!nearbyLocation&&profile?.preferred_latitude!=null&&profile?.preferred_longitude!=null)nearbyLocation={lat:Number(profile.preferred_latitude),lng:Number(profile.preferred_longitude),label:profile.preferred_location_label||'موقعي المحفوظ'};
+ if(!nearbyLocation&&profile?.preferred_latitude!=null&&profile?.preferred_longitude!=null)nearbyLocation={lat:Number(profile.preferred_latitude),lng:Number(profile.preferred_longitude),label:profile.preferred_location_label||'موقعي المحفوظ',source:profile.preferred_location_source||'manual'};
  const [c,p,s,rate] = await Promise.all([
   supabase.from('categories').select('id,name_ar,sort_order').order('sort_order'),
   supabase.from('products').select('id,name,model,image_url,description,category_id,brands(name),categories(name_ar)').eq('status','approved').order('created_at',{ascending:false}).limit(48),
