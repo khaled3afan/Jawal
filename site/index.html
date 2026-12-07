@@ -226,8 +226,10 @@ async function refreshDirectoryByLocation(){
   shops=allShops.filter(s=>{
    if(norm(s.governorate_name)!==norm(govName))return false;
    const city=norm(s.city),area=norm(s.area),address=norm(s.address);
-   if(districtName&&!(city.includes(norm(districtName))||norm(districtName).includes(city)||address.includes(norm(districtName))))return false;
-   if(subName&&!(area.includes(norm(subName))||norm(subName).includes(area)||address.includes(norm(subName))))return false;
+   const districtMatch=(city&&(city.includes(norm(districtName))||norm(districtName).includes(city)))||address.includes(norm(districtName));
+   const subdistrictMatch=(area&&(area.includes(norm(subName))||norm(subName).includes(area)))||address.includes(norm(subName));
+   if(districtName&&!districtMatch)return false;
+   if(subName&&!subdistrictMatch)return false;
    return true;
   });
   $('locationStatus').textContent+=' عدد المتاجر المطابقة: '+shops.length+'.';
