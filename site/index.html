@@ -92,7 +92,7 @@ const APP_BASE = location.hostname.endsWith('github.io') ? '/Jawal' : (location.
 const { initDashboard } = await import((APP_BASE || '') + '/dashboards.js');
 const supabase = createClient('https://xcgyliicitfyersrkgza.supabase.co','sb_publishable_SXHHGEXZDqNHqTb84ucwqg_IPCn-GwB');
 const $ = id => document.getElementById(id);
-let session=null, profile=null, categories=[], products=[], allProducts=[], currentCategory=null, authMode='login', shops=[], nearbyLocation=null;
+let session=null, profile=null, categories=[], products=[], allProducts=[], currentCategory=null, authMode='login', shops=[], allShops=[], nearbyLocation=null;
 let usdSypRate=null;
 const esc = v => String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money = n => {const value=Number(n);if(n==null||!Number.isFinite(value))return 'السعر غير محدد';if(profile?.preferred_currency==='SYP'&&usdSypRate>0)return Math.round(value*usdSypRate).toLocaleString('en-US')+' ل.س';return value.toLocaleString('en-US',{maximumFractionDigits:2})+' $';};
@@ -110,7 +110,7 @@ async function loadHome(){
  ]);
  if(c.error)console.warn(c.error);if(rate.error)console.warn('Exchange rate unavailable:',rate.error);
  usdSypRate=rate.data?.rate?Number(rate.data.rate):null;
- categories=c.data||[];allProducts=p.data||[];products=allProducts;shops=s.data||[];
+ categories=c.data||[];allProducts=p.data||[];products=allProducts;allShops=s.data||[];shops=allShops;
  renderCategories();await renderCategorySections();renderShops();await initLocationFilters();
 }
 function categoryGroups(){
@@ -142,8 +142,9 @@ function renderCategories(){
  $('categories').innerHTML='<button class="tab '+(!currentCategory?'active':'')+'" data-cat="">كل الأقسام</button>'+categories.map(c=>'<button class="tab '+(currentCategory===c.id?'active':'')+'" data-cat="'+c.id+'">'+esc(c.name_ar)+'</button>').join('');
  $('categories').querySelectorAll('[data-cat]').forEach(b=>b.addEventListener('click',()=>{
   currentCategory=b.dataset.cat?Number(b.dataset.cat):null;renderCategories();
-  const rows=allProducts.filter(p=>!currentCategory||p.category_id===currentCategory);
-  $('productsHeading').textContent=currentCategory?(categories.find(x=>x.id===currentCategory)?.name_ar||'المنتجات'):'أحدث المنتجات';
+  if(!currentCategory){$('categorySections').classList.remove('hidden');$('productResults').classList.add('hidden');return;}
+  const rows=allProducts.filter(p=>p.category_id===currentCategory);
+  $('productsHeading').textContent=categories.find(x=>x.id===currentCategory)?.name_ar||'المنتجات';
   renderProducts(rows);
  }));
 }
@@ -215,7 +216,23 @@ async function saveAreaLocation(){
 async function refreshDirectoryByLocation(){
  if(!nearbyLocation)return;
  const {data,error}=await supabase.rpc('get_public_shop_directory',{p_lat:nearbyLocation.lat,p_lng:nearbyLocation.lng});
- if(!error){shops=data||[];renderShops();}
+ if(error)return;
+ allShops=data||[];shops=allShops;
+ if(nearbyLocation.source==='manual'&&$('locationGovernorate')?.value){
+  const govName=$('locationGovernorate').selectedOptions[0]?.textContent||'';
+  const districtName=$('locationDistrict').selectedOptions[0]?.textContent||'';
+  const subName=$('locationSubdistrict').value?$('locationSubdistrict').selectedOptions[0]?.textContent||'':'';
+  const norm=v=>String(v||'').replace(/\s+/g,' ').trim().toLowerCase();
+  shops=allShops.filter(s=>{
+   if(norm(s.governorate_name)!==norm(govName))return false;
+   const city=norm(s.city),area=norm(s.area),address=norm(s.address);
+   if(districtName&&!(city.includes(norm(districtName))||norm(districtName).includes(city)||address.includes(norm(districtName))))return false;
+   if(subName&&!(area.includes(norm(subName))||norm(subName).includes(area)||address.includes(norm(subName))))return false;
+   return true;
+  });
+  $('locationStatus').textContent+=' عدد المتاجر المطابقة: '+shops.length+'.';
+ }
+ renderShops();
 }
 async function loadNearbyProducts(){
  const button=$('nearbyProductsBtn'),message=$('nearbySearchMessage');button.disabled=true;
@@ -264,9 +281,9 @@ function renderShops(){
  $('shops').querySelectorAll('.open-shop-detail').forEach(x=>x.addEventListener('click',()=>navigate('/shop/'+encodeURIComponent(x.dataset.shopId))));
 }
 async function sortShopsByLocation(){
- const button=$('sortShopsNearBtn'),message=$('shopSortMessage');button.disabled=true;message.textContent='جارٍ تحديد موقعك وترتيب المتاجر…';
- try{const point=await getUserLocation();const {data,error}=await supabase.rpc('get_public_shop_directory',{p_lat:point.lat,p_lng:point.lng});if(error)throw error;shops=data||[];renderShops();message.textContent=shops.length?'تم ترتيب '+shops.length+' متجر حسب الأقرب إلى موقعك.':'لا توجد متاجر منشورة حالياً.';}
- catch(e){message.textContent=e.message||'تعذر ترتيب المتاجر حسب موقعك.';}finally{button.disabled=false;}
+ const button=$('sortShopsNearBtn'),message=$('shopSortMessage');button.disabled=true;message.textContent='جارٍ ترتيب المتاجر حسب موقع البحث المحفوظ…';
+ try{await getUserLocation();await refreshDirectoryByLocation();message.textContent=shops.length?'تم ترتيب '+shops.length+' متجر حسب الأقرب إلى موقع البحث.':'لا توجد متاجر مطابقة لموقع البحث الحالي.';}
+ catch(e){message.textContent=e.message||'تعذر ترتيب المتاجر حسب موقع البحث.';}finally{button.disabled=false;}
 }
 async function openShopDetail(shopId){
  const shop=shops.find(s=>s.shop_id===shopId)||null;
