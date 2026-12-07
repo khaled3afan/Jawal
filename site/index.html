@@ -111,7 +111,7 @@ async function loadHome(){
  if(c.error)console.warn(c.error);if(rate.error)console.warn('Exchange rate unavailable:',rate.error);
  usdSypRate=rate.data?.rate?Number(rate.data.rate):null;
  categories=c.data||[];allProducts=p.data||[];products=allProducts;allShops=s.data||[];shops=allShops;
- renderCategories();await renderCategorySections();renderShops();await initLocationFilters();
+ renderCategories();await renderCategorySections();renderShops();await initLocationFilters();await refreshDirectoryByLocation();
 }
 function categoryGroups(){
  const ids=categories.map(x=>Number(x.id));
