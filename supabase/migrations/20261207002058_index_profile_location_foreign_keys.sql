@@ -1,2 +1,4 @@
-create index if not exists profiles_preferred_area_id_idx on public.profiles(preferred_area_id);
-create index if not exists profiles_governorate_id_idx on public.profiles(governorate_id);
+-- Historical migration superseded by the consolidated baseline.
+-- Original SQL preserved at supabase/recovery/archive/migrations/20261207002058_index_profile_location_foreign_keys.sql.
+-- This file intentionally remains as a no-op so deployed migration history stays aligned.
+-- The baseline migration recreates the current schema from scratch.
