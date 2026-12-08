@@ -626,12 +626,15 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
     const profiles=ids.length?await query(supabase.from('profiles').select('id,display_name,phone').in('id',ids)):{data:[]};
     const profileMap=new Map((profiles.data||[]).map(item=>[item.id,item]));
     const statusLabel={pending:'بانتظار المراجعة',approved:'تمت الموافقة',rejected:'مرفوض'};
-    target.innerHTML=shell('طلبات إنشاء حسابات التجار','لا يحصل صاحب الطلب على صلاحيات التاجر أو إنشاء متجر قبل اعتماد الإدارة.',
-      applications.data.length?'<div class="dash-list">'+applications.data.map(item=>{
-        const applicant=profileMap.get(item.user_id)||{};
-        return '<article class="dash-row merchant-application-review" data-application="'+item.id+'"><div style="flex:1;min-width:0"><strong>'+esc(item.requested_shop_name)+'</strong><div class="muted">'+esc(applicant.display_name||'مستخدم')+' · '+esc(item.contact_phone||applicant.phone||'')+' · '+dateText(item.created_at)+'</div>'+(item.city?'<div class="muted">المدينة: '+esc(item.city)+'</div>':'')+(item.address?'<div class="muted">العنوان: '+esc(item.address)+'</div>':'')+(item.description?'<p>'+esc(item.description)+'</p>':'')+(item.admin_note?'<p class="muted">ملاحظة الإدارة: '+esc(item.admin_note)+'</p>':'')+'<span class="tag">'+statusLabel[item.status]+'</span></div>'+(item.status==='pending'?'<div class="review-controls"><input class="field application-note" maxlength="1000" placeholder="ملاحظة للإدارة أو سبب الرفض"><button class="btn application-approve">موافقة وتفعيل حساب التاجر</button><button class="btn danger application-reject">رفض الطلب</button><div class="application-message" role="status" aria-live="polite"></div></div>':'')+'</article>';
-      }).join('')+'</div>':'<div class="empty">لا توجد طلبات حساب تاجر حتى الآن.</div>');
-    target.querySelectorAll('.merchant-application-review').forEach(card=>{
+    const rows=applications.data.map(item=>{
+      const applicant=profileMap.get(item.user_id)||{};
+      return '<tr data-page-row data-search="'+esc([item.requested_shop_name,applicant.display_name,item.contact_phone,applicant.phone,item.city,item.address,item.status].filter(Boolean).join(' ').toLowerCase())+'"><td><strong>'+esc(item.requested_shop_name)+'</strong><div class="muted">'+esc(applicant.display_name||'مستخدم')+' · '+esc(item.contact_phone||applicant.phone||'')+'</div><div class="muted">'+esc([item.city,item.address].filter(Boolean).join(' · '))+'</div><div class="muted">'+esc(item.description||'')+'</div></td><td>'+dateText(item.created_at)+'</td><td><span class="tag">'+statusLabel[item.status]+'</span>'+(item.admin_note?'<div class="muted">ملاحظة: '+esc(item.admin_note)+'</div>':'')+'</td><td>'+(item.status==='pending'?'<div class="review-controls" data-application="'+item.id+'"><input class="field application-note" maxlength="1000" placeholder="ملاحظة / سبب الرفض"><button class="btn application-approve">موافقة</button><button class="btn danger application-reject">رفض</button><div class="application-message" role="status" aria-live="polite"></div></div>':'—')+'</td></tr>';
+    }).join('');
+    target.innerHTML=shell('طلبات إنشاء حسابات التجار','لا يحصل صاحب الطلب على صلاحيات التاجر قبل اعتماد الإدارة.',
+      tableToolsMarkup('merchantApplicationsTools','ابحث باسم المتجر أو التاجر أو الهاتف أو المنطقة...')+
+      (rows?'<div class="table-scroll"><table class="admin-data-table"><thead><tr><th>المتجر وصاحب الطلب</th><th>تاريخ الطلب</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<div class="empty">لا توجد طلبات حساب تاجر حتى الآن.</div>'));
+    bindTableTools(target,'merchantApplicationsTools');
+    target.querySelectorAll('[data-application]').forEach(card=>{
       const review=async(action,button)=>{
         button.disabled=true;
         const noteValue=card.querySelector('.application-note')?.value.trim()||null;
@@ -643,40 +646,35 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       card.querySelector('.application-reject')?.addEventListener('click',event=>review('reject',event.currentTarget));
     });
   }
-
   async function adminRequests(target) {
     const [requests,cats]=await Promise.all([
       query(supabase.from('product_requests').select('id,product_name,brand_name,details,status,admin_note,created_at,requested_by,category_id,product_id,categories(name_ar)').order('created_at',{ascending:false}).limit(200)),
       query(supabase.from('categories').select('id,name_ar').order('sort_order'))
     ]);
     if(!Array.isArray(requests.data)) throw new Error('لم تُرجع قاعدة البيانات قائمة طلبات صالحة.');
+    const rows=requests.data.map(item=>'<tr data-page-row data-search="'+esc([item.product_name,item.brand_name,item.categories?.name_ar,item.details,item.status].filter(Boolean).join(' ').toLowerCase())+'"><td><strong>'+esc(item.product_name)+'</strong><div class="muted">'+esc(item.brand_name||'بدون علامة')+' · '+esc(item.categories?.name_ar||'قسم غير محدد')+'</div><div class="muted">'+esc(item.details||'لا توجد تفاصيل إضافية')+'</div>'+(item.product_id?'<div class="muted">المنتج المرتبط: '+esc(item.product_id)+'</div>':'')+'</td><td>'+dateText(item.created_at)+'</td><td><span class="tag">'+statusText(item.status)+'</span>'+(item.admin_note?'<div class="muted">ملاحظة: '+esc(item.admin_note)+'</div>':'')+'</td><td>'+(item.status==='pending'?'<div class="review-controls request-review" data-request="'+item.id+'"><label class="label">القسم لاعتماد المنتج</label><select class="field review-category" required><option value="">اختر القسم</option>'+options(cats.data||[],'id','name_ar',item.category_id)+'</select><input class="field review-note" maxlength="1000" placeholder="ملاحظة / سبب الرفض"><button class="btn review-approve">اعتماد وإنشاء</button><button class="btn danger review-reject">رفض الطلب</button></div>':'—')+'</td></tr>').join('');
     target.innerHTML=shell('طلبات إضافة المنتجات','مراجعة الطلب تنشئ المنتج وتحدّث الطلب في عملية واحدة، وتربط الطلب بمنتج مطابق موجود إن وجد.',
-      requests.data.length?'<div class="dash-list">'+requests.data.map(item=>'<article class="dash-row request-review" data-request="'+item.id+'"><div><strong>'+esc(item.product_name)+'</strong><div class="muted">'+esc(item.brand_name||'بدون علامة')+' · '+esc(item.categories?.name_ar||'قسم غير محدد')+' · '+dateText(item.created_at)+'</div><p>'+esc(item.details||'لا توجد تفاصيل إضافية')+'</p>'+(item.product_id?'<div class="muted">المنتج المرتبط: '+esc(item.product_id)+'</div>':'')+(item.admin_note?'<div class="muted">ملاحظة الإدارة: '+esc(item.admin_note)+'</div>':'')+'<span class="tag">'+statusText(item.status)+'</span></div>'+(item.status==='pending'?'<div class="review-controls"><label class="label">القسم لاعتماد المنتج</label><select class="field review-category" required><option value="">اختر القسم</option>'+options(cats.data||[],'id','name_ar',item.category_id)+'</select><input class="field review-note" maxlength="1000" placeholder="ملاحظة للإدارة / سبب الرفض"><button class="btn review-approve">اعتماد وإنشاء المنتج</button><button class="btn danger review-reject">رفض الطلب</button></div>':'')+'</article>').join('')+'</div>':'<div class="empty">لا توجد طلبات حتى الآن.</div>');
+      tableToolsMarkup('productRequestsTools','ابحث باسم المنتج أو العلامة أو التفاصيل...')+
+      (rows?'<div class="table-scroll"><table class="admin-data-table"><thead><tr><th>المنتج المطلوب</th><th>تاريخ الطلب</th><th>الحالة</th><th>المراجعة</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<div class="empty">لا توجد طلبات حتى الآن.</div>'));
+    bindTableTools(target,'productRequestsTools');
     target.querySelectorAll('.request-review').forEach(card=>{
       const id=card.dataset.request;
       card.querySelector('.review-approve')?.addEventListener('click',async()=>{
         const category=card.querySelector('.review-category').value;
         if(!category){alert('اختر القسم أولاً.');return;}
         const button=card.querySelector('.review-approve');button.disabled=true;
-        const reviewed=await supabase.rpc('admin_review_product_request',{
-          p_request_id:id,p_action:'approve',p_category_id:Number(category),
-          p_admin_note:card.querySelector('.review-note').value.trim()||null
-        });
+        const reviewed=await supabase.rpc('admin_review_product_request',{p_request_id:id,p_action:'approve',p_category_id:Number(category),p_admin_note:card.querySelector('.review-note').value.trim()||null});
         if(reviewed.error){alert(reviewed.error.message);button.disabled=false;return;}
         renderTab('requests','تم تحديث حالة طلب المنتج.');
       });
       card.querySelector('.review-reject')?.addEventListener('click',async()=>{
         const button=card.querySelector('.review-reject');button.disabled=true;
-        const reviewed=await supabase.rpc('admin_review_product_request',{
-          p_request_id:id,p_action:'reject',p_category_id:null,
-          p_admin_note:card.querySelector('.review-note').value.trim()||null
-        });
+        const reviewed=await supabase.rpc('admin_review_product_request',{p_request_id:id,p_action:'reject',p_category_id:null,p_admin_note:card.querySelector('.review-note').value.trim()||null});
         if(reviewed.error){alert(reviewed.error.message);button.disabled=false;return;}
         renderTab('requests','تم تحديث حالة طلب المنتج.');
       });
     });
   }
-
   async function adminProducts(target) {
     const [cats,brands,products,compatibility]=await Promise.all([
       query(supabase.from('categories').select('id,parent_id,name_ar,slug').order('sort_order')),
@@ -815,25 +813,28 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
     const shopById=new Map(shops.map(x=>[x.id,x])),merchantById=new Map(merchants.map(x=>[x.user_id,x]));
     const statusLabel=status=>({pending_review:'بانتظار مراجعة التحويل',pending_contact:'بانتظار التواصل والتحقق',approved:'مفعّل',rejected:'مرفوض'}[status]||status);
     const pending=requests.filter(x=>['pending_review','pending_contact'].includes(x.status));
-    const cards=requests.length?'<div class="dash-list">'+requests.map(req=>{
+    const rows=requests.map(req=>{
       const shop=shopById.get(req.root_shop_id),merchant=merchantById.get(req.owner_id);
       const method=req.payment_method==='shamcash'?'شام كاش':'واتساب';
       const details=req.payment_method==='shamcash'
-        ? '<div class="muted">رقم العملية: <strong>'+esc(req.transaction_reference||'—')+'</strong></div><div class="muted">المحفظة المحفوظة وقت الطلب: '+esc(req.wallet_number_snapshot||'—')+' · '+esc(req.wallet_name_snapshot||'')+'</div>'
-        : '<div class="muted">رقم واتساب المحفوظ وقت الطلب: '+esc(req.whatsapp_number_snapshot||'—')+'</div>';
+        ? '<div class="muted">رقم العملية: <strong>'+esc(req.transaction_reference||'—')+'</strong></div><div class="muted">المحفظة: '+esc(req.wallet_number_snapshot||'—')+' · '+esc(req.wallet_name_snapshot||'')+'</div>'
+        : '<div class="muted">واتساب: '+esc(req.whatsapp_number_snapshot||'—')+'</div>';
       const waDigits=String(req.whatsapp_number_snapshot||'').replace(/[^0-9]/g,'');
       const waLink=waDigits?'https://wa.me/'+waDigits+'?text='+encodeURIComponent('متابعة طلب اشتراك جوال سوريا '+req.id):'';
       const actions=['pending_review','pending_contact'].includes(req.status)
-        ? '<div class="dash-actions"><button type="button" class="btn" data-review-payment="'+req.id+'" data-action="approve">تأكيد الدفع وتفعيل الاشتراك</button><button type="button" class="btn danger" data-review-payment="'+req.id+'" data-action="reject">رفض الطلب</button>'+(req.payment_method==='whatsapp'&&waLink?'<a class="btn ghost" href="'+waLink+'" target="_blank" rel="noopener">مراسلة التاجر عبر واتساب</a>':'')+'</div>'
-        : '';
-      return '<article class="catalog-admin-item"><div><strong>'+esc(shop?.name||'متجر غير معروف')+' · '+(req.plan_code==='monthly'?'اشتراك شهري':'اشتراك سنوي')+'</strong><div class="muted">التاجر: '+esc(merchant?.display_name||'حساب غير معروف')+' · '+esc(merchant?.phone||'')+'</div><div class="muted">'+dateText(req.created_at)+' · '+method+' · '+(req.amount_syp?Number(req.amount_syp).toLocaleString('ar-SY')+' ل.س':'السعر يحدد بالتواصل')+'</div>'+details+(req.admin_note?'<div class="muted">ملاحظة الإدارة: '+esc(req.admin_note)+'</div>':'')+'</div><div class="dash-actions"><span class="tag">'+statusLabel(req.status)+'</span></div>'+actions+'</article>';
-    }).join('')+'</div>':'<div class="empty">لا توجد طلبات اشتراك.</div>';
-    target.innerHTML=shell('طلبات الاشتراك والدفع','لا تضغط «تأكيد الدفع» إلا بعد التحقق من وصول الحوالة في شام كاش أو استلام المبلغ المتفق عليه عبر واتساب.',
-      stats([stat(requests.length,'كل الطلبات'),stat(pending.length,'طلبات تحتاج مراجعة'),stat(requests.filter(x=>x.status==='approved').length,'طلبات مفعّلة')])+cards);
+        ? '<button type="button" class="btn" data-review-payment="'+req.id+'" data-action="approve">تأكيد الدفع</button><button type="button" class="btn danger" data-review-payment="'+req.id+'" data-action="reject">رفض</button>'+(req.payment_method==='whatsapp'&&waLink?'<a class="btn ghost" href="'+waLink+'" target="_blank" rel="noopener">واتساب</a>':'')
+        : '—';
+      return '<tr data-page-row data-search="'+esc([shop?.name,merchant?.display_name,merchant?.phone,req.plan_code,req.payment_method,req.status,req.transaction_reference].filter(Boolean).join(' ').toLowerCase())+'"><td><strong>'+esc(shop?.name||'متجر غير معروف')+'</strong><div class="muted">'+esc(merchant?.display_name||'حساب غير معروف')+' · '+esc(merchant?.phone||'')+'</div></td><td>'+(req.plan_code==='monthly'?'شهري':'سنوي')+'<div class="muted">'+method+' · '+(req.amount_syp?Number(req.amount_syp).toLocaleString('ar-SY')+' ل.س':'السعر يحدد بالتواصل')+'</div>'+details+'</td><td>'+dateText(req.created_at)+'</td><td><span class="tag">'+statusLabel(req.status)+'</span>'+(req.admin_note?'<div class="muted">'+esc(req.admin_note)+'</div>':'')+'</td><td><div class="review-controls">'+actions+'</div></td></tr>';
+    }).join('');
+    target.innerHTML=shell('طلبات الاشتراك والدفع','لا تضغط «تأكيد الدفع» إلا بعد التحقق من وصول الحوالة أو استلام المبلغ المتفق عليه.',
+      stats([stat(requests.length,'كل الطلبات'),stat(pending.length,'طلبات تحتاج مراجعة'),stat(requests.filter(x=>x.status==='approved').length,'طلبات مفعّلة')])+
+      tableToolsMarkup('paymentRequestsTools','ابحث باسم المتجر أو التاجر أو رقم العملية...')+
+      (rows?'<div class="table-scroll"><table class="admin-data-table"><thead><tr><th>المتجر والتاجر</th><th>الخطة وطريقة الدفع</th><th>التاريخ</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<div class="empty">لا توجد طلبات اشتراك.</div>'));
+    bindTableTools(target,'paymentRequestsTools');
     target.querySelectorAll('[data-review-payment]').forEach(button=>button.addEventListener('click',async()=>{
       const id=button.dataset.reviewPayment,action=button.dataset.action;
       if(action==='approve'&&!confirm('هل تحققت بنفسك من وصول المبلغ؟ سيُفعّل الاشتراك فور التأكيد.'))return;
-      const adminNote=action==='reject'?prompt('سبب رفض الطلب (اختياري):') : prompt('ملاحظة إدارية (اختيارية):');
+      const adminNote=action==='reject'?prompt('سبب رفض الطلب (اختياري):'):prompt('ملاحظة إدارية (اختيارية):');
       if(adminNote===null)return;
       button.disabled=true;
       const result=await supabase.rpc('admin_review_subscription_payment_request',{p_request_id:id,p_action:action,p_admin_note:adminNote.trim()||null});
@@ -842,7 +843,6 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       await renderTab('payments','تم تحديث طلب الاشتراك.');
     }));
   }
-
   async function adminShops(target) {
     const [shopsResult,merchantsResult,governoratesResult,requestsResult,subscriptionsResult]=await Promise.all([
       query(supabase.from('shops').select('id,name,description,address,city,area,governorate_id,status,is_verified,is_demo,owner_id,parent_shop_id,root_shop_id,created_at,governorates(name_ar)').order('created_at',{ascending:false}).limit(500)),
