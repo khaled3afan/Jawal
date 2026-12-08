@@ -338,27 +338,17 @@ function bindProductCards(root){root.querySelectorAll('.product-detail').forEach
 async function renderCategorySections(){
  const groups=categoryGroups();
  const results=await Promise.all(groups.map(async g=>{
-  const calls=await Promise.all(g.ids.map(categoryId=>supabase.rpc('get_nearby_products',{p_lat:null,p_lng:null,p_radius_km:null,p_category_id:categoryId,p_brand_id:null,p_search:null,p_limit:40,p_offset:0})));
-  const offerRows=calls.flatMap(result=>result.data||[]);
-  const uniqueOffers=new Map();
-  offerRows.forEach(item=>{if(item.product_id)uniqueOffers.set(String(item.product_id),item);});
-  const sortedOffers=[...uniqueOffers.values()].sort((a,b)=>Number(b.offers_count||0)-Number(a.offers_count||0));
-  const offerMap=new Map(sortedOffers.map(item=>[String(item.product_id),item]));
-  const offeredRows=sortedOffers.slice(0,4).map(item=>({
-   id:item.product_id,name:item.name,image_url:item.image_url,brands:{name:item.brand_name||''},
-   categories:{name_ar:categories.find(cat=>Number(cat.id)===Number(item.category_id))?.name_ar||g.title},
-   min_price_usd:item.min_price_usd,offers_count:Number(item.offers_count||0),nearest_km:item.nearest_km
+  const [itemsResult,countResult]=await Promise.all([
+   supabase.rpc('get_homepage_products',{p_category_ids:g.ids,p_limit:4}),
+   supabase.from('products').select('id',{count:'exact',head:true}).eq('status','approved').in('category_id',g.ids)
+  ]);
+  if(itemsResult.error)console.warn('Homepage products:',itemsResult.error);
+  const rows=(itemsResult.data||[]).map(item=>({
+   id:item.product_id,name:item.name,model:item.model,image_url:item.image_url,
+   brands:{name:item.brand_name||''},categories:{name_ar:item.category_name||g.title},
+   min_price_usd:item.min_price_usd,offers_count:Number(item.offers_count||0)
   }));
-  const recent=await supabase.from('products').select('id,name,model,image_url,description,category_id,brands(name),categories(name_ar)',{count:'exact'}).eq('status','approved').in('category_id',g.ids).order('created_at',{ascending:false}).limit(12);
-  const byId=new Map(offeredRows.map(p=>[String(p.id),p]));
-  (recent.data||[]).filter(p=>!String(p.name||'').includes('تجريبي')&&!String(p.model||'').startsWith('DEMO-')).forEach(p=>{
-   if(byId.size<4&&!byId.has(String(p.id)))byId.set(String(p.id),p);
-  });
-  const rows=[...byId.values()].slice(0,4).map(p=>{
-   const offer=offerMap.get(String(p.id));
-   return {...p,min_price_usd:offer?.min_price_usd??p.min_price_usd??null,offers_count:Number(offer?.offers_count??p.offers_count??0),nearest_km:offer?.nearest_km??p.nearest_km??null};
-  });
-  return {...g,rows,total:Math.max(Number(recent.count||0),sortedOffers.length)};
+  return {...g,rows,total:Number(countResult.count||0)};
  }));
  const visibleResults=results.filter(g=>g.total>0||g.rows.length>0);
  homeVisibleCategorySlugs=new Set(visibleResults.map(g=>g.slug));
