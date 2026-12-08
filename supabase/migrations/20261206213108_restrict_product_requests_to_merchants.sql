@@ -1,19 +1,4 @@
--- Product catalog requests are a merchant workflow, not a customer feature.
-drop policy if exists "requests insert" on public.product_requests;
-
-create policy "requests insert"
-on public.product_requests
-for insert
-to authenticated
-with check (
-  requested_by = (select auth.uid())
-  and status = 'pending'::public.request_status
-  and product_id is null
-  and admin_note is null
-  and exists (
-    select 1
-    from public.profiles p
-    where p.id = (select auth.uid())
-      and p.account_type = 'merchant'
-  )
-);
+-- Historical migration superseded by the consolidated baseline.
+-- Original SQL preserved at supabase/recovery/archive/migrations/20261206213108_restrict_product_requests_to_merchants.sql.
+-- This file intentionally remains as a no-op so deployed migration history stays aligned.
+-- The baseline migration recreates the current schema from scratch.
