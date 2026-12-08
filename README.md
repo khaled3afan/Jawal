@@ -49,6 +49,8 @@ Supabase URL: `https://xcgyliicitfyersrkgza.supabase.co`
 - مصدر الصفحة الرئيسية: `site/index.html`
 - لوحات التحكم: `site/dashboards.js`
 - ترحيلات قاعدة البيانات: `supabase/migrations/`
+- الأنواع المولدة من المخطط الحالي: `supabase/database.types.ts`
+- فحوصات قاعدة البيانات: `supabase/tests/smoke.sql`
 - إعداد النشر: `.github/workflows/deploy-pages.yml`
 
 كل تغيير في قاعدة البيانات يجب أن يرافقه ملف Migration موثق ومتوافق مع سجل Supabase. لا تنفذ `db reset` أو إعادة بناء للمخطط قبل استكمال استعادة ملفات الترحيلات التاريخية الثمانية المفقودة والمذكورة في [حالة قاعدة البيانات](docs/DATABASE_STATUS.md).
