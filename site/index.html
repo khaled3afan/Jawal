@@ -287,7 +287,7 @@ const APP_BASE = location.hostname.endsWith('github.io') ? '/Jawal' : (location.
 const { initDashboard } = await import((APP_BASE || '') + '/dashboards.js');
 const supabase = createClient('https://xcgyliicitfyersrkgza.supabase.co','sb_publishable_SXHHGEXZDqNHqTb84ucwqg_IPCn-GwB');
 const $ = id => document.getElementById(id);
-let session=null, profile=null, categories=[], products=[], allProducts=[], currentCategory=null, authMode='login', shops=[], allShops=[], nearbyLocation=null;
+let session=null, profile=null, categories=[], products=[], allProducts=[], currentCategory=null, authMode='login', shops=[], allShops=[], nearbyLocation=null, homeVisibleCategorySlugs=null;
 let usdSypRate=null;
 const esc = v => String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money = n => {const value=Number(n);if(n==null||!Number.isFinite(value))return 'السعر غير محدد';if(profile?.preferred_currency==='SYP'&&usdSypRate>0)return Math.round(value*usdSypRate).toLocaleString('en-US')+' ل.س';return value.toLocaleString('en-US',{maximumFractionDigits:2})+' $';};
@@ -341,31 +341,34 @@ async function renderCategorySections(){
   const offersResult=await supabase.rpc('get_nearby_products',{p_lat:null,p_lng:null,p_radius_km:null,p_category_id:g.rootId,p_brand_id:null,p_search:null,p_limit:30,p_offset:0});
   const offerRows=offersResult.data||[];
   const offerMap=new Map(offerRows.map(item=>[String(item.product_id),item]));
-  const offeredIds=offerRows.slice(0,6).map(item=>item.product_id);
+  const offeredIds=offerRows.slice(0,4).map(item=>item.product_id);
   let offeredProducts=[];
   if(offeredIds.length){
    const found=await supabase.from('products').select('id,name,model,image_url,description,category_id,brands(name),categories(name_ar)').eq('status','approved').in('id',offeredIds);
    offeredProducts=found.data||[];
   }
-  const recent=await supabase.from('products').select('id,name,model,image_url,description,category_id,brands(name),categories(name_ar)').eq('status','approved').in('category_id',g.ids).order('created_at',{ascending:false}).limit(6);
+  const recent=await supabase.from('products').select('id,name,model,image_url,description,category_id,brands(name),categories(name_ar)',{count:'exact'}).eq('status','approved').in('category_id',g.ids).order('created_at',{ascending:false}).limit(4);
   const byId=new Map();
   offeredProducts.forEach(p=>byId.set(String(p.id),p));
-  (recent.data||[]).forEach(p=>{if(byId.size<6&&!byId.has(String(p.id)))byId.set(String(p.id),p);});
-  const rows=[...byId.values()].slice(0,6).map(p=>{
+  (recent.data||[]).forEach(p=>{if(byId.size<4&&!byId.has(String(p.id)))byId.set(String(p.id),p);});
+  const rows=[...byId.values()].slice(0,4).map(p=>{
    const offer=offerMap.get(String(p.id));
    return {...p,min_price_usd:offer?.min_price_usd??null,offers_count:Number(offer?.offers_count||0),nearest_km:offer?.nearest_km??null};
   });
-  return {...g,rows,total:Number(recent.count||0)};
+  return {...g,rows,total:Math.max(Number(recent.count||0),offeredProducts.length)};
  }));
+ const visibleResults=results.filter(g=>g.total>0||g.rows.length>0);
+ homeVisibleCategorySlugs=new Set(visibleResults.map(g=>g.slug));
+ renderCategories();
  const known=new Set(allProducts.map(p=>String(p.id)));
- results.forEach(g=>g.rows.forEach(p=>{if(!known.has(String(p.id))){allProducts.push(p);known.add(String(p.id));}}));
- $('categorySections').innerHTML=results.map(g=>'<section class="category-section" id="home-category-'+g.slug+'"><div class="category-section-head"><div><span class="section-eyebrow">تسوق حسب احتياجك</span><h2>'+g.icon+' '+esc(g.title)+'</h2><span class="muted">'+(g.rows.some(p=>p.offers_count>0)?'منتجات عليها عروض من المتاجر':'مختارات من كتالوج جوال سوريا')+'</span></div><button class="btn outline" data-open-category="'+g.slug+'">كل منتجات القسم <span aria-hidden="true">←</span></button></div>'+(g.rows.length?'<div class="grid">'+g.rows.map(productCard).join('')+'</div>':'<div class="empty">ستظهر منتجات هذا القسم عند إضافتها إلى الكتالوج.</div>')+'</section>').join('');
+ visibleResults.forEach(g=>g.rows.forEach(p=>{if(!known.has(String(p.id))){allProducts.push(p);known.add(String(p.id));}}));
+ $('categorySections').innerHTML=visibleResults.map(g=>'<section class="category-section" id="home-category-'+g.slug+'"><div class="category-section-head"><div><span class="section-eyebrow">تسوق حسب احتياجك</span><h2>'+g.icon+' '+esc(g.title)+'</h2><span class="muted">'+(g.rows.some(p=>p.offers_count>0)?'منتجات عليها عروض من المتاجر':'مختارات من كتالوج جوال سوريا')+'</span></div><button class="btn outline" data-open-category="'+g.slug+'">كل منتجات القسم <span aria-hidden="true">←</span></button></div>'+(g.rows.length?'<div class="grid">'+g.rows.map(productCard).join('')+'</div>':'<div class="empty">ستظهر منتجات هذا القسم عند إضافتها إلى الكتالوج.</div>')+'</section>').join('');
  $('categorySections').classList.remove('hidden');$('productResults').classList.add('hidden');
  bindProductCards($('categorySections'));
  $('categorySections').querySelectorAll('[data-open-category]').forEach(b=>b.addEventListener('click',()=>navigate('/category/'+b.dataset.openCategory)));
 }
 function renderCategories(){
- const groups=categoryGroups();
+ const groups=categoryGroups().filter(g=>!homeVisibleCategorySlugs||homeVisibleCategorySlugs.has(g.slug));
  $('categories').innerHTML=groups.map(g=>'<button class="category-tile" data-section="'+g.slug+'"><span class="category-tile-icon">'+g.icon+'</span><span class="category-tile-copy"><strong>'+esc(g.title)+'</strong><small>تصفح المنتجات</small></span><span class="category-tile-arrow">←</span></button>').join('');
  $('categories').classList.add('categories-grid');
  $('categories').querySelectorAll('[data-section]').forEach(b=>b.addEventListener('click',()=>{
