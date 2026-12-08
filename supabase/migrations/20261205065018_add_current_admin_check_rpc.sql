@@ -1,16 +1,4 @@
-create or replace function public.is_current_user_admin()
-returns boolean
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  select private.is_admin();
-$$;
-
-revoke all on function public.is_current_user_admin() from public;
-revoke all on function public.is_current_user_admin() from anon;
-grant execute on function public.is_current_user_admin() to authenticated;
-
-comment on function public.is_current_user_admin() is
-'Returns whether the currently authenticated user has an administrator record; exposes no admin table data.';
+-- Historical migration superseded by the consolidated baseline.
+-- Original SQL preserved at supabase/recovery/archive/migrations/20261205065018_add_current_admin_check_rpc.sql.
+-- This file intentionally remains as a no-op so deployed migration history stays aligned.
+-- The baseline migration recreates the current schema from scratch.
