@@ -452,7 +452,7 @@ async function renderRoute(){
  if(path==='/shops'||path==='/products'){show('homeView');(path==='/shops'?$('shops'):$('products')).scrollIntoView({behavior:'smooth',block:'start'});return;}
  const shopMatch=path.match(/^\/shop\/([^/]+)$/);
  if(shopMatch){await openShopDetail(shopMatch[1]);return;}
- const categoryMatch=path.match(/^\/category\/(phones|accessories|tablets)$/);
+ const categoryMatch=path.match(/^\/category\/([^/]+)$/);
  if(categoryMatch){await openCategoryPage(categoryMatch[1]);return;}
  const productMatch=path.match(/^\/product\/([^/]+)$/);
  if(productMatch){
