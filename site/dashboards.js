@@ -426,12 +426,14 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
   }
 
   async function merchantOffers(target) {
-    const [shops,products,variants,offers]=await Promise.all([
+    const [shops,products,variants,offers,rate]=await Promise.all([
       query(supabase.from('shops').select('id,name').eq('owner_id',session().user.id).order('name')),
       query(supabase.from('products').select('id,name,model').eq('status','approved').order('name').limit(500)),
       query(supabase.from('product_variants').select('id,product_id,label,storage_gb,ram_gb,color').order('label').limit(2000)),
-      query(supabase.from('shop_products').select('id,shop_id,product_id,variant_id,price,availability,condition,note,is_active,shops!inner(owner_id,name),products(name,model),product_variants(label)').eq('shops.owner_id',session().user.id).order('created_at',{ascending:false}).limit(200))
+      query(supabase.from('shop_products').select('id,shop_id,product_id,variant_id,price,availability,condition,note,is_active,shops!inner(owner_id,name),products(name,model),product_variants(label)').eq('shops.owner_id',session().user.id).order('created_at',{ascending:false}).limit(200)),
+      query(supabase.from('exchange_rates').select('rate,source,captured_at').eq('base_currency','USD').eq('quote_currency','SYP').eq('is_active',true).eq('is_demo',false).order('captured_at',{ascending:false}).limit(1).maybeSingle())
     ]);
+    const hasRealRate=Number(rate.data?.rate)>0&&!!rate.data?.source&&!!rate.data?.captured_at;
     const productVariants=variants.data||[];
     const variantsFor=productId=>productVariants.filter(v=>String(v.product_id)===String(productId));
     const variantLabel=v=>[v.label,v.storage_gb?v.storage_gb+'GB':'',v.ram_gb?'RAM '+v.ram_gb+'GB':'',v.color||''].filter(Boolean).join(' · ');
@@ -439,12 +441,16 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       (shops.data.length?'':'<div class="notice">أنشئ متجراً أولاً قبل إضافة العروض.</div>')+
       '<form id="newOffer" class="formgrid"><div><label class="label">المتجر</label><select class="field" id="moShop" required>'+options(shops.data||[],'id','name')+'</select></div><div><label class="label">المنتج المعتمد</label><select class="field" id="moProduct" required><option value="">اختر المنتج</option>'+products.data.map(p=>'<option value="'+p.id+'">'+esc(p.name+' '+(p.model||''))+'</option>').join('')+'</select></div>'+
       '<div id="moVariantWrap"><label class="label" for="moVariant">النسخة / المتغير</label><select class="field" id="moVariant"><option value="">اختر المنتج أولاً</option></select><small class="muted" id="moVariantHint">اختر المنتج لعرض نسخه المتاحة.</small></div>'+
-      field('السعر بالدولار','moPrice','number','','required min="0.01" step="0.01"')+
+      '<div><label class="label" for="moPrice" id="moPriceLabel">السعر بالدولار USD</label><input class="field" id="moPrice" type="number" min="0.01" step="0.01" required></div>'+
+      '<div><label class="label" for="moCurrency">عملة إدخال السعر</label><select class="field" id="moCurrency"><option value="USD">الدولار الأمريكي USD</option><option value="SYP" '+(hasRealRate?'':'disabled')+'>الليرة السورية SYP</option></select></div>'+
       '<div><label class="label">التوفر</label><select class="field" id="moAvailability"><option value="in_stock">متوفر</option><option value="low_stock">كمية محدودة</option><option value="out_of_stock">غير متوفر</option></select></div>'+
       '<div><label class="label">حالة المنتج</label><select class="field" id="moCondition"><option value="new">جديد</option><option value="used">مستعمل</option><option value="refurbished">مجدد</option></select></div>'+
       field('ملاحظة','moNote')+'<div class="full"><button class="btn" '+(!shops.data.length?'disabled':'')+'>حفظ العرض</button><span id="moMessage"></span></div></form>'+
-      note('السعر المخزن بالدولار حصراً. لا يظهر خيار الإدخال بالليرة قبل اعتماد سعر صرف حقيقي من الإدارة.',''));
+      note(hasRealRate
+        ? 'يمكن إدخال السعر بالدولار أو الليرة. التحويل إلى USD يتم داخل قاعدة البيانات باستخدام سعر الصرف الإداري المعتمد ('+Number(rate.data.rate).toLocaleString('en-US')+' ل.س لكل دولار، '+esc(rate.data.source)+').'
+        : 'السعر المخزن بالدولار حصراً. خيار إدخال الليرة معطل حتى تعتمد الإدارة سعر صرف حقيقياً غير تجريبي.',''));
     const productSelect=$('moProduct'),variantSelect=$('moVariant'),variantHint=$('moVariantHint');
+    $('moCurrency').addEventListener('change',()=>{$('moPriceLabel').textContent=$('moCurrency').value==='SYP'?'السعر بالليرة السورية SYP':'السعر بالدولار USD';});
     function refreshVariantOptions(){
       const rows=variantsFor(productSelect.value);
       variantSelect.innerHTML=rows.length?'<option value="">اختر النسخة المطلوبة</option>'+rows.map(v=>'<option value="'+v.id+'">'+esc(variantLabel(v))+'</option>').join(''):'<option value="">عرض عام — لا توجد نسخ معرفة</option>';
@@ -457,8 +463,9 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       event.preventDefault();const button=event.submitter;button.disabled=true;
       const selectedProduct=productSelect.value,rows=variantsFor(selectedProduct);
       if(rows.length&&!variantSelect.value){$('moMessage').innerHTML=note('اختر نسخة المنتج قبل حفظ العرض.','error');button.disabled=false;return;}
-      const price=Number($('moPrice').value);
-      const result=await supabase.from('shop_products').insert({shop_id:$('moShop').value,product_id:selectedProduct,variant_id:variantSelect.value||null,price,currency:'USD',entered_price:price,entered_currency:'USD',condition:$('moCondition').value,availability:$('moAvailability').value,note:$('moNote').value.trim()||null,is_active:true});
+      const enteredPrice=Number($('moPrice').value),enteredCurrency=$('moCurrency').value;
+      if(enteredCurrency==='SYP'&&!hasRealRate){$('moMessage').innerHTML=note('لا يوجد سعر صرف حقيقي نشط. اختر الدولار أو انتظر اعتماد سعر الصرف من الإدارة.','error');button.disabled=false;return;}
+      const result=await supabase.from('shop_products').insert({shop_id:$('moShop').value,product_id:selectedProduct,variant_id:variantSelect.value||null,price:enteredPrice,currency:'USD',entered_price:enteredPrice,entered_currency:enteredCurrency,condition:$('moCondition').value,availability:$('moAvailability').value,note:$('moNote').value.trim()||null,is_active:true});
       $('moMessage').innerHTML=note(result.error?.message||'تم حفظ العرض.',''+(result.error?'error':'ok'));button.disabled=false;
       if(!result.error)renderTab('offers');
     });
