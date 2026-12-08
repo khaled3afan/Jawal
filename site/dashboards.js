@@ -34,6 +34,31 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
   const shell = (heading,sub,body) => '<div class="panel"><div class="dash-heading"><div><h3>'+heading+'</h3><div class="muted">'+(sub || '')+'</div></div></div>'+body+'</div>';
   const stat = (value,label) => '<div class="stat"><b>'+esc(value)+'</b><span>'+esc(label)+'</span></div>';
   const stats = items => '<div class="statrow">'+items.join('')+'</div>';
+
+  const tableToolsMarkup = (id,placeholder) => '<div class="table-tools" id="'+id+'"><input class="field" type="search" data-table-search placeholder="'+esc(placeholder||'ابحث في السجلات...')+'" aria-label="بحث في الجدول"><label class="muted">عدد السجلات <select class="field" data-table-size aria-label="عدد السجلات في الصفحة"><option value="10">10</option><option value="20">20</option><option value="50">50</option></select></label><span class="muted" data-table-info></span><button type="button" class="btn ghost" data-table-prev disabled>السابق</button><button type="button" class="btn ghost" data-table-next>التالي</button></div>';
+  const bindTableTools = (target,id) => {
+    const tools=target.querySelector('#'+id); if(!tools)return;
+    const rows=[...target.querySelectorAll('[data-page-row]')];
+    const search=tools.querySelector('[data-table-search]'),size=tools.querySelector('[data-table-size]');
+    const info=tools.querySelector('[data-table-info]'),prev=tools.querySelector('[data-table-prev]'),next=tools.querySelector('[data-table-next]');
+    let page=1;
+    const update=()=>{
+      const term=search.value.trim().toLocaleLowerCase();
+      const matched=rows.filter(row=>!term||(row.dataset.search||row.textContent).toLocaleLowerCase().includes(term));
+      const pageSize=Number(size.value)||10,totalPages=Math.max(1,Math.ceil(matched.length/pageSize));
+      page=Math.min(page,totalPages);
+      const start=(page-1)*pageSize;
+      rows.forEach(row=>row.hidden=true);
+      matched.slice(start,start+pageSize).forEach(row=>row.hidden=false);
+      info.textContent=matched.length?'عرض '+(start+1)+'–'+Math.min(start+pageSize,matched.length)+' من '+matched.length:'لا توجد نتائج';
+      prev.disabled=page<=1;next.disabled=page>=totalPages;
+    };
+    search.addEventListener('input',()=>{page=1;update();});
+    size.addEventListener('change',()=>{page=1;update();});
+    prev.addEventListener('click',()=>{page--;update();});
+    next.addEventListener('click',()=>{page++;update();});
+    update();
+  };
   const field = (label,id,type,value,extra) => '<div><label class="label" for="'+id+'">'+label+'</label><input class="field" id="'+id+'" type="'+(type||'text')+'" value="'+esc(value||'')+'" '+(extra||'')+'></div>';
   const options = (rows,idField,labelField,selected) => rows.map(row => '<option value="'+esc(row[idField])+'" '+(String(row[idField])===String(selected)?'selected':'')+'>'+esc(row[labelField])+'</option>').join('');
   const tabsFor = () => role==='admin'
@@ -501,8 +526,13 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       note(hasRealRate
         ? 'يمكن إدخال السعر بالدولار أو الليرة. التحويل إلى USD يتم داخل قاعدة البيانات باستخدام سعر الصرف الإداري المعتمد ('+Number(rate.data.rate).toLocaleString('en-US')+' ل.س لكل دولار، '+esc(rate.data.source)+').'
         : 'السعر المخزن بالدولار حصراً. خيار إدخال الليرة معطل حتى تعتمد الإدارة سعر صرف حقيقياً غير تجريبي.',''));
-    target.innerHTML+=shell('عروض متاجري','يمكن تعديل السعر والتوفر أو إيقاف العرض دون حذف السجل. تظهر النسخة المحددة لكل عرض.', 
-      offers.data.length?'<div class="dash-list">'+offers.data.map(item=>'<form class="dash-row offer-edit" data-offer="'+item.id+'"><div class="offer-title"><strong>'+esc(item.products?.name||'منتج')+' '+esc(item.products?.model||'')+'</strong><div class="muted">'+esc(item.shops?.name||'')+' · '+esc(item.product_variants?.label||'نسخة عامة / غير محددة')+' · '+statusText(item.condition)+' · '+(item.is_active?'منشور':'متوقف')+'</div></div><div class="offer-controls">'+field('السعر USD','op'+item.id,'number',item.price,'required min="0.01" step="0.01')+'<div><label class="label">التوفر</label><select class="field" id="oa'+item.id+'"><option value="in_stock" '+(item.availability==='in_stock'?'selected':'')+'>متوفر</option><option value="low_stock" '+(item.availability==='low_stock'?'selected':'')+'>كمية محدودة</option><option value="out_of_stock" '+(item.availability==='out_of_stock'?'selected':'')+'>غير متوفر</option></select></div><div><label class="label">النشر</label><select class="field" id="oi'+item.id+'"><option value="true" '+(item.is_active?'selected':'')+'>منشور</option><option value="false" '+(!item.is_active?'selected':'')+'>متوقف</option></select></div><button class="btn ghost">حفظ</button></div></form>').join('')+'</div>':'<div class="empty">لا توجد عروض مسجلة حتى الآن.</div>');
+    target.innerHTML+=shell('عروض متاجري','إدارة الأسعار والتوفر والنشر من جدول واحد، مع البحث وتقسيم النتائج إلى صفحات.',
+      tableToolsMarkup('merchantOffersTools','ابحث باسم المنتج أو النسخة أو المتجر...')+
+      (offers.data.length?'<div class="table-scroll"><table class="admin-data-table"><thead><tr><th>المنتج والنسخة</th><th>المتجر</th><th>السعر بالدولار</th><th>التوفر</th><th>النشر</th><th>حفظ</th></tr></thead><tbody>'+offers.data.map(item=>{
+        const formId='offerEdit'+item.id;
+        return '<tr data-page-row data-search="'+esc([item.products?.name,item.products?.model,item.shops?.name,item.product_variants?.label,item.condition].filter(Boolean).join(' ').toLowerCase())+'"><td><strong>'+esc(item.products?.name||'منتج')+' '+esc(item.products?.model||'')+'</strong><div class="muted">'+esc(item.product_variants?.label||'نسخة عامة / غير محددة')+' · '+statusText(item.condition)+'</div><form class="offer-edit" id="'+formId+'" data-offer="'+item.id+'"></form></td><td>'+esc(item.shops?.name||'')+'</td><td><input class="field" form="'+formId+'" id="op'+item.id+'" type="number" min="0.01" step="0.01" value="'+esc(item.price)+'" required style="min-width:105px"></td><td><select class="field" form="'+formId+'" id="oa'+item.id+'"><option value="in_stock" '+(item.availability==='in_stock'?'selected':'')+'>متوفر</option><option value="low_stock" '+(item.availability==='low_stock'?'selected':'')+'>كمية محدودة</option><option value="out_of_stock" '+(item.availability==='out_of_stock'?'selected':'')+'>غير متوفر</option></select></td><td><select class="field" form="'+formId+'" id="oi'+item.id+'"><option value="true" '+(item.is_active?'selected':'')+'>منشور</option><option value="false" '+(!item.is_active?'selected':'')+'>متوقف</option></select></td><td><button class="btn ghost" type="submit" form="'+formId+'">حفظ</button></td></tr>';
+      }).join('')+'</tbody></table></div>':'<div class="empty">لا توجد عروض مسجلة حتى الآن.</div>'));
+    bindTableTools(target,'merchantOffersTools');
     const productSelect=$('moProduct'),variantSelect=$('moVariant'),variantHint=$('moVariantHint');
     $('moCurrency').addEventListener('change',()=>{$('moPriceLabel').textContent=$('moCurrency').value==='SYP'?'السعر بالليرة السورية SYP':'السعر بالدولار USD';});
     function refreshVariantOptions(){
@@ -681,11 +711,13 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
     target.innerHTML+=shell('ربط الإكسسوارات بالأجهزة','أضف علاقة توافق موثوقة بين إكسسوار وهاتف. ستظهر تلقائياً في صفحة الجهاز وصفحة الإكسسوار.',
       '<form id="compatibilityForm" class="formgrid"><div><label class="label">الهاتف</label><select class="field" id="compatPhone" required><option value="">اختر الهاتف</option>'+options(phones.map(p=>({...p,display_name:p.name+(p.model?' · '+p.model:'')})),'id','display_name')+'</select></div><div><label class="label">الإكسسوار</label><select class="field" id="compatAccessory" required><option value="">اختر الإكسسوار</option>'+options(accessories.map(p=>({...p,display_name:p.name+(p.model?' · '+p.model:'')})),'id','display_name')+'</select></div><div class="full"><button class="btn">حفظ التوافق</button><span id="compatMessage"></span></div></form>'+
       (relations.length?'<div class="dash-list">'+relations.map(r=>{const phone=phones.find(p=>p.id===r.phone_id),accessory=accessories.find(p=>p.id===r.accessory_id);return '<article class="dash-row"><div><strong>'+esc(phone?.name||'هاتف غير معروف')+' ↔ '+esc(accessory?.name||'إكسسوار غير معروف')+'</strong><div class="muted">'+esc(phone?.model||'')+' · '+esc(accessory?.model||'')+'</div></div><button class="btn danger remove-compatibility" data-phone="'+r.phone_id+'" data-accessory="'+r.accessory_id+'">إزالة</button></article>';}).join('')+'</div>':'<div class="empty">لا توجد علاقات توافق مسجلة.</div>'));
-    target.innerHTML+=shell('المنتجات الحالية','تغيير الحالة يؤثر على ظهور المنتج في البحث العام.',
-      products.data.length?'<div class="dash-list">'+products.data.map(p=>'<article class="catalog-admin-item"><div class="dash-row"><div><strong>'+esc(p.name)+' '+esc(p.model||'')+'</strong><div class="muted">'+esc(p.categories?.name_ar||'')+' · '+esc(p.brands?.name||'')+'</div></div><select class="field product-status" data-product="'+p.id+'" style="max-width:150px"><option value="approved" '+(p.status==='approved'?'selected':'')+'>معتمد</option><option value="pending" '+(p.status==='pending'?'selected':'')+'>معلق</option><option value="rejected" '+(p.status==='rejected'?'selected':'')+'>مرفوض</option></select></div>'+
-      '<div class="variant-list"><strong>المتغيرات ('+variants.data.filter(v=>v.product_id===p.id).length+')</strong>'+
-      (variantCards(p.id)||'<div class="muted">لا توجد متغيرات مسجلة.</div>')+
-      '<form class="variant-new" data-product="'+p.id+'"><div class="variant-fields"><input class="field" name="label" aria-label="اسم النسخة الجديدة" placeholder="مثلاً: 8GB / 128GB" required maxlength="120"><input class="field" name="storage_gb" type="number" min="1" step="1" placeholder="التخزين GB"><input class="field" name="ram_gb" type="number" min="1" step="1" placeholder="RAM GB"><input class="field" name="color" placeholder="اللون"><button class="btn">إضافة متغير</button></div></form></div></article>').join('')+'</div>':'<div class="empty">الكتالوج فارغ.</div>');
+    target.innerHTML+=shell('المنتجات الحالية','ابحث في الكتالوج، غيّر الحالة، وافتح تفاصيل النسخ عند الحاجة.',
+      tableToolsMarkup('adminProductsTools','ابحث باسم المنتج أو الموديل أو العلامة...')+
+      (products.data.length?'<div class="table-scroll"><table class="admin-data-table"><thead><tr><th>المنتج</th><th>القسم والعلامة</th><th>المتغيرات</th><th>الحالة</th></tr></thead><tbody>'+products.data.map(p=>{
+        const productVariantsRows=variants.data.filter(v=>v.product_id===p.id);
+        return '<tr data-page-row data-search="'+esc([p.name,p.model,p.categories?.name_ar,p.brands?.name].filter(Boolean).join(' ').toLowerCase())+'"><td><strong>'+esc(p.name)+'</strong><div class="muted">'+esc(p.model||'—')+'</div></td><td>'+esc(p.categories?.name_ar||'—')+'<div class="muted">'+esc(p.brands?.name||'')+'</div></td><td><details><summary>'+productVariantsRows.length+' نسخة · إدارة النسخ</summary><div class="variant-list">'+(variantCards(p.id)||'<div class="muted">لا توجد متغيرات مسجلة.</div>')+'<form class="variant-new" data-product="'+p.id+'"><div class="variant-fields"><input class="field" name="label" aria-label="اسم النسخة الجديدة" placeholder="مثلاً: 8GB / 128GB" required maxlength="120"><input class="field" name="storage_gb" type="number" min="1" step="1" placeholder="التخزين GB"><input class="field" name="ram_gb" type="number" min="1" step="1" placeholder="RAM GB"><input class="field" name="color" placeholder="اللون"><button class="btn">إضافة متغير</button></div></form></div></details></td><td><select class="field product-status" data-product="'+p.id+'" style="min-width:115px"><option value="approved" '+(p.status==='approved'?'selected':'')+'>معتمد</option><option value="pending" '+(p.status==='pending'?'selected':'')+'>معلق</option><option value="rejected" '+(p.status==='rejected'?'selected':'')+'>مرفوض</option></select></td></tr>';
+      }).join('')+'</tbody></table></div>':'<div class="empty">الكتالوج فارغ.</div>'));
+    bindTableTools(target,'adminProductsTools');
     $('adminProductForm').addEventListener('submit',async event=>{
       event.preventDefault();const button=event.submitter;button.disabled=true;
       const name=$('apName').value.trim(),model=$('apModel').value.trim(),file=$('apImageFile').files[0];
