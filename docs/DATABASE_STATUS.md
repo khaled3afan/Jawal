@@ -180,3 +180,25 @@ Region: `eu-central-1`
 لم يتم إنشاء Supabase Branch أو Project جديد، ولم تُنفذ أي عملية DDL أو reset أو restore على قاعدة الإنتاج. لم تُحذف بيانات، ولم تُنشأ ترحيلات بديلة تخمينية.
 
 **القرار:** لا يُعتمد baseline ولا تُعلن قابلية إعادة البناء مكتملة حتى ينجح استرجاع النسخة على قاعدة اختبار فارغة، وتُطابق الجداول والسياسات والدوال والقيود والفهارس والـ triggers، وتنجح اختبارات الأدوار. راجع [دليل استعادة المخطط](SCHEMA_RECOVERY.md).
+
+
+## تحديث إعادة تأسيس migrations — 8 ديسمبر 2026
+
+- تم تطبيق `jawal_schema_baseline` على الإنتاج بالإصدار `20261208172944`.
+- سجل Supabase ومجلد `supabase/migrations` متطابقان: 25/25.
+- baseline النشط: `supabase/migrations/20261208172944_jawal_schema_baseline.sql`.
+- snapshot: `supabase/schema_snapshot.sql`.
+- النسخة المرشحة المختبرة: `supabase/recovery/baseline_candidate.sql`.
+- أرشيف 16 ترحيلاً أصلياً متاحاً: `supabase/recovery/archive/migrations/`.
+- ملفات الترحيلات التاريخية الـ24 السابقة أصبحت no-op في المسار النشط؛ الثمانية التي لم يُعثر على SQL الأصلي لها موثقة كـ placeholders وليست النسخ الأصلية.
+- baseline أُعيد تشغيله مرتين في مخططات ظل داخل معاملة انتهت بـ ROLLBACK، دون بقاء كائنات مؤقتة.
+- نجح `supabase/tests/smoke.sql`: 23 جدول public، 69 سياسة RLS، 211 منتجاً، 11 عرضاً نشطاً، و0 صورة منتج.
+- فحص ما بعد التطبيق أكد 23/23 جدولاً عليها RLS، و24 دالة موزعة بين public/private، و9 مشغلات public، ومشغلين على auth.users، ووجود bucket صور المنتجات.
+- لم تُحذف بيانات أو حسابات، ولم يتم إنشاء مورد Supabase مدفوع أو تنفيذ أي عمل على Netlify.
+
+### متابعات أمنية/وظيفية
+- تفعيل Leaked Password Protection من إعدادات Supabase Auth.
+- مراجعة صلاحيات 6 دوال SECURITY DEFINER قابلة للتنفيذ من authenticated قبل أي تغيير.
+- مراجعة مشغلي auth.users المكررين واختبار signup.
+- اختبار فعلي لحسابات customer/merchant/admin وتدفق الطلبات.
+- سعر USD/SYP الحقيقي غير متوفر حالياً، لذا إدخال SYP يظل معطلاً.
