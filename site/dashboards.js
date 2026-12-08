@@ -361,7 +361,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
     const ownerId=session().user.id;
     const [govs,shops,requests,subscriptions]=await Promise.all([
       query(supabase.from('governorates').select('id,name_ar').order('name_ar')),
-      query(supabase.from('shops').select('id,name,description,address,city,area,location,governorate_id,status,is_verified,is_demo,parent_shop_id,root_shop_id,created_at').eq('owner_id',ownerId).order('created_at',{ascending:false})),
+      query(supabase.from('shops').select('id,name,description,logo_url,address,city,area,location,governorate_id,status,is_verified,is_demo,parent_shop_id,root_shop_id,created_at').eq('owner_id',ownerId).order('created_at',{ascending:false})),
       query(supabase.from('shop_branch_requests').select('id,root_shop_id,status,city,area,address,admin_note,created_shop_id,created_at').eq('owner_id',ownerId).order('created_at',{ascending:false})),
       query(supabase.from('shop_subscriptions').select('id,root_shop_id,plan_code,status,starts_at,ends_at,is_current').eq('owner_id',ownerId).order('created_at',{ascending:false}))
     ]);
@@ -406,6 +406,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
         field('العنوان التفصيلي','sa'+shop.id,'text',shop.address||'','required')+
         field('رقم الهاتف','sphone'+shop.id,'tel',shopContacts.find(c=>c.type==='phone')?.value||'')+
         field('رقم واتساب','swhatsapp'+shop.id,'tel',shopContacts.find(c=>c.type==='whatsapp')?.value||'')+
+        '<div class="full shop-logo-editor"><label class="label" for="slogo'+shop.id+'">صورة المتجر أو الشعار</label><div class="shop-logo-editor-row">'+(shop.logo_url?'<img class="shop-logo-preview" id="slogoPreview'+shop.id+'" src="'+esc(shop.logo_url)+'" alt="صورة المتجر">':'<div class="shop-logo-preview shop-logo-empty" id="slogoPreview'+shop.id+'">🏪</div>')+'<div class="shop-logo-upload"><input class="field" type="file" id="slogo'+shop.id+'" accept="image/jpeg,image/png,image/webp"><small class="muted">JPG أو PNG أو WebP · حتى 3MB</small><span class="muted" id="slogoStatus'+shop.id+'" role="status"></span></div></div></div>'+
         '<div class="full"><label class="label">إحداثيات الموقع</label><input type="hidden" id="slat'+shop.id+'"><input type="hidden" id="slng'+shop.id+'"><button type="button" class="btn ghost" data-pick-location data-lat="slat'+shop.id+'" data-lng="slng'+shop.id+'" data-status="sstatus'+shop.id+'">تحديد / تحديث الموقع من الخريطة</button><div class="muted" id="sstatus'+shop.id+'">'+(shop.location?'يوجد موقع محفوظ. يمكنك تحديثه من الخريطة.':'هذا المتجر بلا إحداثيات حالياً؛ يجب تحديد موقعه قبل حفظ التعديلات.')+'</div></div>'+
         '<div class="full muted">الموقع: '+esc(gov)+' · '+esc([shop.city,shop.area,shop.address].filter(Boolean).join('، '))+' · الحالة: '+statusText(shop.status)+' · '+(shop.is_verified?'موثق':'غير موثق')+'</div>'+
         '<div class="full"><label class="label">الوصف</label><textarea class="field" id="sd'+shop.id+'" rows="2">'+esc(shop.description||'')+'</textarea></div></div><div><button class="btn ghost">حفظ التعديلات</button></div></form>';
@@ -479,7 +480,28 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       if(result.error){$('brMessage').innerHTML=note(result.error.message,'error');button.disabled=false;return;}
       renderTab('shops','تم إرسال طلب إضافة الفرع، وسيظهر بعد مراجعة الإدارة والموافقة عليه.');
     });
-    target.querySelectorAll('.shop-edit').forEach(form=>form.addEventListener('submit',async event=>{
+    target.querySelectorAll('.shop-edit').forEach(form=>{
+      const id=form.dataset.shop;
+      const fileInput=$('slogo'+id);
+      fileInput?.addEventListener('change',async()=>{
+        const file=fileInput.files?.[0];if(!file)return;
+        const status=$('slogoStatus'+id);
+        if(!['image/jpeg','image/png','image/webp'].includes(file.type)){status.textContent='صيغة الصورة غير مدعومة.';fileInput.value='';return;}
+        if(file.size>3*1024*1024){status.textContent='حجم الصورة يتجاوز 3MB.';fileInput.value='';return;}
+        fileInput.disabled=true;status.textContent='جارٍ رفع الصورة…';
+        const extension=file.type==='image/png'?'png':file.type==='image/webp'?'webp':'jpg';
+        const path=ownerId+'/'+id+'/logo.'+extension;
+        const uploaded=await supabase.storage.from('shop-images').upload(path,file,{cacheControl:'3600',upsert:true,contentType:file.type});
+        if(uploaded.error){status.textContent='تعذر رفع الصورة: '+uploaded.error.message;fileInput.disabled=false;return;}
+        const publicUrl=supabase.storage.from('shop-images').getPublicUrl(path).data.publicUrl;
+        const saved=await supabase.from('shops').update({logo_url:publicUrl}).eq('id',id).eq('owner_id',ownerId);
+        if(saved.error){status.textContent='تم رفع الصورة لكن تعذر حفظ رابطها: '+saved.error.message;fileInput.disabled=false;return;}
+        const preview=$('slogoPreview'+id);
+        if(preview){if(preview.tagName==='IMG')preview.src=publicUrl;else{const img=document.createElement('img');img.className='shop-logo-preview';img.id='slogoPreview'+id;img.alt='صورة المتجر';img.src=publicUrl;preview.replaceWith(img);}}
+        const shop=ownShops.find(item=>item.id===id);if(shop)shop.logo_url=publicUrl;
+        status.textContent='تم تحديث صورة المتجر بنجاح.';fileInput.disabled=false;
+      });
+      form.addEventListener('submit',async event=>{
       event.preventDefault();const id=form.dataset.shop,latValue=$('slat'+id).value,lngValue=$('slng'+id).value;
       const shop=ownShops.find(item=>item.id===id);
       const patch={address:$('sa'+id).value.trim(),city:$('sc'+id).value.trim(),area:$('sar'+id).value.trim()||null,governorate_id:Number($('sg'+id).value),description:$('sd'+id).value.trim()||null};
@@ -499,7 +521,8 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       }
       if(contactError)alert('تم تحديث بيانات المتجر، لكن تعذر حفظ وسيلة تواصل: '+contactError.message);
       else {alert('تم تحديث بيانات المتجر ووسائل التواصل.');renderTab('shops','تم تحديث بيانات المتجر بنجاح.');}
-    }));
+      });
+    });
   }
 
   async function merchantOffers(target) {
