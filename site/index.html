@@ -179,7 +179,7 @@ function nav(){ $('nav').innerHTML = session ? '<button class="btn light" id="ac
 async function loadHome(){
  if(!nearbyLocation&&profile?.preferred_latitude!=null&&profile?.preferred_longitude!=null)nearbyLocation={lat:Number(profile.preferred_latitude),lng:Number(profile.preferred_longitude),label:profile.preferred_location_label||'موقعي المحفوظ',source:profile.preferred_location_source||'manual'};
  const [c,p,s,rate] = await Promise.all([
-  supabase.from('categories').select('id,name_ar,sort_order').order('sort_order'),
+  supabase.from('categories').select('id,parent_id,name_ar,slug,sort_order').order('sort_order'),
   supabase.from('products').select('id,name,model,image_url,description,category_id,brands(name),categories(name_ar)').eq('status','approved').order('created_at',{ascending:false}).limit(48),
   supabase.rpc('get_public_shop_directory',{p_lat:nearbyLocation?.lat??null,p_lng:nearbyLocation?.lng??null}),
   supabase.from('exchange_rates').select('rate,captured_at,source').eq('base_currency','USD').eq('quote_currency','SYP').eq('is_active',true).eq('is_demo',false).order('captured_at',{ascending:false}).limit(1).maybeSingle()
@@ -335,18 +335,34 @@ async function loadNearbyProducts(){
   renderCategories();renderProducts(products);
  }catch(e){message.textContent=e.message||'تعذر تحميل المنتجات.';}finally{button.disabled=false;}
 }
-async function productDetail(id){
+async async function productDetail(id){
  const p=products.find(x=>String(x.id)===String(id))||allProducts.find(x=>String(x.id)===String(id));if(!p)return;
  const variantResult=await supabase.from('product_variants').select('id,label,storage_gb,ram_gb,color').eq('product_id',id).order('label');
  const variants=variantResult.data||[];
  const variantLabel=v=>[v.label,v.storage_gb?v.storage_gb+'GB':'',v.ram_gb?'RAM '+v.ram_gb+'GB':'',v.color||''].filter(Boolean).join(' · ');
+ const category=categories.find(c=>String(c.id)===String(p.category_id));
+ const rootCategory=category?.parent_id?categories.find(c=>String(c.id)===String(category.parent_id)):category;
+ const isPhone=rootCategory?.slug==='phones';
+ const isAccessory=rootCategory?.slug==='accessories';
+ let compatibleItems=[];
+ if(isPhone||isAccessory){
+  const relation=await supabase.from('accessory_compatibility').select(isPhone?'accessory_id':'phone_id').eq(isPhone?'phone_id':'accessory_id',id);
+  if(!relation.error&&relation.data?.length){
+   const relatedIds=relation.data.map(x=>isPhone?x.accessory_id:x.phone_id);
+   const related=await supabase.from('products').select('id,name,model,image_url,description,category_id,brands(name),categories(name_ar)').eq('status','approved').in('id',relatedIds).order('name');
+   if(!related.error)compatibleItems=related.data||[];
+  }
+ }
+ const compatibilityHtml=(isPhone||isAccessory)?'<section class="related-products-section"><div class="sectionhead"><div><h3>'+(isPhone?'🎧 الإكسسوارات المتوافقة مع هذا الجهاز':'📱 الأجهزة المتوافقة مع هذا الإكسسوار')+'</h3><div class="muted">'+(isPhone?'إكسسوارات مرتبطة بهذا الهاتف في كتالوج جوال سوريا.':'الأجهزة التي تم التأكد من توافق هذا الإكسسوار معها.')+'</div></div></div>'+(compatibleItems.length?'<div class="grid related-products-grid">'+compatibleItems.map(productCard).join('')+'</div>':'<div class="empty">لم تُضف منتجات متوافقة لهذا المنتج بعد.</div>')+'</section>':'';
  modal('تفاصيل المنتج','<div class="panel"><h3>'+esc(p.name)+'</h3><p class="muted">'+esc(p.description||p.model||'')+'</p></div>'+
   (p.nearest_km!=null?'<p class="muted">أقرب متجر يبعد '+Number(p.nearest_km).toFixed(2)+' كم · '+Number(p.offers_count||0)+' عرض</p>':'<p class="muted">تظهر هنا عروض جميع المتاجر التي توفر هذا المنتج، دون حد للمسافة.</p>')+
   (variants.length?'<div class="searchrow"><label class="label" for="productVariantFilter">قارن أسعار النسخة</label><select id="productVariantFilter" class="field"><option value="">كل النسخ</option>'+variants.map(v=>'<option value="'+v.id+'">'+esc(variantLabel(v))+'</option>').join('')+'</select></div>':'')+
   '<div class="sectionhead"><div><h3>المتاجر والأسعار</h3><div class="muted">يمكنك فتح صفحة أي متجر لمعرفة تفاصيله ومنتجاته</div></div></div>'+
   '<div class="searchrow"><label class="label" for="nearbyOfferSort">ترتيب المتاجر</label><select id="nearbyOfferSort" class="field"><option value="price">الأرخص أولاً</option><option value="distance">الأقرب أولاً</option></select><button class="btn" id="loadNearbyOffers" type="button">عرض جميع المتاجر</button></div>'+
   '<div id="nearbyOffersMessage" class="muted" style="margin:12px 0">اضغط لعرض كل المتاجر التي توفر المنتج.</div><div id="nearbyOffersResults"></div>'+
-  '<p class="muted">'+(profile?.preferred_currency==='SYP'?(usdSypRate>0?'الأسعار المعروضة بالليرة وفق سعر الصرف الإداري المعتمد.':'لا يوجد سعر صرف إداري فعّال؛ ستبقى الأسعار بالدولار.'):'الأسعار معروضة بالدولار الأمريكي.')+'</p>');
+  compatibilityHtml+'<p class="muted">'+(profile?.preferred_currency==='SYP'?(usdSypRate>0?'الأسعار المعروضة بالليرة وفق سعر الصرف الإداري المعتمد.':'لا يوجد سعر صرف إداري فعّال؛ ستبقى الأسعار بالدولار.'):'الأسعار معروضة بالدولار الأمريكي.')+'</p>');
+ bindProductCards($('modalRoot'));
+
  async function fetchOffers(){
   const button=$('loadNearbyOffers'),message=$('nearbyOffersMessage'),results=$('nearbyOffersResults');button.disabled=true;
   message.textContent='جارٍ تحميل عروض جميع المتاجر…';results.innerHTML='';

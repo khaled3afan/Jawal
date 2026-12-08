@@ -541,10 +541,11 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
   }
 
   async function adminProducts(target) {
-    const [cats,brands,products]=await Promise.all([
-      query(supabase.from('categories').select('id,name_ar').order('sort_order')),
+    const [cats,brands,products,compatibility]=await Promise.all([
+      query(supabase.from('categories').select('id,parent_id,name_ar,slug').order('sort_order')),
       query(supabase.from('brands').select('id,name').order('name')),
-      query(supabase.from('products').select('id,name,model,status,created_at,categories(name_ar),brands(name)').order('created_at',{ascending:false}).limit(250))
+      query(supabase.from('products').select('id,name,model,status,created_at,category_id,categories(name_ar),brands(name)').order('created_at',{ascending:false}).limit(500)),
+      query(supabase.from('accessory_compatibility').select('accessory_id,phone_id'))
     ]);
     const variants=products.data.length
       ? await query(supabase.from('product_variants').select('id,product_id,label,storage_gb,ram_gb,color').in('product_id',products.data.map(p=>p.id)).order('label'))
@@ -562,20 +563,46 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       '<form id="adminProductForm" class="formgrid">'+field('اسم المنتج','apName','text','','required')+
       '<div><label class="label">القسم</label><select class="field" id="apCategory" required><option value="">اختر القسم</option>'+options(cats.data||[],'id','name_ar')+'</select></div>'+
       '<div><label class="label">العلامة التجارية</label><select class="field" id="apBrand"><option value="">بدون علامة</option>'+options(brands.data||[],'id','name')+'</select></div>'+
-      field('الموديل','apModel')+field('رابط صورة المنتج','apImage','url')+
+      field('الموديل','apModel')+field('رابط صورة المنتج (اختياري)','apImage','url')+
+      '<div class="full"><label class="label" for="apImageFile">أو ارفع صورة من جهازك (JPG / PNG / WebP، حتى 5MB)</label><input class="field" id="apImageFile" type="file" accept="image/jpeg,image/png,image/webp"></div>'+
       '<div class="full"><label class="label">الوصف</label><textarea class="field" id="apDescription" rows="2"></textarea></div>'+
       '<div class="full"><button class="btn">إضافة المنتج واعتماده</button><span id="apMessage"></span></div></form>');
-    $('adminProductForm').addEventListener('submit',async event=>{
-      event.preventDefault();const button=event.submitter;button.disabled=true;
-      const result=await supabase.from('products').insert({name:$('apName').value.trim(),category_id:Number($('apCategory').value),brand_id:$('apBrand').value?Number($('apBrand').value):null,model:$('apModel').value.trim()||null,image_url:$('apImage').value.trim()||null,description:$('apDescription').value.trim()||null,status:'approved',created_by:session().user.id});
-      $('apMessage').innerHTML=note(result.error?.message||'تمت إضافة المنتج إلى الكتالوج.',''+(result.error?'error':'ok'));button.disabled=false;
-      if(!result.error)renderTab('products');
-    });
+    const rootFor=product=>{const c=(cats.data||[]).find(x=>String(x.id)===String(product.category_id));return c?.parent_id?(cats.data||[]).find(x=>String(x.id)===String(c.parent_id)):c;};
+    const phones=products.data.filter(p=>rootFor(p)?.slug==='phones');
+    const accessories=products.data.filter(p=>rootFor(p)?.slug==='accessories');
+    const relations=compatibility.data||[];
+    target.innerHTML+=shell('ربط الإكسسوارات بالأجهزة','أضف علاقة توافق موثوقة بين إكسسوار وهاتف. ستظهر تلقائياً في صفحة الجهاز وصفحة الإكسسوار.',
+      '<form id="compatibilityForm" class="formgrid"><div><label class="label">الهاتف</label><select class="field" id="compatPhone" required><option value="">اختر الهاتف</option>'+options(phones.map(p=>({...p,display_name:p.name+(p.model?' · '+p.model:'')})),'id','display_name')+'</select></div><div><label class="label">الإكسسوار</label><select class="field" id="compatAccessory" required><option value="">اختر الإكسسوار</option>'+options(accessories.map(p=>({...p,display_name:p.name+(p.model?' · '+p.model:'')})),'id','display_name')+'</select></div><div class="full"><button class="btn">حفظ التوافق</button><span id="compatMessage"></span></div></form>'+
+      (relations.length?'<div class="dash-list">'+relations.map(r=>{const phone=phones.find(p=>p.id===r.phone_id),accessory=accessories.find(p=>p.id===r.accessory_id);return '<article class="dash-row"><div><strong>'+esc(phone?.name||'هاتف غير معروف')+' ↔ '+esc(accessory?.name||'إكسسوار غير معروف')+'</strong><div class="muted">'+esc(phone?.model||'')+' · '+esc(accessory?.model||'')+'</div></div><button class="btn danger remove-compatibility" data-phone="'+r.phone_id+'" data-accessory="'+r.accessory_id+'">إزالة</button></article>';}).join('')+'</div>':'<div class="empty">لا توجد علاقات توافق مسجلة.</div>'));
     target.innerHTML+=shell('المنتجات الحالية','تغيير الحالة يؤثر على ظهور المنتج في البحث العام.',
       products.data.length?'<div class="dash-list">'+products.data.map(p=>'<article class="catalog-admin-item"><div class="dash-row"><div><strong>'+esc(p.name)+' '+esc(p.model||'')+'</strong><div class="muted">'+esc(p.categories?.name_ar||'')+' · '+esc(p.brands?.name||'')+'</div></div><select class="field product-status" data-product="'+p.id+'" style="max-width:150px"><option value="approved" '+(p.status==='approved'?'selected':'')+'>معتمد</option><option value="pending" '+(p.status==='pending'?'selected':'')+'>معلق</option><option value="rejected" '+(p.status==='rejected'?'selected':'')+'>مرفوض</option></select></div>'+
       '<div class="variant-list"><strong>المتغيرات ('+variants.data.filter(v=>v.product_id===p.id).length+')</strong>'+
       (variantCards(p.id)||'<div class="muted">لا توجد متغيرات مسجلة.</div>')+
       '<form class="variant-new" data-product="'+p.id+'"><div class="variant-fields"><input class="field" name="label" aria-label="اسم النسخة الجديدة" placeholder="مثلاً: 8GB / 128GB" required maxlength="120"><input class="field" name="storage_gb" type="number" min="1" step="1" placeholder="التخزين GB"><input class="field" name="ram_gb" type="number" min="1" step="1" placeholder="RAM GB"><input class="field" name="color" placeholder="اللون"><button class="btn">إضافة متغير</button></div></form></div></article>').join('')+'</div>':'<div class="empty">الكتالوج فارغ.</div>');
+    $('adminProductForm').addEventListener('submit',async event=>{
+      event.preventDefault();const button=event.submitter;button.disabled=true;
+      const name=$('apName').value.trim(),model=$('apModel').value.trim(),file=$('apImageFile').files[0];
+      const duplicate=await supabase.from('products').select('id,name,model').ilike('name',name).limit(100);
+      if(duplicate.error){$('apMessage').innerHTML=note(duplicate.error.message,'error');button.disabled=false;return;}
+      const normalized=x=>String(x||'').trim().toLocaleLowerCase();
+      const existing=(duplicate.data||[]).find(x=>normalized(x.name)===normalized(name)&&normalized(x.model)===normalized(model));
+      if(existing){$('apMessage').innerHTML=note('هذا المنتج موجود مسبقاً في الكتالوج. افتح المنتج الحالي وأضف النسخة الجديدة بدلاً من إنشاء منتج مكرر.','error');button.disabled=false;return;}
+      if(file&&(file.size>5*1024*1024||!['image/jpeg','image/png','image/webp'].includes(file.type))){$('apMessage').innerHTML=note('الصورة يجب أن تكون JPG أو PNG أو WebP وألا يتجاوز حجمها 5MB.','error');button.disabled=false;return;}
+      let imageUrl=$('apImage').value.trim()||null,uploadedPath=null;
+      if(file){
+        const ext=file.type==='image/png'?'png':file.type==='image/webp'?'webp':'jpg';
+        uploadedPath=crypto.randomUUID()+'.'+ext;
+        const uploaded=await supabase.storage.from('product-images').upload(uploadedPath,file,{contentType:file.type,upsert:false});
+        if(uploaded.error){$('apMessage').innerHTML=note('تعذر رفع الصورة: '+uploaded.error.message,'error');button.disabled=false;return;}
+        imageUrl=supabase.storage.from('product-images').getPublicUrl(uploadedPath).data.publicUrl;
+      }
+      const result=await supabase.from('products').insert({name,category_id:Number($('apCategory').value),brand_id:$('apBrand').value?Number($('apBrand').value):null,model:model||null,image_url:imageUrl,description:$('apDescription').value.trim()||null,status:'approved',created_by:session().user.id});
+      if(result.error&&uploadedPath)await supabase.storage.from('product-images').remove([uploadedPath]);
+      $('apMessage').innerHTML=note(result.error?.message||'تمت إضافة المنتج إلى الكتالوج.',''+(result.error?'error':'ok'));button.disabled=false;
+      if(!result.error)renderTab('products');
+    });
+    $('compatibilityForm').addEventListener('submit',async event=>{event.preventDefault();const button=event.submitter;button.disabled=true;const saved=await supabase.from('accessory_compatibility').upsert({phone_id:$('compatPhone').value,accessory_id:$('compatAccessory').value},{onConflict:'accessory_id,phone_id',ignoreDuplicates:true});$('compatMessage').innerHTML=note(saved.error?.message||'تم حفظ علاقة التوافق.',''+(saved.error?'error':'ok'));button.disabled=false;if(!saved.error)renderTab('products');});
+    target.querySelectorAll('.remove-compatibility').forEach(button=>button.addEventListener('click',async()=>{if(!confirm('إزالة علاقة التوافق هذه؟'))return;button.disabled=true;const removed=await supabase.from('accessory_compatibility').delete().eq('phone_id',button.dataset.phone).eq('accessory_id',button.dataset.accessory);if(removed.error){alert(removed.error.message);button.disabled=false;}else renderTab('products');}));
     target.querySelectorAll('.product-status').forEach(select=>select.addEventListener('change',async()=>{
       select.disabled=true;
       const result=await supabase.from('products').update({status:select.value}).eq('id',select.dataset.product);
