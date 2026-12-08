@@ -497,32 +497,47 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       '<div><label class="label" for="moCurrency">عملة إدخال السعر</label><select class="field" id="moCurrency"><option value="USD">الدولار الأمريكي USD</option><option value="SYP" '+(hasRealRate?'':'disabled')+'>الليرة السورية SYP</option></select></div>'+
       '<div><label class="label">التوفر</label><select class="field" id="moAvailability"><option value="in_stock">متوفر</option><option value="low_stock">كمية محدودة</option><option value="out_of_stock">غير متوفر</option></select></div>'+
       '<div><label class="label">حالة المنتج</label><select class="field" id="moCondition"><option value="new">جديد</option><option value="used">مستعمل</option><option value="refurbished">مجدد</option></select></div>'+
-      field('ملاحظة','moNote')+'<div class="full"><button class="btn" '+(!shops.data.length?'disabled':'')+'>حفظ العرض</button><span id="moMessage"></span></div></form>'+
+      field('ملاحظة','moNote')+'<div class="full"><button class="btn" type="submit" '+(!shops.data.length?'disabled':'')+'>حفظ العرض</button><span id="moMessage"></span></div></form>'+
       note(hasRealRate
         ? 'يمكن إدخال السعر بالدولار أو الليرة. التحويل إلى USD يتم داخل قاعدة البيانات باستخدام سعر الصرف الإداري المعتمد ('+Number(rate.data.rate).toLocaleString('en-US')+' ل.س لكل دولار، '+esc(rate.data.source)+').'
         : 'السعر المخزن بالدولار حصراً. خيار إدخال الليرة معطل حتى تعتمد الإدارة سعر صرف حقيقياً غير تجريبي.',''));
+    target.innerHTML+=shell('عروض متاجري','يمكن تعديل السعر والتوفر أو إيقاف العرض دون حذف السجل. تظهر النسخة المحددة لكل عرض.', 
+      offers.data.length?'<div class="dash-list">'+offers.data.map(item=>'<form class="dash-row offer-edit" data-offer="'+item.id+'"><div class="offer-title"><strong>'+esc(item.products?.name||'منتج')+' '+esc(item.products?.model||'')+'</strong><div class="muted">'+esc(item.shops?.name||'')+' · '+esc(item.product_variants?.label||'نسخة عامة / غير محددة')+' · '+statusText(item.condition)+' · '+(item.is_active?'منشور':'متوقف')+'</div></div><div class="offer-controls">'+field('السعر USD','op'+item.id,'number',item.price,'required min="0.01" step="0.01')+'<div><label class="label">التوفر</label><select class="field" id="oa'+item.id+'"><option value="in_stock" '+(item.availability==='in_stock'?'selected':'')+'>متوفر</option><option value="low_stock" '+(item.availability==='low_stock'?'selected':'')+'>كمية محدودة</option><option value="out_of_stock" '+(item.availability==='out_of_stock'?'selected':'')+'>غير متوفر</option></select></div><div><label class="label">النشر</label><select class="field" id="oi'+item.id+'"><option value="true" '+(item.is_active?'selected':'')+'>منشور</option><option value="false" '+(!item.is_active?'selected':'')+'>متوقف</option></select></div><button class="btn ghost">حفظ</button></div></form>').join('')+'</div>':'<div class="empty">لا توجد عروض مسجلة حتى الآن.</div>');
     const productSelect=$('moProduct'),variantSelect=$('moVariant'),variantHint=$('moVariantHint');
     $('moCurrency').addEventListener('change',()=>{$('moPriceLabel').textContent=$('moCurrency').value==='SYP'?'السعر بالليرة السورية SYP':'السعر بالدولار USD';});
     function refreshVariantOptions(){
       const rows=variantsFor(productSelect.value);
       variantSelect.innerHTML=rows.length?'<option value="">اختر النسخة المطلوبة</option>'+rows.map(v=>'<option value="'+v.id+'">'+esc(variantLabel(v))+'</option>').join(''):'<option value="">عرض عام — لا توجد نسخ معرفة</option>';
-      variantSelect.required=rows.length>0;
+      variantSelect.required=false;
       variantSelect.disabled=!productSelect.value||!rows.length;
       variantHint.textContent=rows.length?'هذا المنتج له '+rows.length+' نسخة. اختر النسخة المطابقة للسعر والمخزون.':'لا توجد نسخ معرفة لهذا المنتج؛ سيحفظ العرض على المنتج العام.';
     }
     productSelect.addEventListener('change',refreshVariantOptions);
     $('newOffer').addEventListener('submit',async event=>{
-      event.preventDefault();const button=event.submitter;button.disabled=true;
-      const selectedProduct=productSelect.value,rows=variantsFor(selectedProduct);
-      if(rows.length&&!variantSelect.value){$('moMessage').innerHTML=note('اختر نسخة المنتج قبل حفظ العرض.','error');button.disabled=false;return;}
+      event.preventDefault();
+      const form=event.currentTarget;
+      const button=event.submitter||form.querySelector('button[type="submit"]');
+      const message=$('moMessage');
+      const selectedProduct=productSelect.value,selectedShop=$('moShop').value,rows=variantsFor(selectedProduct);
+      if(!selectedShop||!selectedProduct){message.innerHTML=note('اختر المتجر والمنتج أولاً.','error');return;}
+      if(rows.length&&!variantSelect.value){message.innerHTML=note('هذا المنتج له نسخ متعددة. اختر النسخة المطابقة قبل الحفظ.','error');variantSelect.focus();return;}
       const enteredPrice=Number($('moPrice').value),enteredCurrency=$('moCurrency').value;
-      if(enteredCurrency==='SYP'&&!hasRealRate){$('moMessage').innerHTML=note('لا يوجد سعر صرف حقيقي نشط. اختر الدولار أو انتظر اعتماد سعر الصرف من الإدارة.','error');button.disabled=false;return;}
-      const result=await supabase.from('shop_products').insert({shop_id:$('moShop').value,product_id:selectedProduct,variant_id:variantSelect.value||null,price:enteredPrice,currency:'USD',entered_price:enteredPrice,entered_currency:enteredCurrency,condition:$('moCondition').value,availability:$('moAvailability').value,note:$('moNote').value.trim()||null,is_active:true});
-      $('moMessage').innerHTML=note(result.error?.message||'تم حفظ العرض.',''+(result.error?'error':'ok'));button.disabled=false;
-      if(!result.error)renderTab('offers','تم حفظ العرض وتحديث قائمة العروض.');
+      if(!Number.isFinite(enteredPrice)||enteredPrice<=0){message.innerHTML=note('أدخل سعراً أكبر من الصفر.','error');$('moPrice').focus();return;}
+      if(enteredCurrency==='SYP'&&!hasRealRate){message.innerHTML=note('لا يوجد سعر صرف حقيقي نشط. اختر الدولار أو انتظر اعتماد سعر الصرف من الإدارة.','error');return;}
+      const selectedVariant=variantSelect.value||null,selectedCondition=$('moCondition').value;
+      const duplicate=offers.data.some(item=>item.shop_id===selectedShop&&item.product_id===selectedProduct&&(item.variant_id||null)===selectedVariant&&item.condition===selectedCondition);
+      if(duplicate){message.innerHTML=note('هذا المنتج بهذه النسخة والحالة مضاف إلى المتجر بالفعل. يمكنك تعديل سعره أو توفره من قائمة عروض متاجري أدناه.','error');return;}
+      button.disabled=true;button.textContent='جارٍ حفظ العرض…';message.innerHTML='';
+      try {
+        const result=await supabase.from('shop_products').insert({shop_id:selectedShop,product_id:selectedProduct,variant_id:selectedVariant,price:enteredPrice,currency:'USD',entered_price:enteredPrice,entered_currency:enteredCurrency,condition:selectedCondition,availability:$('moAvailability').value,note:$('moNote').value.trim()||null,is_active:true});
+        if(result.error)throw result.error;
+        renderTab('offers','تمت إضافة المنتج إلى المتجر بنجاح.');
+      } catch(error) {
+        message.innerHTML=note('تعذر إضافة المنتج: '+(error?.message||'خطأ غير معروف'),'error');
+        button.disabled=false;button.textContent='حفظ العرض';
+      }
     });
-    target.innerHTML+=shell('عروض متاجري','يمكن تعديل السعر والتوفر أو إيقاف العرض دون حذف السجل. تظهر النسخة المحددة لكل عرض.', 
-      offers.data.length?'<div class="dash-list">'+offers.data.map(item=>'<form class="dash-row offer-edit" data-offer="'+item.id+'"><div class="offer-title"><strong>'+esc(item.products?.name||'منتج')+' '+esc(item.products?.model||'')+'</strong><div class="muted">'+esc(item.shops?.name||'')+' · '+esc(item.product_variants?.label||'نسخة عامة / غير محددة')+' · '+statusText(item.condition)+' · '+(item.is_active?'منشور':'متوقف')+'</div></div><div class="offer-controls">'+field('السعر USD','op'+item.id,'number',item.price,'required min="0.01" step="0.01')+'<div><label class="label">التوفر</label><select class="field" id="oa'+item.id+'"><option value="in_stock" '+(item.availability==='in_stock'?'selected':'')+'>متوفر</option><option value="low_stock" '+(item.availability==='low_stock'?'selected':'')+'>كمية محدودة</option><option value="out_of_stock" '+(item.availability==='out_of_stock'?'selected':'')+'>غير متوفر</option></select></div><div><label class="label">النشر</label><select class="field" id="oi'+item.id+'"><option value="true" '+(item.is_active?'selected':'')+'>منشور</option><option value="false" '+(!item.is_active?'selected':'')+'>متوقف</option></select></div><button class="btn ghost">حفظ</button></div></form>').join('')+'</div>':'<div class="empty">لا توجد عروض مسجلة حتى الآن.</div>');
+
     target.querySelectorAll('.offer-edit').forEach(form=>form.addEventListener('submit',async event=>{
       event.preventDefault();const id=form.dataset.offer;
       const current=offers.data.find(item=>item.id===id);
