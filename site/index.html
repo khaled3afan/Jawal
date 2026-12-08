@@ -571,7 +571,7 @@ async function productDetail(id){
  $('productVariantFilter')?.addEventListener('change',()=>{if($('nearbyOffersResults').innerHTML)fetchOffers();});
 }
 function shopInitials(name){
- const words=String(name||'متجر').trim().split(/\\s+/).filter(Boolean);
+ const words=String(name||'متجر').trim().split(/\s+/).filter(Boolean);
  return words.slice(0,2).map(word=>Array.from(word)[0]||'').join('')||'م';
 }
 function shopCoverFor(shop){
