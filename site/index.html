@@ -340,15 +340,6 @@ async async function productDetail(id){
  const variantResult=await supabase.from('product_variants').select('id,label,storage_gb,ram_gb,color').eq('product_id',id).order('label');
  const variants=variantResult.data||[];
  const variantLabel=v=>[v.label,v.storage_gb?v.storage_gb+'GB':'',v.ram_gb?'RAM '+v.ram_gb+'GB':'',v.color||''].filter(Boolean).join(' · ');
- modal('تفاصيل المنتج','<div class="panel"><h3>'+esc(p.name)+'</h3><p class="muted">'+esc(p.description||p.model||'')+'</p></div>'+
-  (p.nearest_km!=null?'<p class="muted">أقرب متجر يبعد '+Number(p.nearest_km).toFixed(2)+' كم · '+Number(p.offers_count||0)+' عرض</p>':'<p class="muted">تظهر هنا عروض جميع المتاجر التي توفر هذا المنتج، دون حد للمسافة.</p>')+
-  (variants.length?'<div class="searchrow"><label class="label" for="productVariantFilter">قارن أسعار النسخة</label><select id="productVariantFilter" class="field"><option value="">كل النسخ</option>'+variants.map(v=>'<option value="'+v.id+'">'+esc(variantLabel(v))+'</option>').join('')+'</select></div>':'')+
-  '<div class="sectionhead"><div><h3>المتاجر والأسعار</h3><div class="muted">يمكنك فتح صفحة أي متجر لمعرفة تفاصيله ومنتجاته</div></div></div>'+
-  '<div class="searchrow"><label class="label" for="nearbyOfferSort">ترتيب المتاجر</label><select id="nearbyOfferSort" class="field"><option value="price">الأرخص أولاً</option><option value="distance">الأقرب أولاً</option></select><button class="btn" id="loadNearbyOffers" type="button">عرض جميع المتاجر</button></div>'+
-  '<div id="nearbyOffersMessage" class="muted" style="margin:12px 0">اضغط لعرض كل المتاجر التي توفر المنتج.</div><div id="nearbyOffersResults"></div>'+
-  compatibilityHtml+'<p class="muted">'+(profile?.preferred_currency==='SYP'?(usdSypRate>0?'الأسعار المعروضة بالليرة وفق سعر الصرف الإداري المعتمد.':'لا يوجد سعر صرف إداري فعّال؛ ستبقى الأسعار بالدولار.'):'الأسعار معروضة بالدولار الأمريكي.')+'</p>');
- bindProductCards($('modalRoot'));
-
  const category=categories.find(c=>String(c.id)===String(p.category_id));
  const rootCategory=category?.parent_id?categories.find(c=>String(c.id)===String(category.parent_id)):category;
  const isPhone=rootCategory?.slug==='phones';
@@ -363,6 +354,15 @@ async async function productDetail(id){
   }
  }
  const compatibilityHtml=(isPhone||isAccessory)?'<section class="related-products-section"><div class="sectionhead"><div><h3>'+(isPhone?'🎧 الإكسسوارات المتوافقة مع هذا الجهاز':'📱 الأجهزة المتوافقة مع هذا الإكسسوار')+'</h3><div class="muted">'+(isPhone?'إكسسوارات مرتبطة بهذا الهاتف في كتالوج جوال سوريا.':'الأجهزة التي تم التأكد من توافق هذا الإكسسوار معها.')+'</div></div></div>'+(compatibleItems.length?'<div class="grid related-products-grid">'+compatibleItems.map(productCard).join('')+'</div>':'<div class="empty">لم تُضف منتجات متوافقة لهذا المنتج بعد.</div>')+'</section>':'';
+ modal('تفاصيل المنتج','<div class="panel"><h3>'+esc(p.name)+'</h3><p class="muted">'+esc(p.description||p.model||'')+'</p></div>'+
+  (p.nearest_km!=null?'<p class="muted">أقرب متجر يبعد '+Number(p.nearest_km).toFixed(2)+' كم · '+Number(p.offers_count||0)+' عرض</p>':'<p class="muted">تظهر هنا عروض جميع المتاجر التي توفر هذا المنتج، دون حد للمسافة.</p>')+
+  (variants.length?'<div class="searchrow"><label class="label" for="productVariantFilter">قارن أسعار النسخة</label><select id="productVariantFilter" class="field"><option value="">كل النسخ</option>'+variants.map(v=>'<option value="'+v.id+'">'+esc(variantLabel(v))+'</option>').join('')+'</select></div>':'')+
+  '<div class="sectionhead"><div><h3>المتاجر والأسعار</h3><div class="muted">يمكنك فتح صفحة أي متجر لمعرفة تفاصيله ومنتجاته</div></div></div>'+
+  '<div class="searchrow"><label class="label" for="nearbyOfferSort">ترتيب المتاجر</label><select id="nearbyOfferSort" class="field"><option value="price">الأرخص أولاً</option><option value="distance">الأقرب أولاً</option></select><button class="btn" id="loadNearbyOffers" type="button">عرض جميع المتاجر</button></div>'+
+  '<div id="nearbyOffersMessage" class="muted" style="margin:12px 0">اضغط لعرض كل المتاجر التي توفر المنتج.</div><div id="nearbyOffersResults"></div>'+
+  compatibilityHtml+'<p class="muted">'+(profile?.preferred_currency==='SYP'?(usdSypRate>0?'الأسعار المعروضة بالليرة وفق سعر الصرف الإداري المعتمد.':'لا يوجد سعر صرف إداري فعّال؛ ستبقى الأسعار بالدولار.'):'الأسعار معروضة بالدولار الأمريكي.')+'</p>');
+ bindProductCards($('modalRoot'));
+
  async function fetchOffers(){
   const button=$('loadNearbyOffers'),message=$('nearbyOffersMessage'),results=$('nearbyOffersResults');button.disabled=true;
   message.textContent='جارٍ تحميل عروض جميع المتاجر…';results.innerHTML='';
