@@ -394,7 +394,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       alert(sub.data?.plan_code==='trial'
         ? 'تم إنشاء المتجر الرئيسي وبدأت تجربتك المجانية لمدة 90 يوماً.'
         : 'تم إنشاء المتجر الرئيسي. يحتاج إلى تفعيل اشتراك من الإدارة قبل ظهوره للعملاء.');
-      closePicker();renderTab('shops','تم تحديث بيانات المتجر بنجاح.');
+      closePicker();renderTab('shops','تم إنشاء المتجر الرئيسي وتحديث قائمة المتاجر.');
     });
     $('branchRequestForm')?.addEventListener('submit',async event=>{
       event.preventDefault();const button=event.submitter;button.disabled=true;
@@ -409,8 +409,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
         phone:$('brPhone').value.trim()||null,whatsapp:$('brWhatsapp').value.trim()||null
       }).select('id').single();
       if(result.error){$('brMessage').innerHTML=note(result.error.message,'error');button.disabled=false;return;}
-      alert('تم إرسال طلب إضافة الفرع. سيظهر بعد مراجعة المدير والموافقة عليه.');
-      renderTab('shops','تم تحديث بيانات المتجر بنجاح.');
+      renderTab('shops','تم إرسال طلب إضافة الفرع، وسيظهر بعد مراجعة الإدارة والموافقة عليه.');
     });
     target.querySelectorAll('.shop-edit').forEach(form=>form.addEventListener('submit',async event=>{
       event.preventDefault();const id=form.dataset.shop,latValue=$('slat'+id).value,lngValue=$('slng'+id).value;
