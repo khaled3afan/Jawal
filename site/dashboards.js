@@ -473,7 +473,13 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       offers.data.length?'<div class="dash-list">'+offers.data.map(item=>'<form class="dash-row offer-edit" data-offer="'+item.id+'"><div class="offer-title"><strong>'+esc(item.products?.name||'منتج')+' '+esc(item.products?.model||'')+'</strong><div class="muted">'+esc(item.shops?.name||'')+' · '+esc(item.product_variants?.label||'نسخة عامة / غير محددة')+' · '+statusText(item.condition)+' · '+(item.is_active?'منشور':'متوقف')+'</div></div><div class="offer-controls">'+field('السعر USD','op'+item.id,'number',item.price,'required min="0.01" step="0.01')+'<div><label class="label">التوفر</label><select class="field" id="oa'+item.id+'"><option value="in_stock" '+(item.availability==='in_stock'?'selected':'')+'>متوفر</option><option value="low_stock" '+(item.availability==='low_stock'?'selected':'')+'>كمية محدودة</option><option value="out_of_stock" '+(item.availability==='out_of_stock'?'selected':'')+'>غير متوفر</option></select></div><div><label class="label">النشر</label><select class="field" id="oi'+item.id+'"><option value="true" '+(item.is_active?'selected':'')+'>منشور</option><option value="false" '+(!item.is_active?'selected':'')+'>متوقف</option></select></div><button class="btn ghost">حفظ</button></div></form>').join('')+'</div>':'<div class="empty">لا توجد عروض مسجلة حتى الآن.</div>');
     target.querySelectorAll('.offer-edit').forEach(form=>form.addEventListener('submit',async event=>{
       event.preventDefault();const id=form.dataset.offer;
-      const result=await supabase.from('shop_products').update({price:Number($('op'+id).value),entered_price:Number($('op'+id).value),entered_currency:'USD',currency:'USD',availability:$('oa'+id).value,is_active:$('oi'+id).value==='true'}).eq('id',id);
+      const current=offers.data.find(item=>item.id===id);
+      const nextPrice=Number($('op'+id).value);
+      const patch={availability:$('oa'+id).value,is_active:$('oi'+id).value==='true'};
+      if(!current||nextPrice!==Number(current.price)){
+        Object.assign(patch,{price:nextPrice,entered_price:nextPrice,entered_currency:'USD',currency:'USD'});
+      }
+      const result=await supabase.from('shop_products').update(patch).eq('id',id);
       if(result.error)alert(result.error.message);else alert('تم تحديث العرض.');
     }));
   }
