@@ -337,8 +337,12 @@ async function loadNearbyProducts(){
 }
 async function productDetail(id){
  const p=products.find(x=>String(x.id)===String(id))||allProducts.find(x=>String(x.id)===String(id));if(!p)return;
+ const variantResult=await supabase.from('product_variants').select('id,label,storage_gb,ram_gb,color').eq('product_id',id).order('label');
+ const variants=variantResult.data||[];
+ const variantLabel=v=>[v.label,v.storage_gb?v.storage_gb+'GB':'',v.ram_gb?'RAM '+v.ram_gb+'GB':'',v.color||''].filter(Boolean).join(' · ');
  modal('تفاصيل المنتج','<div class="panel"><h3>'+esc(p.name)+'</h3><p class="muted">'+esc(p.description||p.model||'')+'</p></div>'+
   (p.nearest_km!=null?'<p class="muted">أقرب متجر يبعد '+Number(p.nearest_km).toFixed(2)+' كم · '+Number(p.offers_count||0)+' عرض</p>':'<p class="muted">تظهر هنا عروض جميع المتاجر التي توفر هذا المنتج، دون حد للمسافة.</p>')+
+  (variants.length?'<div class="searchrow"><label class="label" for="productVariantFilter">قارن أسعار النسخة</label><select id="productVariantFilter" class="field"><option value="">كل النسخ</option>'+variants.map(v=>'<option value="'+v.id+'">'+esc(variantLabel(v))+'</option>').join('')+'</select></div>':'')+
   '<div class="sectionhead"><div><h3>المتاجر والأسعار</h3><div class="muted">يمكنك فتح صفحة أي متجر لمعرفة تفاصيله ومنتجاته</div></div></div>'+
   '<div class="searchrow"><label class="label" for="nearbyOfferSort">ترتيب المتاجر</label><select id="nearbyOfferSort" class="field"><option value="price">الأرخص أولاً</option><option value="distance">الأقرب أولاً</option></select><button class="btn" id="loadNearbyOffers" type="button">عرض جميع المتاجر</button></div>'+
   '<div id="nearbyOffersMessage" class="muted" style="margin:12px 0">اضغط لعرض كل المتاجر التي توفر المنتج.</div><div id="nearbyOffersResults"></div>'+
@@ -349,21 +353,24 @@ async function productDetail(id){
   try{
    let point=null;if($('nearbyOfferSort').value==='distance')point=await getUserLocation();
    const {data,error}=await supabase.rpc('get_nearby_offers',{p_product_id:id,p_lat:point?.lat??null,p_lng:point?.lng??null,p_radius_km:null,p_min_price:null,p_max_price:null,p_currency:null,p_condition:null,p_in_stock_only:false,p_sort:$('nearbyOfferSort').value,p_limit:100,p_offset:0});
-   if(error)throw error;const offers=data||[];
-   message.textContent=offers.length?'عُثر على '+offers.length+' عرض في جميع المتاجر.':'لا توجد متاجر لديها عرض منشور لهذا المنتج.';
+   if(error)throw error;
+   const allOffers=data||[],selectedVariant=$('productVariantFilter')?.value||'';
+   const offers=selectedVariant?allOffers.filter(o=>String(o.variant_id||'')===selectedVariant):allOffers;
+   message.textContent=offers.length?'عُثر على '+offers.length+' عرض'+(selectedVariant?' لهذه النسخة':' في جميع المتاجر')+'.':(selectedVariant?'لا توجد عروض لهذه النسخة حالياً.':'لا توجد متاجر لديها عرض منشور لهذا المنتج.');
    results.innerHTML=offers.length?'<div class="list">'+offers.map(o=>{
     const phone=String(o.primary_phone||'').replace(/[^0-9+]/g,'');const whatsapp=String(o.whatsapp||'').replace(/[^0-9]/g,'');
     return '<article class="item"><div style="flex:1;min-width:0"><strong>'+esc(o.shop_name||'متجر')+'</strong>'+(o.is_verified?' <span class="tag">موثق</span>':'')+
-     '<small>'+(o.distance_km!=null?'يبعد '+Number(o.distance_km).toFixed(2)+' كم':'المسافة غير محددة')+' · '+esc(o.variant_label||'')+'</small>'+
+     '<small>'+(o.distance_km!=null?'يبعد '+Number(o.distance_km).toFixed(2)+' كم':'المسافة غير محددة')+' · '+esc(o.variant_label||'نسخة عامة / غير محددة')+'</small>'+
      '<small>'+({new:'جديد',used:'مستعمل',refurbished:'مجدد'}[o.condition]||'')+' · '+({in_stock:'متوفر',low_stock:'كمية محدودة',out_of_stock:'غير متوفر'}[o.availability]||'')+'</small>'+
-     '<div class="dash-actions">'+(phone?'<a class="btn ghost" href="tel:'+esc(phone)+'">اتصال</a>':'')+(whatsapp?'<a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/'+whatsapp+'">واتساب</a>':'')+'<button class="btn outline open-shop-detail" data-shop-id="'+o.shop_id+'" type="button">صفحة المتجر</button>'+(o.availability!=='out_of_stock'?'<button class="btn place-order" data-place-order="'+o.offer_id+'" data-shop-name="'+esc(o.shop_name||'متجر')+'" data-product-name="'+esc(p.name)+'">اطلب من المتجر</button>':'')+'</div></div><b class="price">'+money(o.price)+'</b></article>';
-   }).join('')+'</div>':'<div class="empty">لا توجد عروض لهذا المنتج حالياً.</div>';
+     '<div class="dash-actions">'+(phone?'<a class="btn ghost" href="tel:'+esc(phone)+'">اتصال</a>':'')+(whatsapp?'<a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/'+whatsapp+'">واتساب</a>':'')+'<button class="btn outline open-shop-detail" data-shop-id="'+o.shop_id+'" type="button">صفحة المتجر</button>'+(o.availability!=='out_of_stock'?'<button class="btn place-order" data-place-order="'+o.offer_id+'" data-shop-name="'+esc(o.shop_name||'متجر')+'" data-product-name="'+esc(p.name+(o.variant_label?' - '+o.variant_label:''))+'">اطلب من المتجر</button>':'')+'</div></div><b class="price">'+money(o.price)+'</b></article>';
+   }).join('')+'</div>':'<div class="empty">لا توجد عروض مطابقة حالياً.</div>';
    results.querySelectorAll('.open-shop-detail').forEach(x=>x.addEventListener('click',()=>navigate('/shop/'+encodeURIComponent(x.dataset.shopId))));
-    results.querySelectorAll('[data-place-order]').forEach(x=>x.addEventListener('click',()=>startShopOrder(x.dataset.placeOrder,x.dataset.shopName,x.dataset.productName)));
+   results.querySelectorAll('[data-place-order]').forEach(x=>x.addEventListener('click',()=>startShopOrder(x.dataset.placeOrder,x.dataset.shopName,x.dataset.productName)));
   }catch(e){message.textContent=e.message||'تعذر تحميل عروض المتاجر.';}finally{button.disabled=false;}
  }
  $('loadNearbyOffers').addEventListener('click',fetchOffers);
  $('nearbyOfferSort').addEventListener('change',()=>{if($('nearbyOffersResults').innerHTML)fetchOffers();});
+ $('productVariantFilter')?.addEventListener('change',()=>{if($('nearbyOffersResults').innerHTML)fetchOffers();});
 }
 function renderShops(){
  $('shops').innerHTML=shops.length?shops.map(s=>'<article class="panel shop-card"><div style="display:flex;align-items:center;gap:12px">'+(s.logo_url?'<img src="'+esc(s.logo_url)+'" alt="" style="width:58px;height:58px;object-fit:cover;border-radius:12px">':'<span style="font-size:30px">🏪</span>')+'<div style="min-width:0"><h3 style="margin:0">'+esc(s.name)+'</h3><div class="muted">'+esc([s.governorate_name,s.city,s.area].filter(Boolean).join(' · '))+'</div></div></div><div class="muted" style="margin:10px 0">'+esc(s.address||'العنوان غير محدد')+(s.distance_km!=null?' · '+Number(s.distance_km).toFixed(1)+' كم':'')+'</div>'+(s.is_verified?'<span class="tag">متجر موثق</span>':'')+'<button class="btn ghost open-shop-detail" data-shop-id="'+s.shop_id+'" type="button" style="width:100%;margin-top:10px">عرض المتجر والمنتجات</button></article>').join(''):'<div class="empty" style="grid-column:1/-1">لا توجد متاجر عامة منشورة حالياً.</div>';
