@@ -537,18 +537,19 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
   }
 
   async function adminOverview(target) {
-    const [merchants,shops,products,requests,rates]=await Promise.all([
+    const [merchants,shops,products,requests,merchantApps,rates]=await Promise.all([
       query(supabase.rpc('admin_list_merchants')),
       query(supabase.from('shops').select('id',{count:'exact',head:true})),
       query(supabase.from('products').select('id',{count:'exact',head:true})),
       query(supabase.from('product_requests').select('id',{count:'exact',head:true}).eq('status','pending')),
+      query(supabase.from('merchant_applications').select('id',{count:'exact',head:true}).eq('status','pending')),
       query(supabase.from('exchange_rates').select('id,rate,source,captured_at').eq('base_currency','USD').eq('quote_currency','SYP').eq('is_active',true).eq('is_demo',false).limit(1))
     ]);
     target.innerHTML=shell('نظرة عامة على المنصة','إحصاءات تشغيلية ومهام تحتاج إلى متابعة.',
-      stats([stat(merchants.data?.length||0,'حسابات التجار'),stat(shops.count||0,'المتاجر'),stat(products.count||0,'منتجات الكتالوج'),stat(requests.count||0,'طلبات معلقة')])+
+      stats([stat(merchants.data?.length||0,'حسابات التجار'),stat(shops.count||0,'المتاجر'),stat(products.count||0,'منتجات الكتالوج'),stat(requests.count||0,'طلبات منتجات معلقة'),stat(merchantApps.count||0,'طلبات تجار معلقة')])+
       '<div class="dash-rate">'+(rates.data[0]?'<strong>سعر الصرف النشط: '+Number(rates.data[0].rate).toLocaleString('en-US')+' ل.س لكل دولار</strong><div class="muted">'+esc(rates.data[0].source)+' · '+dateText(rates.data[0].captured_at)+'</div>':'<strong>لا يوجد سعر صرف حقيقي نشط</strong><div class="muted">أضف السعر الذي تعتمد عليه قبل السماح للتجار بإدخال أسعار بالليرة.</div>')+'</div>'+
-      '<div class="dash-actions"><button class="btn" id="adminRatesGo">إدارة سعر الصرف</button><button class="btn ghost" id="adminRequestsGo">مراجعة الطلبات</button></div>');
-    $('adminRatesGo').onclick=()=>selectTab('rates');$('adminRequestsGo').onclick=()=>selectTab('requests');
+      '<div class="dash-actions"><button class="btn" id="adminRatesGo">إدارة سعر الصرف</button><button class="btn ghost" id="adminRequestsGo">مراجعة طلبات المنتجات</button><button class="btn ghost" id="adminMerchantAppsGo">مراجعة طلبات التجار</button></div>');
+    $('adminRatesGo').onclick=()=>selectTab('rates');$('adminRequestsGo').onclick=()=>selectTab('requests');$('adminMerchantAppsGo').onclick=()=>selectTab('merchantApplications');
   }
 
   async function adminRates(target) {
