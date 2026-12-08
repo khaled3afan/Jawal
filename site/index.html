@@ -324,6 +324,7 @@ function productCard(p){
  const image=p.image_url?'<img loading="lazy" decoding="async" src="'+esc(p.image_url)+'" alt="'+esc(p.name)+'" onerror="this.closest(\'.product-image\').classList.add(\'image-failed\');this.remove()">':'';
  return '<article class="product product-card"><div class="pimg product-image">'+image+(!p.image_url?'<span class="product-placeholder">'+(String(p.categories?.name_ar||'').includes('سماعات')?'🎧':String(p.categories?.name_ar||'').includes('شاحن')?'🔌':'📱')+'</span>':'')+'</div><div class="pbody product-card-body"><span class="tag">'+esc(p.categories?.name_ar||'منتج')+'</span><h3>'+esc(p.name)+'</h3>'+(details?'<div class="muted product-details">'+esc(details)+'</div>':'')+(count?'<div class="product-offers">متوفر لدى '+count+' '+(count===1?'متجر':'متاجر')+'</div>':(nearby?'<div class="muted product-nearby">📍 '+esc(nearby)+'</div>':''))+'<div class="product-card-bottom"><div class="price">'+(p.min_price_usd!=null?money(p.min_price_usd):'عرض تفاصيل المنتج')+'</div><button class="btn ghost product-detail" data-id="'+p.id+'">تفاصيل ومقارنة الأسعار</button></div></div></article>';
 }
+function clearListingPagination(){document.querySelectorAll('#productResults .listing-pagination,#productResults .listing-summary').forEach(node=>node.remove());}
 function listingPaginationHtml(page,pages,total){
  if(pages<=1)return '<div class="listing-summary">عرض '+total+' منتج'+(total===1?'':'اً')+'</div>';
  const start=Math.max(1,Math.min(page-2,pages-4)),end=Math.min(pages,start+4);
@@ -374,11 +375,13 @@ function renderCategories(){
  }));
 }
 function renderProducts(rows){
+ clearListingPagination();
  $('categorySections').classList.add('hidden');$('productResults').classList.remove('hidden');
  $('productCount').textContent=rows.length+' منتج';$('products').innerHTML=rows.length?rows.map(productCard).join(''):'<div class="empty" style="grid-column:1/-1">لا توجد منتجات مطابقة حالياً.</div>';
  bindProductCards($('products'));
 }
 async function openCategoryPage(slug){
+ clearListingPagination();
  const group=categoryGroups().find(g=>g.slug===slug);if(!group){navigate('/',true);return;}
  show('homeView');$('categorySections').classList.add('hidden');$('productResults').classList.remove('hidden');
  const params=new URLSearchParams(location.search),page=Math.max(1,Number(params.get('page')||1)),term=(params.get('q')||'').trim(),pageSize=12;
@@ -604,8 +607,10 @@ function startShopOrder(offerId,shopName,productName){
  });
 }
 function modal(title,content){const close=()=>{if(routePath().startsWith('/product/'))navigate('/');else $('modalRoot').innerHTML='';};$('modalRoot').innerHTML='<div class="modalback" id="modalBack"><div class="modal"><div class="modalhead"><h2>'+esc(title)+'</h2><button class="close" id="modalClose">×</button></div>'+content+'</div></div>';$('modalClose').addEventListener('click',close);$('modalBack').addEventListener('click',e=>{if(e.target.id==='modalBack')close();});}
-$('searchBtn').addEventListener('click',doSearch);$('searchInput').addEventListener('keydown',e=>{if(e.key==='Enter')doSearch();});$('nearbyProductsBtn').addEventListener('click',loadNearbyProducts);$('sortShopsNearBtn').addEventListener('click',sortShopsByLocation);$('backToShopsBtn').addEventListener('click',()=>navigate('/shops'));$('latestProductsBtn').addEventListener('click',async()=>{await loadHome();$('nearbySearchMessage').textContent='';$('productsHeading').textContent='أحدث المنتجات';});
+$('searchBtn').addEventListener('click',()=>doSearch(1));$('searchInput').addEventListener('keydown',e=>{if(e.key==='Enter')doSearch(1);});$('nearbyProductsBtn').addEventListener('click',loadNearbyProducts);$('sortShopsNearBtn').addEventListener('click',sortShopsByLocation);$('backToShopsBtn').addEventListener('click',()=>navigate('/shops'));$('latestProductsBtn').addEventListener('click',async()=>{await loadHome();$('nearbySearchMessage').textContent='';$('productsHeading').textContent='أحدث المنتجات';});
 async function doSearch(page=1){
+ clearListingPagination();
+ page=Number.isInteger(page)&&page>0?page:1;
  const term=$('searchInput').value.trim();
  if(!term){await loadHome();return;}
  const safe=term.replace(/[%,()]/g,' ').trim(),pageSize=12,from=(page-1)*pageSize;
