@@ -940,28 +940,42 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       branchRequestsHtml)+
       shell('إدارة التجار والمتاجر والفروع','إدارة المتاجر الرئيسية وفروعها والاشتراكات. اشتراك المتجر الرئيسي يشمل جميع فروعه.',
       stats([stat(merchants.length,'حسابات التجار'),stat(shops.filter(x=>!x.is_demo).length,'متاجر وفروع فعلية'),stat(rootCount,'متاجر رئيسية'),stat(branchCount,'فروع'),stat(activeCount,'متاجر نشطة'),stat(suspendedCount,'متاجر موقوفة'),stat(verifiedCount,'متاجر موثقة')])+
-      '<div class="formgrid"><div><label class="label" for="adminShopSearch">بحث باسم التاجر أو المتجر أو الهاتف أو العنوان</label><input class="field" id="adminShopSearch" type="search" placeholder="اكتب كلمة للبحث"></div><div><label class="label" for="adminShopFilter">تصفية حسب الحالة</label><select class="field" id="adminShopFilter"><option value="all">كل الحالات</option><option value="active">نشط</option><option value="suspended">موقوف</option><option value="verified">موثق</option><option value="unverified">غير موثق</option><option value="demo">تجريبي</option></select></div></div>'+
+      '<div class="formgrid"><div><label class="label" for="adminShopSearch">بحث باسم التاجر أو المتجر أو الهاتف أو العنوان</label><input class="field" id="adminShopSearch" type="search" placeholder="اكتب كلمة للبحث"></div><div><label class="label" for="adminShopFilter">تصفية حسب الحالة</label><select class="field" id="adminShopFilter"><option value="all">كل الحالات</option><option value="active">نشط</option><option value="suspended">موقوف</option><option value="verified">موثق</option><option value="unverified">غير موثق</option><option value="demo">تجريبي</option></select></div><div class="full shop-pagination"><label class="muted">سجلات الصفحة <select class="field" id="adminShopPageSize"><option value="10">10</option><option value="20">20</option><option value="50">50</option></select></label><span class="muted" id="adminShopPageInfo"></span><button type="button" class="btn ghost" id="adminShopPrev" disabled>السابق</button><button type="button" class="btn ghost" id="adminShopNext">التالي</button></div></div>'+
       '<style>#adminMerchantCards.admin-flat-shop-view{display:block}#adminMerchantCards.admin-flat-shop-view>.admin-merchant-card{display:contents}#adminMerchantCards.admin-flat-shop-view>.admin-merchant-card>div.dash-row{display:none}#adminMerchantCards.admin-flat-shop-view>.admin-merchant-card>details{display:contents}#adminMerchantCards.admin-flat-shop-view>.admin-merchant-card>details>summary{display:none}#adminMerchantCards.admin-flat-shop-view .admin-shop-card{margin:10px 0}</style>'+
       '<p class="muted">يمكن إيقاف فرع دون التأثير على بقية الفروع. إيقاف المتجر الرئيسي يوقف ظهوره وجميع فروعه.</p>')+
       '<div class="dash-row" style="justify-content:flex-start;gap:8px;margin:14px 0"><button type="button" class="btn" id="adminViewMerchants">عرض التجار</button><button type="button" class="btn ghost" id="adminViewShops">عرض المتاجر</button></div>'+
       shell('دليل التجار والمتاجر','يمكنك التبديل بين حسابات التجار وسجلات المتاجر.',
         merchantCards?'<div class="dash-list" id="adminMerchantCards">'+merchantCards+'</div>':'<div class="empty">لا توجد حسابات تجار.</div>');
+    let shopPage=1;
     const applyFilters=()=>{
       const term=$('adminShopSearch').value.trim().toLowerCase();
       const filter=$('adminShopFilter').value;
+      const allShopCards=[...target.querySelectorAll('.admin-shop-card')];
+      const filteredShops=allShopCards.filter(shop=>{
+        const merchantCard=shop.closest('.admin-merchant-card');
+        const merchantMatch=!term||String(merchantCard?.dataset.search||'').includes(term);
+        const matchText=!term||String(shop.dataset.search||'').includes(term)||merchantMatch;
+        const matchStatus=filter==='all'||(filter==='verified'?shop.dataset.verified==='true':filter==='unverified'?shop.dataset.verified==='false':filter==='demo'?shop.dataset.demo==='true':shop.dataset.status===filter);
+        return matchText&&matchStatus;
+      });
+      const pageSize=Number($('adminShopPageSize').value)||10;
+      const totalPages=Math.max(1,Math.ceil(filteredShops.length/pageSize));
+      shopPage=Math.min(Math.max(1,shopPage),totalPages);
+      const first=(shopPage-1)*pageSize;
+      const visibleSet=new Set(filteredShops.slice(first,first+pageSize));
       target.querySelectorAll('.admin-merchant-card').forEach(card=>{
         const shopsInCard=[...card.querySelectorAll('.admin-shop-card')];
-        const merchantMatch=!term||card.dataset.search.includes(term);
+        const merchantMatch=!term||String(card.dataset.search||'').includes(term);
         let visibleShops=0;
         shopsInCard.forEach(shop=>{
-          const matchText=!term||shop.dataset.search.includes(term)||merchantMatch;
-          const matchStatus=filter==='all'||(filter==='verified'?shop.dataset.verified==='true':filter==='unverified'?shop.dataset.verified==='false':filter==='demo'?shop.dataset.demo==='true':shop.dataset.status===filter);
-          const visible=matchText&&matchStatus;
+          const visible=visibleSet.has(shop);
           shop.hidden=!visible;if(visible)visibleShops++;
         });
-        const showMerchant=visibleShops>0||(shopsInCard.length===0&&merchantMatch&&filter==='all');
-        card.hidden=!showMerchant;
+        card.hidden=visibleShops===0&&!(shopsInCard.length===0&&merchantMatch&&filter==='all');
       });
+      $('adminShopPageInfo').textContent=filteredShops.length?'عرض '+(first+1)+'–'+Math.min(first+pageSize,filteredShops.length)+' من '+filteredShops.length+' متجر':'لا توجد نتائج';
+      $('adminShopPrev').disabled=shopPage<=1;
+      $('adminShopNext').disabled=shopPage>=totalPages;
     };
     const merchantViewButton=$('adminViewMerchants');
     const shopViewButton=$('adminViewShops');
@@ -978,8 +992,12 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
     merchantViewButton.addEventListener('click',()=>setDirectoryView('merchants'));
     shopViewButton.addEventListener('click',()=>setDirectoryView('shops'));
     setDirectoryView('merchants');
-    $('adminShopSearch').addEventListener('input',applyFilters);
-    $('adminShopFilter').addEventListener('change',applyFilters);
+    $('adminShopSearch').addEventListener('input',()=>{shopPage=1;applyFilters();});
+    $('adminShopFilter').addEventListener('change',()=>{shopPage=1;applyFilters();});
+    $('adminShopPageSize').addEventListener('change',()=>{shopPage=1;applyFilters();});
+    $('adminShopPrev').addEventListener('click',()=>{shopPage--;applyFilters();});
+    $('adminShopNext').addEventListener('click',()=>{shopPage++;applyFilters();});
+    applyFilters();
     target.querySelectorAll('[data-review-branch]').forEach(button=>button.addEventListener('click',async()=>{
       const id=button.dataset.reviewBranch,action=button.dataset.action;
       button.disabled=true;
