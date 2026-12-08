@@ -585,7 +585,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       applications.data.length?'<div class="dash-list">'+applications.data.map(item=>{
         const applicant=profileMap.get(item.user_id)||{};
         return '<article class="dash-row merchant-application-review" data-application="'+item.id+'"><div style="flex:1;min-width:0"><strong>'+esc(item.requested_shop_name)+'</strong><div class="muted">'+esc(applicant.display_name||'مستخدم')+' · '+esc(item.contact_phone||applicant.phone||'')+' · '+dateText(item.created_at)+'</div>'+(item.city?'<div class="muted">المدينة: '+esc(item.city)+'</div>':'')+(item.address?'<div class="muted">العنوان: '+esc(item.address)+'</div>':'')+(item.description?'<p>'+esc(item.description)+'</p>':'')+(item.admin_note?'<p class="muted">ملاحظة الإدارة: '+esc(item.admin_note)+'</p>':'')+'<span class="tag">'+statusLabel[item.status]+'</span></div>'+(item.status==='pending'?'<div class="review-controls"><input class="field application-note" maxlength="1000" placeholder="ملاحظة للإدارة أو سبب الرفض"><button class="btn application-approve">موافقة وتفعيل حساب التاجر</button><button class="btn danger application-reject">رفض الطلب</button><div class="application-message" role="status" aria-live="polite"></div></div>':'')+'</article>';
-      }).join('')+'</div>':'<div class="empty">لا توجد طلبات حساب تاجر حتى الآن.</div>'));
+      }).join('')+'</div>':'<div class="empty">لا توجد طلبات حساب تاجر حتى الآن.</div>');
     target.querySelectorAll('.merchant-application-review').forEach(card=>{
       const review=async(action,button)=>{
         button.disabled=true;
