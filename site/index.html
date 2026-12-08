@@ -335,7 +335,7 @@ async function loadNearbyProducts(){
   renderCategories();renderProducts(products);
  }catch(e){message.textContent=e.message||'تعذر تحميل المنتجات.';}finally{button.disabled=false;}
 }
-async async function productDetail(id){
+async function productDetail(id){
  const p=products.find(x=>String(x.id)===String(id))||allProducts.find(x=>String(x.id)===String(id));if(!p)return;
  const variantResult=await supabase.from('product_variants').select('id,label,storage_gb,ram_gb,color').eq('product_id',id).order('label');
  const variants=variantResult.data||[];
