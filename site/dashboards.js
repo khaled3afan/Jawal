@@ -1059,7 +1059,9 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       $('ncMessage').innerHTML=note(result.error?.message||'تمت إضافة القسم.',''+(result.error?'error':'ok'));if(!result.error)renderTab('categories','تم حفظ التغييرات على الأقسام والعلامات التجارية.');
     });
     target.innerHTML+=shell('الأقسام الحالية','',
-      cats.data.length?'<div class="dash-list">'+cats.data.map(c=>'<div class="dash-row"><strong>'+esc(c.name_ar)+'</strong><span class="muted">ترتيب العرض: '+c.sort_order+'</span></div>').join('')+'</div>':'<div class="empty">لا توجد أقسام.</div>');
+      tableToolsMarkup('adminCategoriesTools','ابحث باسم القسم...')+
+      (cats.data.length?'<div class="table-scroll"><table class="admin-data-table"><thead><tr><th>اسم القسم</th><th>المعرّف</th><th>القسم الأب</th><th>الترتيب</th></tr></thead><tbody>'+cats.data.map(item=>'<tr data-page-row data-search="'+esc(item.name_ar.toLowerCase())+'"><td><strong>'+esc(item.name_ar)+'</strong></td><td>'+item.id+'</td><td>'+esc(cats.data.find(parent=>String(parent.id)===String(item.parent_id))?.name_ar||'قسم رئيسي')+'</td><td>'+item.sort_order+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">لا توجد أقسام.</div>'));
+    bindTableTools(target,'adminCategoriesTools');
     target.innerHTML+=shell('إضافة علامة تجارية','',
       '<form id="newBrand" class="formgrid">'+field('اسم العلامة التجارية','nbName','text','','required')+'<div class="full"><button class="btn">إضافة العلامة</button><span id="nbMessage"></span></div></form>');
     $('newBrand').addEventListener('submit',async event=>{
@@ -1068,7 +1070,8 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       const result=await supabase.from('brands').insert({name,slug});
       $('nbMessage').innerHTML=note(result.error?.message||'تمت إضافة العلامة التجارية.',''+(result.error?'error':'ok'));if(!result.error)renderTab('categories','تم حفظ التغييرات على الأقسام والعلامات التجارية.');
     });
-    target.innerHTML+=shell('العلامات التجارية','',brands.data.length?'<div class="dash-list">'+brands.data.map(b=>'<div class="dash-row"><strong>'+esc(b.name)+'</strong><span class="muted">'+esc(b.slug)+'</span></div>').join('')+'</div>':'<div class="empty">لا توجد علامات تجارية.</div>');
+    target.innerHTML+=shell('العلامات التجارية','',tableToolsMarkup('adminBrandsTools','ابحث باسم العلامة التجارية...')+(brands.data.length?'<div class="table-scroll"><table class="admin-data-table"><thead><tr><th>العلامة التجارية</th><th>المعرّف النصي</th></tr></thead><tbody>'+brands.data.map(item=>'<tr data-page-row data-search="'+esc(item.name.toLowerCase())+'"><td><strong>'+esc(item.name)+'</strong></td><td>'+esc(item.slug)+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">لا توجد علامات تجارية.</div>'));
+    bindTableTools(target,'adminBrandsTools');
   }
 
   async function adminProfile(target) { return profilePanel(target); }
