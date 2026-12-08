@@ -337,9 +337,11 @@ function bindListingPagination(root,callback){
 function bindProductCards(root){root.querySelectorAll('.product-detail').forEach(b=>b.addEventListener('click',()=>navigate('/product/'+encodeURIComponent(b.dataset.id))));}
 async function renderCategorySections(){
  const groups=categoryGroups();
+ const offerCatalog=await supabase.rpc('get_nearby_products',{p_lat:null,p_lng:null,p_radius_km:null,p_category_id:null,p_brand_id:null,p_search:null,p_limit:500,p_offset:0});
+ const allOfferRows=offerCatalog.data||[];
  const results=await Promise.all(groups.map(async g=>{
-  const offersResult=await supabase.rpc('get_nearby_products',{p_lat:null,p_lng:null,p_radius_km:null,p_category_id:g.rootId,p_brand_id:null,p_search:null,p_limit:30,p_offset:0});
-  const offerRows=offersResult.data||[];
+  const groupIds=new Set(g.ids.map(String));
+  const offerRows=allOfferRows.filter(item=>groupIds.has(String(item.category_id)));
   const offerMap=new Map(offerRows.map(item=>[String(item.product_id),item]));
   const offeredIds=offerRows.slice(0,4).map(item=>item.product_id);
   let offeredProducts=[];
