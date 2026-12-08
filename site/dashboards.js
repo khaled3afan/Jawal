@@ -54,9 +54,10 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       setPage(title,subtitle,tabsFor(),'overview');
     } catch (error) { fail(root(),error); }
   }
-  async function renderTab(tab) {
+  async function renderTab(tab, feedback) {
     const target = root();
     target.innerHTML = '<div class="empty">جارٍ تحميل القسم…</div>';
+    let loadError = null;
     try {
       if (role==='admin') {
         if (tab==='overview') return await adminOverview(target);
@@ -79,7 +80,16 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
         if (tab==='requests') return await userRequests(target);
       }
       if (tab==='profile') return await profilePanel(target);
-    } catch (error) { fail(target,error); }
+    } catch (error) {
+      loadError = error;
+      fail(target,error);
+    } finally {
+      if (feedback && !loadError) {
+        const message = typeof feedback === 'string' ? feedback : feedback.message;
+        const type = typeof feedback === 'string' ? 'ok' : (feedback.type || 'ok');
+        if (message) target.insertAdjacentHTML('afterbegin',note(message,type));
+      }
+    }
   }
 
   async function profilePanel(target) {
@@ -121,7 +131,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       if(!confirm('هل تريد إلغاء هذا الطلب؟'))return;
       button.disabled=true;
       const updated=await supabase.rpc('customer_cancel_shop_order',{p_order_id:button.dataset.cancelOrder});
-      if(updated.error){alert(updated.error.message);button.disabled=false;}else renderTab('orders');
+      if(updated.error){alert(updated.error.message);button.disabled=false;}else renderTab('orders','تم تحديث الطلب بنجاح.');
     }));
   }
 
@@ -164,7 +174,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
           details:$('drDetails').value.trim()||null
         }).select('id,status').single();
         if(result.error) throw result.error;
-        await renderTab('requests');
+        await renderTab('requests','تم إرسال طلب المنتج إلى الإدارة للمراجعة.');
       } catch(error) {
         message.innerHTML=note('تعذر إرسال الطلب: '+(error?.message||'خطأ غير معروف'),'error');
         button.disabled=false;
@@ -203,7 +213,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
     target.querySelectorAll('[data-order-status]').forEach(button=>button.addEventListener('click',async()=>{
       button.disabled=true;
       const updated=await supabase.rpc('merchant_update_shop_order',{p_order_id:button.dataset.orderId,p_new_status:button.dataset.orderStatus,p_merchant_note:null});
-      if(updated.error){alert(updated.error.message);button.disabled=false;}else renderTab('orders');
+      if(updated.error){alert(updated.error.message);button.disabled=false;}else renderTab('orders','تم تحديث الطلب بنجاح.');
     }));
   }
   function selectTab(tab) { const button=$('accountTabs').querySelector('[data-dash-tab="'+tab+'"]'); if(button)button.click(); }
@@ -384,7 +394,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       alert(sub.data?.plan_code==='trial'
         ? 'تم إنشاء المتجر الرئيسي وبدأت تجربتك المجانية لمدة 90 يوماً.'
         : 'تم إنشاء المتجر الرئيسي. يحتاج إلى تفعيل اشتراك من الإدارة قبل ظهوره للعملاء.');
-      closePicker();renderTab('shops');
+      closePicker();renderTab('shops','تم تحديث بيانات المتجر بنجاح.');
     });
     $('branchRequestForm')?.addEventListener('submit',async event=>{
       event.preventDefault();const button=event.submitter;button.disabled=true;
@@ -400,7 +410,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       }).select('id').single();
       if(result.error){$('brMessage').innerHTML=note(result.error.message,'error');button.disabled=false;return;}
       alert('تم إرسال طلب إضافة الفرع. سيظهر بعد مراجعة المدير والموافقة عليه.');
-      renderTab('shops');
+      renderTab('shops','تم تحديث بيانات المتجر بنجاح.');
     });
     target.querySelectorAll('.shop-edit').forEach(form=>form.addEventListener('submit',async event=>{
       event.preventDefault();const id=form.dataset.shop,latValue=$('slat'+id).value,lngValue=$('slng'+id).value;
@@ -421,7 +431,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
         if(contactResult?.error){contactError=contactResult.error;break;}
       }
       if(contactError)alert('تم تحديث بيانات المتجر، لكن تعذر حفظ وسيلة تواصل: '+contactError.message);
-      else {alert('تم تحديث بيانات المتجر ووسائل التواصل.');renderTab('shops');}
+      else {alert('تم تحديث بيانات المتجر ووسائل التواصل.');renderTab('shops','تم تحديث بيانات المتجر بنجاح.');}
     }));
   }
 
@@ -467,7 +477,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       if(enteredCurrency==='SYP'&&!hasRealRate){$('moMessage').innerHTML=note('لا يوجد سعر صرف حقيقي نشط. اختر الدولار أو انتظر اعتماد سعر الصرف من الإدارة.','error');button.disabled=false;return;}
       const result=await supabase.from('shop_products').insert({shop_id:$('moShop').value,product_id:selectedProduct,variant_id:variantSelect.value||null,price:enteredPrice,currency:'USD',entered_price:enteredPrice,entered_currency:enteredCurrency,condition:$('moCondition').value,availability:$('moAvailability').value,note:$('moNote').value.trim()||null,is_active:true});
       $('moMessage').innerHTML=note(result.error?.message||'تم حفظ العرض.',''+(result.error?'error':'ok'));button.disabled=false;
-      if(!result.error)renderTab('offers');
+      if(!result.error)renderTab('offers','تم حفظ العرض وتحديث قائمة العروض.');
     });
     target.innerHTML+=shell('عروض متاجري','يمكن تعديل السعر والتوفر أو إيقاف العرض دون حذف السجل. تظهر النسخة المحددة لكل عرض.', 
       offers.data.length?'<div class="dash-list">'+offers.data.map(item=>'<form class="dash-row offer-edit" data-offer="'+item.id+'"><div class="offer-title"><strong>'+esc(item.products?.name||'منتج')+' '+esc(item.products?.model||'')+'</strong><div class="muted">'+esc(item.shops?.name||'')+' · '+esc(item.product_variants?.label||'نسخة عامة / غير محددة')+' · '+statusText(item.condition)+' · '+(item.is_active?'منشور':'متوقف')+'</div></div><div class="offer-controls">'+field('السعر USD','op'+item.id,'number',item.price,'required min="0.01" step="0.01')+'<div><label class="label">التوفر</label><select class="field" id="oa'+item.id+'"><option value="in_stock" '+(item.availability==='in_stock'?'selected':'')+'>متوفر</option><option value="low_stock" '+(item.availability==='low_stock'?'selected':'')+'>كمية محدودة</option><option value="out_of_stock" '+(item.availability==='out_of_stock'?'selected':'')+'>غير متوفر</option></select></div><div><label class="label">النشر</label><select class="field" id="oi'+item.id+'"><option value="true" '+(item.is_active?'selected':'')+'>منشور</option><option value="false" '+(!item.is_active?'selected':'')+'>متوقف</option></select></div><button class="btn ghost">حفظ</button></div></form>').join('')+'</div>':'<div class="empty">لا توجد عروض مسجلة حتى الآن.</div>');
@@ -514,7 +524,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       if(!(rate>0)||!source){$('rateMessage').innerHTML=note('أدخل سعراً موجباً ومصدراً واضحاً.','error');button.disabled=false;return;}
       const saved=await supabase.rpc('admin_set_usd_syp_rate',{p_rate:rate,p_source:source,p_captured_at:captured});
       $('rateMessage').innerHTML=note(saved.error?.message||'تم اعتماد سعر الصرف الجديد.',''+(saved.error?'error':'ok'));button.disabled=false;
-      if(!saved.error)renderTab('rates');
+      if(!saved.error)renderTab('rates','تم اعتماد سعر الصرف وتحديث السجل.');
     });
     target.innerHTML+=shell('سجل أسعار الصرف','السجلات التجريبية لا تدخل في حساب أسعار التجار.',
       rates.data.length?'<div class="dash-list">'+rates.data.map(item=>'<div class="dash-row"><div><strong>1 USD = '+Number(item.rate).toLocaleString('en-US')+' SYP</strong><div class="muted">'+esc(item.source)+' · '+dateText(item.captured_at)+'</div></div><span class="tag">'+(item.is_demo?'تجريبي':item.is_active?'نشط':'غير نشط')+'</span></div>').join('')+'</div>':'<div class="empty">لا توجد سجلات لأسعار الصرف.</div>');
@@ -539,7 +549,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
           p_admin_note:card.querySelector('.review-note').value.trim()||null
         });
         if(reviewed.error){alert(reviewed.error.message);button.disabled=false;return;}
-        renderTab('requests');
+        renderTab('requests','تم تحديث حالة طلب المنتج.');
       });
       card.querySelector('.review-reject')?.addEventListener('click',async()=>{
         const button=card.querySelector('.review-reject');button.disabled=true;
@@ -548,7 +558,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
           p_admin_note:card.querySelector('.review-note').value.trim()||null
         });
         if(reviewed.error){alert(reviewed.error.message);button.disabled=false;return;}
-        renderTab('requests');
+        renderTab('requests','تم تحديث حالة طلب المنتج.');
       });
     });
   }
@@ -612,14 +622,14 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       const result=await supabase.from('products').insert({name,category_id:Number($('apCategory').value),brand_id:$('apBrand').value?Number($('apBrand').value):null,model:model||null,image_url:imageUrl,description:$('apDescription').value.trim()||null,status:'approved',created_by:session().user.id});
       if(result.error&&uploadedPath)await supabase.storage.from('product-images').remove([uploadedPath]);
       $('apMessage').innerHTML=note(result.error?.message||'تمت إضافة المنتج إلى الكتالوج.',''+(result.error?'error':'ok'));button.disabled=false;
-      if(!result.error)renderTab('products');
+      if(!result.error)renderTab('products','تم حفظ التغييرات على الكتالوج والتوافق.');
     });
-    $('compatibilityForm').addEventListener('submit',async event=>{event.preventDefault();const button=event.submitter;button.disabled=true;const saved=await supabase.from('accessory_compatibility').upsert({phone_id:$('compatPhone').value,accessory_id:$('compatAccessory').value},{onConflict:'accessory_id,phone_id',ignoreDuplicates:true});$('compatMessage').innerHTML=note(saved.error?.message||'تم حفظ علاقة التوافق.',''+(saved.error?'error':'ok'));button.disabled=false;if(!saved.error)renderTab('products');});
-    target.querySelectorAll('.remove-compatibility').forEach(button=>button.addEventListener('click',async()=>{if(!confirm('إزالة علاقة التوافق هذه؟'))return;button.disabled=true;const removed=await supabase.from('accessory_compatibility').delete().eq('phone_id',button.dataset.phone).eq('accessory_id',button.dataset.accessory);if(removed.error){alert(removed.error.message);button.disabled=false;}else renderTab('products');}));
+    $('compatibilityForm').addEventListener('submit',async event=>{event.preventDefault();const button=event.submitter;button.disabled=true;const saved=await supabase.from('accessory_compatibility').upsert({phone_id:$('compatPhone').value,accessory_id:$('compatAccessory').value},{onConflict:'accessory_id,phone_id',ignoreDuplicates:true});$('compatMessage').innerHTML=note(saved.error?.message||'تم حفظ علاقة التوافق.',''+(saved.error?'error':'ok'));button.disabled=false;if(!saved.error)renderTab('products','تم حفظ التغييرات على الكتالوج والتوافق.');});
+    target.querySelectorAll('.remove-compatibility').forEach(button=>button.addEventListener('click',async()=>{if(!confirm('إزالة علاقة التوافق هذه؟'))return;button.disabled=true;const removed=await supabase.from('accessory_compatibility').delete().eq('phone_id',button.dataset.phone).eq('accessory_id',button.dataset.accessory);if(removed.error){alert(removed.error.message);button.disabled=false;}else renderTab('products','تم حفظ التغييرات على الكتالوج والتوافق.');}));
     target.querySelectorAll('.product-status').forEach(select=>select.addEventListener('change',async()=>{
       select.disabled=true;
       const result=await supabase.from('products').update({status:select.value}).eq('id',select.dataset.product);
-      if(result.error){alert(result.error.message);select.disabled=false;}else renderTab('products');
+      if(result.error){alert(result.error.message);select.disabled=false;}else renderTab('products','تم حفظ التغييرات على الكتالوج والتوافق.');
     }));
     target.querySelectorAll('.variant-new').forEach(form=>form.addEventListener('submit',async event=>{
       event.preventDefault();const button=form.querySelector('button');button.disabled=true;
@@ -630,7 +640,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
         ram_gb:value('ram_gb')?Number(value('ram_gb')):null,
         color:value('color')||null
       });
-      if(result.error){alert(result.error.message);button.disabled=false;}else renderTab('products');
+      if(result.error){alert(result.error.message);button.disabled=false;}else renderTab('products','تم حفظ التغييرات على الكتالوج والتوافق.');
     }));
     target.querySelectorAll('.variant-edit').forEach(form=>form.addEventListener('submit',async event=>{
       event.preventDefault();const id=form.dataset.variant;const button=form.querySelector('button');button.disabled=true;
@@ -640,7 +650,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
         ram_gb:$('vr'+id).value?Number($('vr'+id).value):null,
         color:$('vc'+id).value.trim()||null
       }).eq('id',id);
-      if(result.error){alert(result.error.message);button.disabled=false;}else renderTab('products');
+      if(result.error){alert(result.error.message);button.disabled=false;}else renderTab('products','تم حفظ التغييرات على الكتالوج والتوافق.');
     }));
   }
 
@@ -713,7 +723,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       const result=await supabase.rpc('admin_review_subscription_payment_request',{p_request_id:id,p_action:action,p_admin_note:adminNote.trim()||null});
       if(result.error){alert(result.error.message);button.disabled=false;return;}
       alert(action==='approve'?'تم التحقق وتفعيل الاشتراك.':'تم رفض طلب الاشتراك.');
-      await renderTab('payments');
+      await renderTab('payments','تم تحديث طلب الاشتراك.');
     }));
   }
 
@@ -860,7 +870,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       const result=await supabase.rpc('admin_review_shop_branch_request',{p_request_id:id,p_action:action,p_admin_note:null});
       if(result.error){alert(result.error.message);button.disabled=false;return;}
       alert(action==='approve'?'تمت الموافقة وإنشاء الفرع.':'تم رفض طلب الفرع.');
-      renderTab('shops');
+      renderTab('shops','تم تحديث بيانات المتجر بنجاح.');
     }));
     target.querySelectorAll('[data-activate-sub]').forEach(button=>button.addEventListener('click',async()=>{
       const rootId=button.dataset.activateSub,plan=button.dataset.plan;
@@ -869,7 +879,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       const result=await supabase.rpc('admin_activate_shop_subscription',{p_root_shop_id:rootId,p_plan_code:plan,p_admin_note:null});
       if(result.error){alert(result.error.message);button.disabled=false;return;}
       alert('تم تفعيل الاشتراك بنجاح.');
-      renderTab('shops');
+      renderTab('shops','تم تحديث بيانات المتجر بنجاح.');
     }));
     target.querySelectorAll('.admin-shop-form').forEach(form=>form.addEventListener('submit',async event=>{
       event.preventDefault();
@@ -892,7 +902,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
         const saved=await supabase.from('shops').update(payload).eq('id',id).select('id').single();
         if(saved.error)throw saved.error;
         message.innerHTML=note('تم حفظ بيانات المتجر.','ok');
-        await renderTab('shops');
+        await renderTab('shops','تم تحديث بيانات المتجر بنجاح.');
       }catch(error){
         message.innerHTML=note(error.message||'تعذر حفظ بيانات المتجر.','error');
         button.disabled=false;
@@ -912,7 +922,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
     $('newCategory').addEventListener('submit',async event=>{
       event.preventDefault();const name=$('ncName').value.trim();
       const result=await supabase.from('categories').insert({name_ar:name,parent_id:$('ncParent').value?Number($('ncParent').value):null,sort_order:Number($('ncSort').value||0),slug:'category-'+Date.now()});
-      $('ncMessage').innerHTML=note(result.error?.message||'تمت إضافة القسم.',''+(result.error?'error':'ok'));if(!result.error)renderTab('categories');
+      $('ncMessage').innerHTML=note(result.error?.message||'تمت إضافة القسم.',''+(result.error?'error':'ok'));if(!result.error)renderTab('categories','تم حفظ التغييرات على الأقسام والعلامات التجارية.');
     });
     target.innerHTML+=shell('الأقسام الحالية','',
       cats.data.length?'<div class="dash-list">'+cats.data.map(c=>'<div class="dash-row"><strong>'+esc(c.name_ar)+'</strong><span class="muted">ترتيب العرض: '+c.sort_order+'</span></div>').join('')+'</div>':'<div class="empty">لا توجد أقسام.</div>');
@@ -922,7 +932,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       event.preventDefault();const name=$('nbName').value.trim();
       const slug='brand-'+Date.now();
       const result=await supabase.from('brands').insert({name,slug});
-      $('nbMessage').innerHTML=note(result.error?.message||'تمت إضافة العلامة التجارية.',''+(result.error?'error':'ok'));if(!result.error)renderTab('categories');
+      $('nbMessage').innerHTML=note(result.error?.message||'تمت إضافة العلامة التجارية.',''+(result.error?'error':'ok'));if(!result.error)renderTab('categories','تم حفظ التغييرات على الأقسام والعلامات التجارية.');
     });
     target.innerHTML+=shell('العلامات التجارية','',brands.data.length?'<div class="dash-list">'+brands.data.map(b=>'<div class="dash-row"><strong>'+esc(b.name)+'</strong><span class="muted">'+esc(b.slug)+'</span></div>').join('')+'</div>':'<div class="empty">لا توجد علامات تجارية.</div>');
   }
