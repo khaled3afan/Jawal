@@ -577,7 +577,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       .select('id,user_id,requested_shop_name,contact_phone,city,address,description,status,admin_note,created_at,reviewed_at')
       .order('created_at',{ascending:false}).limit(200));
     const ids=[...new Set(applications.data.map(item=>item.user_id))];
-    const profiles=ids.length?await query(supabase.from('profiles').select('id,display_name,phone,email').in('id',ids)):{data:[]};
+    const profiles=ids.length?await query(supabase.from('profiles').select('id,display_name,phone').in('id',ids)):{data:[]};
     const profileMap=new Map((profiles.data||[]).map(item=>[item.id,item]));
     const statusLabel={pending:'بانتظار المراجعة',approved:'تمت الموافقة',rejected:'مرفوض'};
     target.innerHTML=shell('طلبات إنشاء حسابات التجار','لا يحصل صاحب الطلب على صلاحيات التاجر أو إنشاء متجر قبل اعتماد الإدارة.',
