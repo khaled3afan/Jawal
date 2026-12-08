@@ -157,21 +157,71 @@
 .shop-pagination #adminShopPageInfo{margin-inline:auto;font-size:12px}
 @media(max-width:650px){.shop-pagination{gap:7px}.shop-pagination #adminShopPageInfo{margin-inline:0;flex:1}.shop-pagination .btn{padding:8px 10px;font-size:11px}}
 
+
+/* Modern storefront and navigation */
+.site-header{position:sticky;top:0;z-index:30;background:rgba(12,37,61,.96);backdrop-filter:blur(14px);box-shadow:0 8px 28px #071b2b22}
+.site-header .topin{min-height:76px}
+.nav-link{color:#d8e7f2;text-decoration:none;font-size:13px;font-weight:700;padding:10px 12px;border-radius:10px;transition:.2s}
+.nav-link:hover{background:#ffffff18;color:#fff}
+.hero-storefront{position:relative;min-height:360px;margin-top:4px;background:radial-gradient(circle at 78% 25%,#2b81bd 0,#1769aa 23%,transparent 47%),linear-gradient(115deg,#0d2943,#174e79 70%,#1769aa);padding:clamp(24px,4vw,48px);grid-template-columns:1.35fr .85fr;border:1px solid #ffffff18;box-shadow:0 22px 55px #0c2b461f}
+.hero-copy{position:relative;z-index:2}
+.hero-kicker{display:inline-flex;padding:7px 12px;border:1px solid #ffffff45;background:#ffffff12;border-radius:30px;color:#d7efff;font-size:12px;font-weight:700;margin-bottom:13px}
+.hero-storefront h1{max-width:650px;font-size:clamp(29px,4.3vw,47px);line-height:1.35}
+.hero-storefront p{max-width:600px;line-height:1.9}
+.hero-storefront .searchrow{max-width:640px;display:flex;flex-wrap:nowrap;padding:6px;background:#fff;border-radius:14px;gap:6px}
+.hero-storefront .searchrow .field{border:0;box-shadow:none;min-width:0}
+.hero-storefront .searchrow .btn{background:#102b46;border-radius:10px}
+.hero-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:13px}
+.hero-primary{background:#fff;color:#102b46}
+.hero-secondary{background:#ffffff18;color:#fff;border:1px solid #ffffff55}
+.hero-visual{min-height:260px;position:relative;display:grid;place-items:center}
+.hero-phone{position:relative;z-index:2;width:145px;height:230px;border-radius:28px;border:7px solid #d8efff;background:linear-gradient(145deg,#ffffff,#d9f1ff);display:grid;place-items:center;font-size:76px;box-shadow:0 25px 45px #061e3477;transform:rotate(-9deg)}
+.hero-orbit{position:absolute;border:1px solid #ffffff38;border-radius:50%;width:255px;height:255px}
+.orbit-two{width:315px;height:315px;border-style:dashed}
+.hero-float{position:absolute;z-index:3;display:flex;align-items:center;gap:9px;background:#fff;color:#17334b;padding:10px 13px;border-radius:13px;box-shadow:0 12px 30px #071b2b44;min-width:150px}
+.hero-float>span{width:35px;height:35px;border-radius:10px;background:#e8f5fc;display:grid;place-items:center;color:#1769aa;font-size:22px}
+.hero-float b,.hero-float small{display:block}.hero-float b{font-size:12px}.hero-float small{font-size:10px;color:#718096}
+.float-top{top:15%;right:-3%}.float-bottom{bottom:12%;left:-4%}
+.trust-strip{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:15px 0 24px}
+.trust-strip>div{display:flex;flex-direction:column;gap:3px;padding:14px 18px;background:#fff;border:1px solid var(--line);border-radius:13px}
+.trust-strip b{font-size:13px;color:#173b59}.trust-strip span{font-size:11px;color:var(--muted)}
+.category-section{padding:4px 0 8px;border-bottom:1px solid #e8eef3}
+.category-section-head .btn{border-radius:30px}
+.sectionhead h2,.category-section-head h2{letter-spacing:-.3px}
+@media(max-width:760px){
+ .site-header .topin{align-items:center;gap:8px;padding:10px 12px;flex-wrap:wrap}
+ .site-header .nav{width:100%;justify-content:flex-start;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none;padding:2px 0 4px}
+ .site-header .nav::-webkit-scrollbar{display:none}
+ .nav-link{white-space:nowrap;padding:8px 10px;background:#ffffff0c}
+ .site-header .nav .btn{white-space:nowrap}
+ .hero-storefront{grid-template-columns:1fr;min-height:0;padding:24px 20px}
+ .hero-visual{min-height:190px;margin-top:4px}
+ .hero-phone{width:104px;height:165px;font-size:55px;border-width:5px}
+ .hero-orbit{width:190px;height:190px}.orbit-two{width:230px;height:230px}
+ .float-top{top:4%;right:0}.float-bottom{bottom:2%;left:0}
+ .hero-storefront .searchrow{max-width:none}
+ .hero-storefront .searchrow .btn{padding:10px 13px}
+ .trust-strip{gap:7px}.trust-strip>div{padding:11px 9px}
+ .trust-strip b{font-size:11px}.trust-strip span{font-size:10px}
+}
+@media(max-width:420px){.hero-float{min-width:128px;padding:8px}.hero-float>span{width:30px;height:30px}.trust-strip{grid-template-columns:1fr}.trust-strip>div{flex-direction:row;align-items:center;justify-content:space-between}}
+
 </style>
 </head>
 <body>
-<header class="top"><div class="topin">
+<header class="top site-header"><div class="topin">
 <a class="brand" href="#" id="homeLink" style="color:white;text-decoration:none"><span class="logo">ج</span><span>جوال سوريا<small>سوق الهواتف والمتاجر السورية</small></span></a>
-<nav class="nav" id="nav"><button class="btn light" id="loginBtn">تسجيل الدخول</button><button class="btn" id="signupBtn">إنشاء حساب</button></nav>
+<nav class="nav" id="nav"><a class="nav-link" href="#homeView">الرئيسية</a><a class="nav-link" href="#categorySections">الأقسام</a><a class="nav-link" href="#shopsSection">المتاجر</a><button class="btn light" id="loginBtn">تسجيل الدخول</button><button class="btn" id="signupBtn">إنشاء حساب</button></nav>
 </div></header>
 <main class="wrap">
 <section id="homeView">
-<div class="hero"><div><h1>كل سوق الهواتف السورية… في مكان واحد</h1><p>اكتشف الهواتف والإكسسوارات، وقارن الأسعار، وتعرّف على المتاجر القريبة منك.</p><div class="searchrow"><input id="searchInput" class="field" placeholder="ابحث عن هاتف أو إكسسوار…"><button class="btn light" id="searchBtn">بحث</button><button class="btn" id="nearbyProductsBtn" type="button">المنتجات لدى المتاجر</button><button class="btn outline" id="latestProductsBtn" type="button">أحدث المنتجات</button></div><div id="nearbySearchMessage" class="muted" role="status" aria-live="polite" style="margin-top:8px"></div></div><div class="heroart">📱</div></div>
+<section class="hero hero-storefront"><div class="hero-copy"><span class="hero-kicker">سوقك المحلي للهواتف والإكسسوارات</span><h1>اعثر على جهازك القادم… بأفضل سعر ومن أقرب متجر</h1><p>قارن عروض المتاجر السورية، اكتشف الإكسسوارات المتوافقة، وتواصل مع البائع مباشرة.</p><div class="searchrow"><input id="searchInput" class="field" placeholder="ابحث عن هاتف أو إكسسوار أو موديل…"><button class="btn light" id="searchBtn">بحث</button></div><div class="hero-actions"><button class="btn hero-primary" id="nearbyProductsBtn" type="button">اكتشف عروض المتاجر القريبة</button><button class="btn hero-secondary" id="latestProductsBtn" type="button">أحدث المنتجات</button></div><div id="nearbySearchMessage" class="muted" role="status" aria-live="polite" style="margin-top:8px"></div></div><div class="hero-visual"><div class="hero-orbit orbit-one"></div><div class="hero-orbit orbit-two"></div><div class="hero-phone">📱</div><div class="hero-float float-top"><span>⌕</span><div><b>قارن الأسعار</b><small>من عدة متاجر</small></div></div><div class="hero-float float-bottom"><span>⌖</span><div><b>الأقرب إليك</b><small>متاجر في منطقتك</small></div></div></div></section>
+<div class="trust-strip"><div><b>عروض محلية</b><span>من متاجر سورية</span></div><div><b>مقارنة الأسعار</b><span>اختر الأنسب لك</span></div><div><b>توافق الإكسسوارات</b><span>اعرف ما يناسب جهازك</span></div></div>
 <div class="sectionhead"><div><h2>تصفّح حسب القسم</h2><div class="muted">مختارات من كل قسم، مع إمكانية عرض جميع المنتجات</div></div></div><div id="categories" class="tabs"></div>
 <details class="location-filter" id="locationFilter"><summary>تحديد منطقة البحث والموقع المحفوظ</summary><div class="muted" style="margin-top:7px">اختر المحافظة والمنطقة والناحية، أو استخدم GPS. تُحفظ الإحداثيات في حسابك لتظهر المتاجر الأقرب تلقائياً في زيارتك القادمة.</div><div class="location-filter-grid"><div><label class="label" for="locationGovernorate">المحافظة</label><select class="field" id="locationGovernorate"><option value="">جارٍ تحميل المحافظات…</option></select></div><div><label class="label" for="locationDistrict">المنطقة / المدينة</label><select class="field" id="locationDistrict" disabled><option value="">اختر المنطقة/المدينة</option></select></div><div><label class="label" for="locationSubdistrict">الناحية / البلدة</label><select class="field" id="locationSubdistrict" disabled><option value="">اختر الناحية/البلدة (اختياري)</option></select></div></div><div class="location-filter-actions"><button class="btn" id="saveAreaLocation" type="button">اعتماد المنطقة وحفظها</button><button class="btn outline" id="useGpsLocation" type="button">تحديد موقعي الحالي وتحديثه</button></div><div id="locationStatus" class="muted" role="status" aria-live="polite" style="margin-top:10px"></div><div class="muted" style="margin-top:8px">الإحداثيات الإدارية تقريبية لمراكز المناطق والنواحي، وليست عناوين منازل. المصدر: OpenSyria Data Geography v0.1.5، بترخيص CC BY 4.0.</div></details>
 <div id="categorySections"><div class="empty">جارٍ تحميل أقسام المنتجات…</div></div>
 <div id="productResults" class="hidden"><div class="sectionhead"><div><h2 id="productsHeading">أحدث المنتجات</h2><div class="muted">المنتجات المعتمدة في كتالوج جوال سوريا</div></div><span class="muted" id="productCount"></span></div><div id="products" class="grid"></div></div>
-<div class="sectionhead"><div><h2>جميع المتاجر</h2><div class="muted">تصفح المتاجر النشطة، واعرف منتجاتها وطرق التواصل معها</div></div><button class="btn outline" id="sortShopsNearBtn" type="button">ترتيب حسب موقعي</button></div><div id="shopSortMessage" class="muted" role="status" aria-live="polite" style="margin:-8px 0 12px"></div><div id="shops" class="grid"><div class="empty">جارٍ تحميل المتاجر…</div></div>
+<div class="sectionhead" id="shopsSection"><div><h2>اكتشف المتاجر القريبة</h2><div class="muted">تصفح المتاجر النشطة، واعرف منتجاتها وطرق التواصل معها</div></div><button class="btn outline" id="sortShopsNearBtn" type="button">ترتيب حسب موقعي</button></div><div id="shopSortMessage" class="muted" role="status" aria-live="polite" style="margin:-8px 0 12px"></div><div id="shops" class="grid"><div class="empty">جارٍ تحميل المتاجر…</div></div>
 </section>
 <section id="shopDetailView" class="hidden"><div class="sectionhead"><button class="btn outline" id="backToShopsBtn" type="button">العودة إلى المتاجر</button></div><div id="shopDetailContent"><div class="empty">جارٍ تحميل بيانات المتجر…</div></div></section>
 <section id="accountView" class="hidden">
