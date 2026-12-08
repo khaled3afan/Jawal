@@ -1,0 +1,5 @@
+-- Historical migration placeholder.
+-- Historical core schema SQL was unavailable; replaced by consolidated baseline.
+-- Original SQL could not be recovered from Git history.
+-- This version remains empty to preserve the deployed migration version list.
+-- The current schema is recreated by the consolidated baseline migration.
