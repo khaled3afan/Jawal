@@ -190,12 +190,13 @@ async function loadHome(){
  renderCategories();await renderCategorySections();renderShops();await initLocationFilters();await refreshDirectoryByLocation();
 }
 function categoryGroups(){
- const ids=categories.map(x=>Number(x.id));
- return [
-  {slug:'phones',title:'الهواتف',ids:ids.filter(x=>x===1),icon:'📱'},
-  {slug:'accessories',title:'الإكسسوارات',ids:ids.filter(x=>![1,3].includes(x)),icon:'🎧'},
-  {slug:'tablets',title:'الأجهزة اللوحية',ids:ids.filter(x=>x===3),icon:'💻'}
- ].filter(g=>g.ids.length);
+ const roots=categories.filter(c=>c.parent_id==null).sort((a,b)=>(a.sort_order||0)-(b.sort_order||0));
+ return roots.map(root=>{
+  const children=categories.filter(c=>String(c.parent_id)===String(root.id));
+  const slug=String(root.slug||'').trim();
+  const icon=({phones:'📱',accessories:'🎧',tablets:'💻'}[slug]||'🛍️');
+  return {rootId:Number(root.id),slug,title:root.name_ar,ids:[Number(root.id),...children.map(c=>Number(c.id))],icon};
+ }).filter(g=>g.slug&&g.ids.length);
 }
 function productCard(p){
  const details=[p.brands?.name,p.model].filter(Boolean).join(' · ');
@@ -206,8 +207,16 @@ function bindProductCards(root){root.querySelectorAll('.product-detail').forEach
 async function renderCategorySections(){
  const groups=categoryGroups();
  const results=await Promise.all(groups.map(async g=>{
-  const q=await supabase.from('products').select('id,name,model,image_url,description,category_id,brands(name),categories(name_ar)').eq('status','approved').in('category_id',g.ids).order('created_at',{ascending:false}).limit(8);
-  return {...g,rows:q.data||[]};
+  const [q,offers]=await Promise.all([
+   supabase.from('products').select('id,name,model,image_url,description,category_id,brands(name),categories(name_ar)').eq('status','approved').in('category_id',g.ids).order('created_at',{ascending:false}).limit(8),
+   supabase.rpc('get_nearby_products',{p_lat:null,p_lng:null,p_radius_km:null,p_category_id:g.rootId,p_brand_id:null,p_search:null,p_limit:500,p_offset:0})
+  ]);
+  const offerMap=new Map((offers.data||[]).map(item=>[String(item.product_id),item]));
+  const rows=(q.data||[]).map(product=>{
+   const offer=offerMap.get(String(product.id));
+   return {...product,min_price_usd:offer?.min_price_usd??null,offers_count:Number(offer?.offers_count||0),nearest_km:offer?.nearest_km??null};
+  });
+  return {...g,rows};
  }));
  const known=new Set(allProducts.map(p=>String(p.id)));
  results.forEach(g=>g.rows.forEach(p=>{if(!known.has(String(p.id))){allProducts.push(p);known.add(String(p.id));}}));
@@ -443,7 +452,7 @@ async function renderRoute(){
  if(path==='/shops'||path==='/products'){show('homeView');(path==='/shops'?$('shops'):$('products')).scrollIntoView({behavior:'smooth',block:'start'});return;}
  const shopMatch=path.match(/^\/shop\/([^/]+)$/);
  if(shopMatch){await openShopDetail(shopMatch[1]);return;}
- const categoryMatch=path.match(/^\/category\/(phones|accessories|tablets)$/);
+ const categoryMatch=path.match(/^\/category\/([^/]+)$/);
  if(categoryMatch){await openCategoryPage(categoryMatch[1]);return;}
  const productMatch=path.match(/^\/product\/([^/]+)$/);
  if(productMatch){
