@@ -587,9 +587,12 @@ function renderShops(){
  $('shops').innerHTML=shops.length?shops.map(s=>{
   const location=[s.governorate_name,s.city,s.area].filter(Boolean).join(' · ')||'الموقع غير محدد';
   const distance=s.distance_km!=null?'<span class="shop-distance">📍 '+Number(s.distance_km).toFixed(1)+' كم</span>':'';
-  const logo=s.logo_url?'<img class="shop-logo-image" src="'+esc(s.logo_url)+'" alt="شعار '+esc(s.name)+'" loading="lazy" onerror="this.remove()">':'';
+  const hasStorePhoto=!!s.logo_url;
+  const coverUrl=hasStorePhoto?esc(s.logo_url):shopCoverFor(s);
+  const photoNote=hasStorePhoto?'':'<span class="shop-photo-note">صورة توضيحية</span>';
+  const initialsBadge=hasStorePhoto?'':'<div class="shop-logo-badge"><span class="shop-logo-initials">'+esc(shopInitials(s.name))+'</span></div>';
   return '<article class="panel shop-card">'+
-   '<div class="shop-card-cover"><img class="shop-cover-image" src="'+shopCoverFor(s)+'" alt="صورة توضيحية لمتجر '+esc(s.name)+'" loading="lazy" decoding="async" onerror="this.remove();this.parentElement.classList.add(\'shop-cover-failed\')"><span class="shop-photo-note">صورة توضيحية</span><div class="shop-logo-badge"><span class="shop-logo-initials">'+esc(shopInitials(s.name))+'</span>'+logo+'</div></div>'+
+   '<div class="shop-card-cover"><img class="shop-cover-image" src="'+coverUrl+'" alt="'+(hasStorePhoto?'صورة المتجر ':'صورة توضيحية لمتجر ')+esc(s.name)+'" loading="lazy" decoding="async" onerror="this.remove();this.parentElement.classList.add(\'shop-cover-failed\')">'+photoNote+initialsBadge+'</div>'+
    '<div class="shop-card-body"><div class="shop-card-title-row"><h3>'+esc(s.name)+'</h3>'+(s.is_verified?'<span class="shop-verified" title="متجر موثق" aria-label="متجر موثق">✓ موثق</span>':'')+'</div>'+
    '<div class="shop-card-location">'+esc(location)+'</div>'+
    '<div class="shop-card-address">'+esc(s.address||'العنوان غير محدد')+'</div>'+
