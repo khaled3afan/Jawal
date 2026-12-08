@@ -37,10 +37,10 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
   const field = (label,id,type,value,extra) => '<div><label class="label" for="'+id+'">'+label+'</label><input class="field" id="'+id+'" type="'+(type||'text')+'" value="'+esc(value||'')+'" '+(extra||'')+'></div>';
   const options = (rows,idField,labelField,selected) => rows.map(row => '<option value="'+esc(row[idField])+'" '+(String(row[idField])===String(selected)?'selected':'')+'>'+esc(row[labelField])+'</option>').join('');
   const tabsFor = () => role==='admin'
-    ? [['overview','نظرة عامة'],['rates','سعر الصرف'],['requests','طلبات المنتجات'],['products','الكتالوج'],['shops','التجار والمتاجر'],['payments','طلبات الاشتراك'],['paymentSettings','إعدادات الدفع'],['categories','الأقسام والعلامات'],['profile','ملفي']]
+    ? [['overview','نظرة عامة'],['rates','سعر الصرف'],['merchantApplications','طلبات التجار'],['requests','طلبات المنتجات'],['products','الكتالوج'],['shops','التجار والمتاجر'],['payments','طلبات الاشتراك'],['paymentSettings','إعدادات الدفع'],['categories','الأقسام والعلامات'],['profile','ملفي']]
     : role==='merchant'
       ? [['overview','نظرة عامة'],['orders','طلبات العملاء'],['shops','متاجري'],['subscriptions','اشتراكاتي'],['offers','عروضي وأسعاري'],['requests','طلبات المنتجات'],['profile','ملفي']]
-      : [['overview','نظرة عامة'],['orders','طلباتي من المتاجر'],['profile','ملفي']];
+      : [['overview','نظرة عامة'],['orders','طلباتي من المتاجر'],['merchantApplication','طلب حساب تاجر'],['profile','ملفي']];
   async function open() {
     if (!session()) { show('authView'); return; }
     show('accountView');
@@ -62,6 +62,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       if (role==='admin') {
         if (tab==='overview') return await adminOverview(target);
         if (tab==='rates') return await adminRates(target);
+        if (tab==='merchantApplications') return await adminMerchantApplications(target);
         if (tab==='requests') return await adminRequests(target);
         if (tab==='products') return await adminProducts(target);
         if (tab==='shops') return await adminShops(target);
@@ -71,6 +72,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       }
       if (role==='customer' && tab==='overview') return await customerOverview(target);
       if (role==='customer' && tab==='orders') return await customerOrders(target);
+      if (role==='customer' && tab==='merchantApplication') return await customerMerchantApplication(target);
       if (role==='merchant') {
         if (tab==='overview') return await merchantOverview(target);
         if (tab==='orders') return await merchantOrders(target);
@@ -107,6 +109,47 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       $('dpMessage').innerHTML=note(result.error?.message||'تم حفظ بيانات الحساب.',''+(result.error?'error':'ok'));
       button.disabled=false;
       if(!result.error) await refreshUser();
+    });
+  }
+
+  async function customerMerchantApplication(target) {
+    const result=await query(supabase.from('merchant_applications')
+      .select('id,requested_shop_name,contact_phone,city,address,description,status,admin_note,created_at,reviewed_at')
+      .eq('user_id',session().user.id).order('created_at',{ascending:false}).limit(20));
+    const latest=result.data[0];
+    const statusLabel={pending:'طلبك قيد المراجعة',approved:'تمت الموافقة على طلبك',rejected:'تم رفض الطلب'};
+    let body='';
+    if(latest && latest.status!=='rejected'){
+      body=note(statusLabel[latest.status]+' — '+esc(latest.requested_shop_name),'ok')+
+        '<p class="muted">تاريخ الإرسال: '+dateText(latest.created_at)+'</p>'+
+        (latest.admin_note?'<p>ملاحظة الإدارة: '+esc(latest.admin_note)+'</p>':'')+
+        (latest.status==='pending'?'<p class="muted">ستبقى صلاحيات الحساب كمستخدم عادي حتى انتهاء المراجعة.</p>':'');
+    } else {
+      body=(latest?.admin_note?note('ملاحظة الإدارة على الطلب السابق: '+latest.admin_note,'error'):'')+
+        '<form id="merchantApplicationForm" class="formgrid">'+
+        field('اسم المتجر المقترح','maShopName','text',latest?.requested_shop_name||'','required maxlength="120" minlength="2"')+
+        field('رقم الهاتف للتواصل','maPhone','tel',profile()?.phone||latest?.contact_phone||'','required minlength="5" maxlength="30"')+
+        field('المدينة','maCity','text',latest?.city||'','maxlength="120"')+
+        field('العنوان','maAddress','text',latest?.address||'','maxlength="250"')+
+        '<div class="full"><label class="label" for="maDescription">نبذة عن المتجر (اختياري)</label><textarea class="field" id="maDescription" rows="3" maxlength="1000">'+esc(latest?.description||'')+'</textarea></div>'+
+        '<div class="full"><button class="btn" type="submit">إرسال طلب حساب التاجر</button><div id="maMessage" role="status" aria-live="polite"></div></div></form>';
+    }
+    target.innerHTML=shell('طلب حساب تاجر','يمكنك استخدام جوال سوريا كمستخدم عادي. تفعيل لوحة التاجر وإنشاء المتاجر يتطلب موافقة الإدارة.',body)+
+      (result.data.length?shell('سجل طلباتك','', '<div class="dash-list">'+result.data.map(item=>'<div class="dash-row"><div><strong>'+esc(item.requested_shop_name)+'</strong><div class="muted">'+dateText(item.created_at)+'</div>'+(item.admin_note?'<p class="muted">ملاحظة الإدارة: '+esc(item.admin_note)+'</p>':'')+'</div><span class="tag">'+statusLabel[item.status]+'</span></div>').join('')+'</div>'):'');
+    const form=$('merchantApplicationForm');
+    form?.addEventListener('submit',async event=>{
+      event.preventDefault();
+      const button=form.querySelector('button[type="submit"]');button.disabled=true;
+      const saved=await supabase.rpc('submit_merchant_application',{
+        p_shop_name:$('maShopName').value.trim(),
+        p_contact_phone:$('maPhone').value.trim(),
+        p_governorate_id:null,
+        p_city:$('maCity').value.trim()||null,
+        p_address:$('maAddress').value.trim()||null,
+        p_description:$('maDescription').value.trim()||null
+      });
+      if(saved.error){$('maMessage').innerHTML=note(saved.error.message,'error');button.disabled=false;return;}
+      renderTab('merchantApplication','تم إرسال طلب حساب التاجر بنجاح، وستبقى صلاحياتك كمستخدم حتى موافقة الإدارة.');
     });
   }
 
@@ -527,6 +570,32 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
     });
     target.innerHTML+=shell('سجل أسعار الصرف','السجلات التجريبية لا تدخل في حساب أسعار التجار.',
       rates.data.length?'<div class="dash-list">'+rates.data.map(item=>'<div class="dash-row"><div><strong>1 USD = '+Number(item.rate).toLocaleString('en-US')+' SYP</strong><div class="muted">'+esc(item.source)+' · '+dateText(item.captured_at)+'</div></div><span class="tag">'+(item.is_demo?'تجريبي':item.is_active?'نشط':'غير نشط')+'</span></div>').join('')+'</div>':'<div class="empty">لا توجد سجلات لأسعار الصرف.</div>');
+  }
+
+  async function adminMerchantApplications(target) {
+    const applications=await query(supabase.from('merchant_applications')
+      .select('id,user_id,requested_shop_name,contact_phone,city,address,description,status,admin_note,created_at,reviewed_at')
+      .order('created_at',{ascending:false}).limit(200));
+    const ids=[...new Set(applications.data.map(item=>item.user_id))];
+    const profiles=ids.length?await query(supabase.from('profiles').select('id,display_name,phone,email').in('id',ids)):{data:[]};
+    const profileMap=new Map((profiles.data||[]).map(item=>[item.id,item]));
+    const statusLabel={pending:'بانتظار المراجعة',approved:'تمت الموافقة',rejected:'مرفوض'};
+    target.innerHTML=shell('طلبات إنشاء حسابات التجار','لا يحصل صاحب الطلب على صلاحيات التاجر أو إنشاء متجر قبل اعتماد الإدارة.',
+      applications.data.length?'<div class="dash-list">'+applications.data.map(item=>{
+        const applicant=profileMap.get(item.user_id)||{};
+        return '<article class="dash-row merchant-application-review" data-application="'+item.id+'"><div style="flex:1;min-width:0"><strong>'+esc(item.requested_shop_name)+'</strong><div class="muted">'+esc(applicant.display_name||'مستخدم')+' · '+esc(item.contact_phone||applicant.phone||'')+' · '+dateText(item.created_at)+'</div>'+(item.city?'<div class="muted">المدينة: '+esc(item.city)+'</div>':'')+(item.address?'<div class="muted">العنوان: '+esc(item.address)+'</div>':'')+(item.description?'<p>'+esc(item.description)+'</p>':'')+(item.admin_note?'<p class="muted">ملاحظة الإدارة: '+esc(item.admin_note)+'</p>':'')+'<span class="tag">'+statusLabel[item.status]+'</span></div>'+(item.status==='pending'?'<div class="review-controls"><input class="field application-note" maxlength="1000" placeholder="ملاحظة للإدارة أو سبب الرفض"><button class="btn application-approve">موافقة وتفعيل حساب التاجر</button><button class="btn danger application-reject">رفض الطلب</button><div class="application-message" role="status" aria-live="polite"></div></div>':'')+'</article>';
+      }).join('')+'</div>':'<div class="empty">لا توجد طلبات حساب تاجر حتى الآن.</div>'));
+    target.querySelectorAll('.merchant-application-review').forEach(card=>{
+      const review=async(action,button)=>{
+        button.disabled=true;
+        const noteValue=card.querySelector('.application-note')?.value.trim()||null;
+        const result=await supabase.rpc('admin_review_merchant_application',{p_application_id:card.dataset.application,p_action:action,p_admin_note:noteValue});
+        if(result.error){card.querySelector('.application-message').innerHTML=note(result.error.message,'error');button.disabled=false;return;}
+        renderTab('merchantApplications',action==='approve'?'تمت الموافقة على طلب التاجر وتفعيل صلاحياته.':'تم رفض طلب حساب التاجر.');
+      };
+      card.querySelector('.application-approve')?.addEventListener('click',event=>review('approve',event.currentTarget));
+      card.querySelector('.application-reject')?.addEventListener('click',event=>review('reject',event.currentTarget));
+    });
   }
 
   async function adminRequests(target) {
