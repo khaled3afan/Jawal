@@ -458,11 +458,11 @@ function productCard(p){
  return '<article class="product product-card"><div class="pimg product-image">'+image+(!p.image_url?'<span class="product-placeholder">'+(String(p.categories?.name_ar||'').includes('سماعات')?'🎧':String(p.categories?.name_ar||'').includes('شاحن')?'🔌':'📱')+'</span>':'')+'</div><div class="pbody product-card-body"><span class="tag">'+esc(p.categories?.name_ar||'منتج')+'</span><h3>'+esc(p.name)+'</h3>'+(details?'<div class="muted product-details">'+esc(details)+'</div>':'')+(count?'<div class="product-offers">متوفر لدى '+count+' '+(count===1?'متجر':'متاجر')+'</div>':(nearby?'<div class="muted product-nearby">📍 '+esc(nearby)+'</div>':''))+'<div class="product-card-bottom"><div class="price">'+price+'</div><button class="btn ghost product-detail" data-id="'+p.id+'">تفاصيل ومقارنة الأسعار</button></div></div></article>';
 }
 async function attachAvailablePrices(rows){
- const ids=(rows||[]).map(p=>p.id).filter(Boolean);if(!ids.length)return rows||[];
- const {data,error}=await supabase.from('shop_products').select('product_id,shop_id,price').in('product_id',ids).eq('is_active',true).neq('availability','out_of_stock');
+ const ids=[...new Set((rows||[]).map(p=>p.id).filter(Boolean))];if(!ids.length)return rows||[];
+ const {data,error}=await supabase.rpc('get_public_product_price_summaries',{p_product_ids:ids});
  if(error){console.warn('Product price enrichment:',error);return rows;}
- const grouped=new Map();(data||[]).forEach(o=>{const key=String(o.product_id),v=grouped.get(key)||{min:null,shops:new Set()},n=Number(o.price);if(Number.isFinite(n)&&n>0)v.min=v.min===null?n:Math.min(v.min,n);v.shops.add(String(o.shop_id));grouped.set(key,v);});
- return (rows||[]).map(p=>{const v=grouped.get(String(p.id));return {...p,min_price_usd:v?.min??null,offers_count:v?.shops.size||0};});
+ const grouped=new Map((data||[]).map(item=>[String(item.product_id),item]));
+ return (rows||[]).map(p=>{const v=grouped.get(String(p.id));return {...p,min_price_usd:v?.min_price_usd??null,offers_count:Number(v?.offers_count||0)};});
 }
 function clearListingPagination(){document.querySelectorAll('#productResults .listing-pagination,#productResults .listing-summary').forEach(node=>node.remove());}
 function listingPaginationHtml(page,pages,total){
@@ -759,7 +759,7 @@ async function openShopDetail(shopId){
   if(!lookup.error)shop=(lookup.data||[]).find(s=>String(s.shop_id)===String(shopId))||null;
  }
  if(!shop){root.innerHTML='<div class="empty">لم يتم العثور على المتجر أو أنه غير متاح للعامة.</div>';return;}
- const {data,error}=await supabase.from('shop_products').select('id,price,currency,condition,availability,price_updated_at,products(id,name,model,image_url,brands(name),categories(name_ar))').eq('shop_id',shopId).eq('is_active',true).order('price');
+ const {data,error}=await supabase.from('shop_products').select('id,price,currency,condition,availability,price_updated_at,products(id,name,model,image_url,brands(name),categories(name_ar))').eq('shop_id',shopId).eq('is_active',true).eq('currency','USD').order('price');
  if(error){root.innerHTML='<div class="empty">'+esc(error.message)+'</div>';return;}
  const offers=data||[];
  const phone=String(shop.phone||'').replace(/[^0-9+]/g,''),whatsapp=String(shop.whatsapp||'').replace(/[^0-9]/g,'');
