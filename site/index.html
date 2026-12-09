@@ -539,6 +539,8 @@ body{background:#f5f7f9;color:var(--ink)}
 }
 
 
+/* Keep the live suggestion panel outside the hero clipping area */
+.hero-storefront{overflow:visible;position:relative;z-index:30}
 /* Search autocomplete */
 .searchrow-autocomplete{position:relative;z-index:30}
 .search-suggestions{position:absolute;top:calc(100% + 8px);inset-inline:0;background:#fff;color:var(--ink);border:1px solid #dce6ed;border-radius:14px;box-shadow:0 16px 38px rgba(16,43,70,.18);padding:7px;max-height: min(430px,65vh);overflow:auto;z-index:120}
