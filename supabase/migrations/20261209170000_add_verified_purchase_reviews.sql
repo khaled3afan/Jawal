@@ -4,7 +4,7 @@ create table if not exists public.product_shop_reviews (
   order_item_id uuid references public.order_items(id) on delete cascade,
   reviewer_id uuid not null references auth.users(id) on delete restrict,
   shop_id uuid not null references public.shops(id) on delete restrict,
-  product_id uuid references public.products(id) on delete set null,
+  product_id uuid references public.products(id) on delete restrict,
   rating smallint not null check (rating between 1 and 5),
   comment text check (comment is null or char_length(comment) <= 500),
   created_at timestamptz not null default now(),
