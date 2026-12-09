@@ -420,6 +420,10 @@ body{background:#f5f7f9;color:var(--ink)}
  .trust-strip span:not(.trust-icon){font-size:9px;line-height:1.45}
 }
 
+/* Make product cards discoverable and keyboard accessible */
+.product-card[data-product-card-id]{cursor:pointer}
+.product-card[data-product-card-id]:focus-visible{outline:3px solid #4b9bc8;outline-offset:3px}
+.product-card[data-product-card-id] .product-detail{position:relative;z-index:1}
 /* Mobile product and shop card refinement */
 @media(max-width:700px){
   .category-section .grid,#products.grid,#shops.grid,.store-products-grid{
@@ -625,7 +629,7 @@ function productCard(p){
  const count=Number(p.offers_count||0);
  const image=p.image_url?'<img loading="lazy" decoding="async" src="'+esc(p.image_url)+'" alt="'+esc(p.name)+'" onerror="this.closest(\'.product-image\').classList.add(\'image-failed\');this.remove()">':'';
  const price=p.min_price_usd!=null?'<span class="price-prefix">يبدأ من </span>'+money(p.min_price_usd):'اسأل عن السعر';
- return '<article class="product product-card"><div class="pimg product-image">'+image+(!p.image_url?'<span class="product-placeholder">'+(String(p.categories?.name_ar||'').includes('سماعات')?'🎧':String(p.categories?.name_ar||'').includes('شاحن')?'🔌':'📱')+'</span>':'')+'</div><div class="pbody product-card-body"><span class="tag">'+esc(p.categories?.name_ar||'منتج')+'</span><h3>'+esc(p.name)+'</h3>'+(details?'<div class="muted product-details">'+esc(details)+'</div>':'')+(count?'<div class="product-offers">متوفر لدى '+count+' '+(count===1?'متجر':'متاجر')+'</div>':(nearby?'<div class="muted product-nearby">📍 '+esc(nearby)+'</div>':''))+'<div class="product-card-bottom"><div class="price">'+price+'</div><button class="btn ghost product-detail" data-id="'+p.id+'">تفاصيل ومقارنة الأسعار</button></div></div></article>';
+ return '<article class="product product-card" data-product-card-id="'+esc(p.id)+'" role="link" tabindex="0" aria-label="عرض تفاصيل '+esc(p.name)+'"><div class="pimg product-image">'+image+(!p.image_url?'<span class="product-placeholder">'+(String(p.categories?.name_ar||'').includes('سماعات')?'🎧':String(p.categories?.name_ar||'').includes('شاحن')?'🔌':'📱')+'</span>':'')+'</div><div class="pbody product-card-body"><span class="tag">'+esc(p.categories?.name_ar||'منتج')+'</span><h3>'+esc(p.name)+'</h3>'+(details?'<div class="muted product-details">'+esc(details)+'</div>':'')+(count?'<div class="product-offers">متوفر لدى '+count+' '+(count===1?'متجر':'متاجر')+'</div>':(nearby?'<div class="muted product-nearby">📍 '+esc(nearby)+'</div>':''))+'<div class="product-card-bottom"><div class="price">'+price+'</div><button class="btn ghost product-detail" data-id="'+p.id+'">تفاصيل ومقارنة الأسعار</button></div></div></article>';
 }
 async function attachAvailablePrices(rows){
  const ids=[...new Set((rows||[]).map(p=>p.id).filter(Boolean))];if(!ids.length)return rows||[];
@@ -644,7 +648,14 @@ function listingPaginationHtml(page,pages,total){
 function bindListingPagination(root,callback){
  root.querySelectorAll('[data-list-page]').forEach(button=>button.addEventListener('click',()=>{const page=Number(button.dataset.listPage);if(page>0&&!button.disabled)callback(page);}));
 }
-function bindProductCards(root){root.querySelectorAll('.product-detail').forEach(b=>b.addEventListener('click',()=>navigate('/product/'+encodeURIComponent(b.dataset.id))));}
+function bindProductCards(root){
+ root.querySelectorAll('.product-card').forEach(card=>{
+  const open=()=>navigate('/product/'+encodeURIComponent(card.dataset.productCardId));
+  card.addEventListener('click',event=>{if(event.target.closest('button,a,input,select,textarea'))return;open();});
+  card.addEventListener('keydown',event=>{if((event.key==='Enter'||event.key===' ')&&!event.target.closest('button,a,input,select,textarea')){event.preventDefault();open();}});
+ });
+ root.querySelectorAll('.product-detail').forEach(b=>b.addEventListener('click',()=>navigate('/product/'+encodeURIComponent(b.dataset.id))));
+}
 async function renderCategorySections(){
  const groups=categoryGroups();
  const results=await Promise.all(groups.map(async g=>{
