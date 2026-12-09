@@ -394,6 +394,31 @@ body{background:#f5f7f9;color:var(--ink)}
  .hero-storefront .searchrow .btn{grid-column:2;min-width:82px}
 }
 @media(min-width:701px){.mobile-bottom-nav{display:none!important}}
+
+/* Final mobile polish: target the actual .top header and keep controls compact */
+@media(max-width:700px){
+ .top{position:sticky;top:0;z-index:90}
+ .top .topin{min-height:58px;padding:8px 12px;align-items:center;flex-wrap:nowrap;gap:8px}
+ .top .brand{min-width:0;flex:1 1 auto;gap:8px;font-size:15px}
+ .top .brand .logo{width:36px;height:36px;flex:0 0 36px}
+ .top .brand small{font-size:9px;white-space:nowrap}
+ .top .nav{width:auto;min-width:0;flex:0 0 auto;gap:5px;flex-wrap:nowrap;justify-content:flex-end;overflow:visible;padding:0}
+ .top .nav .btn{font-size:10px;padding:7px 9px;white-space:nowrap;border-radius:9px}
+ .hero-storefront .searchrow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;min-width:0}
+ .hero-storefront .search-symbol{display:none}
+ .hero-storefront .searchrow .field{grid-column:1;min-width:0;width:100%;font-size:12px}
+ .hero-storefront .searchrow .btn{grid-column:2;min-width:78px}
+ #shopsSection,#categorySections{scroll-margin-top:72px}
+}
+@media(max-width:420px){
+ .top .brand small{display:none}
+ .top .nav{gap:4px}
+ .top .nav .btn{font-size:9px;padding:7px 8px}
+ .trust-strip{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ .trust-strip>div{min-height:92px;padding:9px 7px;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:6px}
+ .trust-strip b{font-size:10px}
+ .trust-strip span:not(.trust-icon){font-size:9px;line-height:1.45}
+}
 </style>
 </head>
 <body>
@@ -916,8 +941,16 @@ let pendingRoute=null;
 function routePath(){let path=decodeURIComponent(location.pathname);if(APP_BASE&&path.startsWith(APP_BASE))path=path.slice(APP_BASE.length);return path||'/';}
 function routeUrl(path){return (APP_BASE||'')+(path.startsWith('/')?path:'/'+path);}
 function navigate(path,replace=false){const url=routeUrl(path);history[replace?'replaceState':'pushState']({jawal:true},'',url);renderRoute();}
+function syncMobileNav(path){
+ const key=path==='/shops'?'shops':path==='/dashboard'?'account':path==='/'?'home':path.startsWith('/category/')?'categories':null;
+ if(!key)return;
+ $('mobileBottomNav')?.querySelectorAll('[data-mobile-nav]').forEach(item=>{
+  if(item.dataset.mobileNav===key)item.setAttribute('aria-current','page');
+  else item.removeAttribute('aria-current');
+ });
+}
 async function renderRoute(){
- const path=routePath();$('modalRoot').innerHTML='';
+ const path=routePath();syncMobileNav(path);$('modalRoot').innerHTML='';
  if(path==='/'||path===''){show('homeView');return;}
  if(path==='/login'||path==='/register'){if(session){navigate('/dashboard',true);return;}openAuth(path==='/register'?'signup':'login');return;}
  if(path==='/dashboard'){if(!session){pendingRoute='/dashboard';openAuth('login');return;}if(dashboard){dashboard.open();return;}openAccount();return;}
