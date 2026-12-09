@@ -371,6 +371,29 @@ body{background:#f5f7f9;color:var(--ink)}
 .product-gallery-admin-item img{width:44px;height:44px;object-fit:contain;background:#f5f7f9;border-radius:7px}
 .product-gallery-admin-item span{font-size:11px;overflow-wrap:anywhere}
 .product-gallery-admin-item .btn{grid-column:1/-1;padding:6px 9px;font-size:11px}
+
+/* Mobile-first navigation dock and touch refinements */
+.mobile-bottom-nav{display:none}
+@media(max-width:700px){
+ body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+ .site-header .topin{min-height:58px;padding:8px 12px;flex-wrap:nowrap}
+ .brand{flex:0 0 auto}
+ .site-header .nav{width:auto;min-width:0;flex:1;justify-content:flex-end;overflow:visible;padding:0}
+ .site-header .nav .nav-link{display:none}
+ .site-header .nav .btn{font-size:10px;padding:7px 9px;white-space:nowrap;border-radius:9px}
+ .mobile-bottom-nav{position:fixed;z-index:80;inset:auto 0 0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:7px 8px calc(7px + env(safe-area-inset-bottom));background:rgba(255,255,255,.97);border-top:1px solid #e5ebf0;box-shadow:0 -8px 28px rgba(16,43,70,.10);backdrop-filter:blur(16px)}
+ .mobile-bottom-nav a,.mobile-bottom-nav button{min-width:0;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:0;border-radius:12px;background:transparent;color:#718294;text-decoration:none;font:700 10px Cairo,Arial,sans-serif}
+ .mobile-bottom-nav .mobile-nav-icon{font-size:19px;line-height:1.2}
+ .mobile-bottom-nav [aria-current="page"]{background:#eaf3f9;color:#14527b}
+ .mobile-bottom-nav a:active,.mobile-bottom-nav button:active{background:#edf4f8}
+ .wrap{padding-bottom:24px}
+ #shopsSection,#categorySections{scroll-margin-top:76px}
+ .hero-storefront .searchrow{display:grid;grid-template-columns:minmax(0,1fr) auto}
+ .hero-storefront .search-symbol{display:none}
+ .hero-storefront .searchrow .field{grid-column:1;min-width:0;width:100%}
+ .hero-storefront .searchrow .btn{grid-column:2;min-width:82px}
+}
+@media(min-width:701px){.mobile-bottom-nav{display:none!important}}
 </style>
 </head>
 <body>
@@ -409,6 +432,12 @@ body{background:#f5f7f9;color:var(--ink)}
 <div class="full" id="authMessage"></div>
 </form></div></section>
 </main>
+<nav class="mobile-bottom-nav" id="mobileBottomNav" aria-label="التنقل الرئيسي">
+ <a href="#homeView" data-mobile-nav="home" aria-current="page"><span class="mobile-nav-icon">⌂</span><span>الرئيسية</span></a>
+ <a href="#categorySections" data-mobile-nav="categories"><span class="mobile-nav-icon">▦</span><span>الأقسام</span></a>
+ <a href="#shopsSection" data-mobile-nav="shops"><span class="mobile-nav-icon">▣</span><span>المتاجر</span></a>
+ <button type="button" id="mobileAccountBtn" data-mobile-nav="account"><span class="mobile-nav-icon">♙</span><span>حسابي</span></button>
+</nav>
 <footer class="footer">جوال سوريا — نسخة تجريبية قيد التطوير</footer>
 <div id="modalRoot"></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -810,6 +839,15 @@ function updateMerchantSignupFields(){const visible=authMode==='signup'&&$('auth
 function openAuth(mode){authMode=mode;show('authView');$('authTitle').textContent=mode==='login'?'تسجيل الدخول':'إنشاء حساب جديد';$('authLoginTab').classList.toggle('active',mode==='login');$('authSignupTab').classList.toggle('active',mode==='signup');['nameWrap','phoneWrap','roleWrap','currencyWrap'].forEach(id=>$(id).classList.toggle('hidden',mode==='login'));$('authSubmit').textContent=mode==='login'?'تسجيل الدخول':'إنشاء الحساب';$('authMessage').innerHTML='';updateMerchantSignupFields();}
 $('authRole').addEventListener('change',updateMerchantSignupFields);
 $('loginBtn')?.addEventListener('click',()=>navigate('/login'));$('signupBtn')?.addEventListener('click',()=>navigate('/register'));$('authLoginTab').addEventListener('click',()=>navigate('/login'));$('authSignupTab').addEventListener('click',()=>navigate('/register'));$('homeLink').addEventListener('click',e=>{e.preventDefault();navigate('/');});
+ $('mobileAccountBtn')?.addEventListener('click',()=>navigate('/dashboard'));
+ $('mobileBottomNav')?.querySelectorAll('[data-mobile-nav]').forEach(item=>item.addEventListener('click',()=>{
+  $('mobileBottomNav').querySelectorAll('[data-mobile-nav]').forEach(link=>link.removeAttribute('aria-current'));
+  item.setAttribute('aria-current','page');
+ }));
+ $('mobileBottomNav')?.querySelector('[data-mobile-nav="home"]')?.addEventListener('click',()=>{if(routePath()!=='/')navigate('/');});
+ $('mobileBottomNav')?.querySelector('[data-mobile-nav="categories"]')?.addEventListener('click',()=>{if(routePath()!=='/')navigate('/');});
+ $('mobileBottomNav')?.querySelector('[data-mobile-nav="shops"]')?.addEventListener('click',()=>{if(routePath()!=='/')navigate('/shops');});
+
 $('authForm').addEventListener('submit',async e=>{e.preventDefault();const btn=$('authSubmit');btn.disabled=true;btn.textContent='يرجى الانتظار…';$('authMessage').innerHTML='';try{let result;if(authMode==='login'){result=await supabase.auth.signInWithPassword({email:$('authEmail').value.trim(),password:$('authPassword').value});}else{const wantsMerchant=$('authRole').value==='merchant';if(wantsMerchant&&(!$('authShopName').value.trim()||!$('authPhone').value.trim()))throw new Error('أدخل اسم المتجر ورقم الهاتف لإرسال طلب حساب التاجر.');result=await supabase.auth.signUp({email:$('authEmail').value.trim(),password:$('authPassword').value,options:{emailRedirectTo:new URL(routeUrl('/'),location.origin).href,data:{display_name:$('authName').value.trim(),phone:$('authPhone').value.trim(),request_merchant:wantsMerchant,requested_shop_name:wantsMerchant?$('authShopName').value.trim():null,preferred_currency:$('authCurrency').value}}});}if(result.error)throw result.error;if(authMode==='signup'&&!result.data.session){$('authMessage').innerHTML=notice($('authRole').value==='merchant'?'تم إنشاء الحساب وإرسال طلب التاجر للمراجعة. تحقق من بريدك الإلكتروني لتأكيد التسجيل، وستبقى صلاحياتك كمستخدم حتى موافقة الإدارة.':'تم إنشاء الحساب. تحقق من بريدك الإلكتروني لتأكيد التسجيل، ثم سجّل الدخول.','ok');}else{session=result.data.session;await refreshUser();if(session){const destination=pendingRoute||'/dashboard';pendingRoute=null;navigate(destination,true);}else{show('homeView');nav();}}}catch(err){$('authMessage').innerHTML=notice(err.message||'تعذر إتمام العملية','error');}finally{btn.disabled=false;btn.textContent=authMode==='login'?'تسجيل الدخول':'إنشاء الحساب';}});
 async function refreshUser(){const {data:{session:s}}=await supabase.auth.getSession();session=s;if(!session){profile=null;return;}const r=await supabase.from('profiles').select('*').eq('id',session.user.id).maybeSingle();profile=r.data||{id:session.user.id,display_name:session.user.email};}
 function openAccount(){if(!session){pendingRoute='/dashboard';openAuth('login');return;}if(dashboard){dashboard.open();return;}show('accountView');}
