@@ -17,7 +17,10 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
     activeTab = initial || tabs[0][0];
     $('accountTitle').textContent = title;
     $('accountSubtitle').textContent = subtitle;
-    $('accountTabs').innerHTML = tabs.map((tab,i) => '<button class="tab '+(tab[0]===activeTab?'active':'')+'" data-dash-tab="'+esc(tab[0])+'">'+esc(tab[1])+'</button>').join('');
+    const tabIcons = {overview:'📊',rates:'💱',merchantApplications:'🧑‍💼',requests:'📨',products:'📦',shops:'🏪',payments:'💳',paymentSettings:'⚙️',categories:'🏷️',profile:'👤',orders:'🧾',subscriptions:'📅',offers:'💰',merchantApplication:'🤝'};
+    const tabsElement = $('accountTabs');
+    tabsElement.className = 'tabs'+(role==='admin'?' tabs-admin':'');
+    tabsElement.innerHTML = tabs.map(tab => '<button type="button" class="tab '+(tab[0]===activeTab?'active':'')+'" data-dash-tab="'+esc(tab[0])+'"><span class="tab-icon" aria-hidden="true">'+(tabIcons[tab[0]]||'📌')+'</span><span class="tab-label">'+esc(tab[1])+'</span></button>').join('');
     $('accountTabs').querySelectorAll('[data-dash-tab]').forEach(button => button.addEventListener('click', () => {
       activeTab = button.dataset.dashTab;
       $('accountTabs').querySelectorAll('.tab').forEach(item => item.classList.toggle('active',item===button));
