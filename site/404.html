@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>جارٍ فتح الصفحة | جوال سوريا</title>
+</head>
+<body>
+<p>جارٍ فتح الصفحة المطلوبة…</p>
+<script>
+(function(){
+  var path=location.pathname;
+  var base=path.indexOf('/Jawal/')===0?'/Jawal':'';
+  var route=path.slice(base.length)+location.search+location.hash;
+  location.replace(base+'/?p='+encodeURIComponent(route));
+})();
+</script>
+</body>
+</html>
