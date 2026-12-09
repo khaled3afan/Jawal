@@ -17,7 +17,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
     activeTab = initial || tabs[0][0];
     $('accountTitle').textContent = title;
     $('accountSubtitle').textContent = subtitle;
-    const tabIcons = {overview:'📊',rates:'💱',merchantApplications:'🧑‍💼',requests:'📨',products:'📦',shops:'🏪',payments:'💳',paymentSettings:'⚙️',categories:'🏷️',profile:'👤',orders:'🧾',subscriptions:'📅',offers:'💰',merchantApplication:'🤝'};
+    const tabIcons = {overview:'📊',homepage:'⭐',rates:'💱',merchantApplications:'🧑‍💼',requests:'📨',products:'📦',shops:'🏪',payments:'💳',paymentSettings:'⚙️',categories:'🏷️',profile:'👤',orders:'🧾',subscriptions:'📅',offers:'💰',merchantApplication:'🤝'};
     const tabsElement = $('accountTabs');
     tabsElement.className = 'tabs'+(role==='admin'?' tabs-admin':'');
     tabsElement.innerHTML = tabs.map(tab => '<button type="button" class="tab '+(tab[0]===activeTab?'active':'')+'" data-dash-tab="'+esc(tab[0])+'"><span class="tab-icon" aria-hidden="true">'+(tabIcons[tab[0]]||'📌')+'</span><span class="tab-label">'+esc(tab[1])+'</span></button>').join('');
@@ -65,7 +65,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
   const field = (label,id,type,value,extra) => '<div><label class="label" for="'+id+'">'+label+'</label><input class="field" id="'+id+'" type="'+(type||'text')+'" value="'+esc(value||'')+'" '+(extra||'')+'></div>';
   const options = (rows,idField,labelField,selected) => rows.map(row => '<option value="'+esc(row[idField])+'" '+(String(row[idField])===String(selected)?'selected':'')+'>'+esc(row[labelField])+'</option>').join('');
   const tabsFor = () => role==='admin'
-    ? [['overview','نظرة عامة'],['rates','سعر الصرف'],['merchantApplications','طلبات التجار'],['requests','طلبات المنتجات'],['products','الكتالوج'],['shops','التجار والمتاجر'],['payments','طلبات الاشتراك'],['paymentSettings','إعدادات الدفع'],['categories','الأقسام والعلامات'],['profile','ملفي']]
+    ? [['overview','نظرة عامة'],['homepage','مختارات الرئيسية'],['rates','سعر الصرف'],['merchantApplications','طلبات التجار'],['requests','طلبات المنتجات'],['products','الكتالوج'],['shops','التجار والمتاجر'],['payments','طلبات الاشتراك'],['paymentSettings','إعدادات الدفع'],['categories','الأقسام والعلامات'],['profile','ملفي']]
     : role==='merchant'
       ? [['overview','نظرة عامة'],['orders','طلبات العملاء'],['shops','متاجري'],['subscriptions','اشتراكاتي'],['offers','عروضي وأسعاري'],['requests','طلبات المنتجات'],['profile','ملفي']]
       : [['overview','نظرة عامة'],['orders','طلباتي من المتاجر'],['merchantApplication','طلب حساب تاجر'],['profile','ملفي']];
@@ -89,6 +89,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
     try {
       if (role==='admin') {
         if (tab==='overview') return await adminOverview(target);
+        if (tab==='homepage') return await adminHomepageFeatures(target);
         if (tab==='rates') return await adminRates(target);
         if (tab==='merchantApplications') return await adminMerchantApplications(target);
         if (tab==='requests') return await adminRequests(target);
@@ -959,6 +960,50 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
     }));
   }
 
+
+  async function adminHomepageFeatures(target) {
+    const [productsResult, highlightsResult] = await Promise.all([
+      query(supabase.from('products').select('id,name,model,categories(name_ar),brands(name)').eq('status','approved').order('name').limit(500)),
+      query(supabase.from('homepage_product_highlights').select('product_id,is_featured,is_offer,is_active,featured_order,offer_order,offer_badge'))
+    ]);
+    const saved = new Map((highlightsResult.data || []).map(row => [String(row.product_id), row]));
+    const rows = productsResult.data || [];
+    const markup = rows.map(product => {
+      const item = saved.get(String(product.id)) || {};
+      const search = [product.name, product.model, product.brands?.name, product.categories?.name_ar].filter(Boolean).join(' ');
+      return '<tr data-page-row data-search="'+esc(search.toLocaleLowerCase())+'" data-home-product="'+product.id+'">'+
+        '<td><strong>'+esc(product.name)+'</strong><div class="muted">'+esc([product.brands?.name,product.model,product.categories?.name_ar].filter(Boolean).join(' · ')||'')+'</div></td>'+
+        '<td><label><input type="checkbox" data-home-featured '+(item.is_featured?'checked':'')+'> بارز</label><div><input class="field" type="number" min="0" step="1" data-home-feature-order value="'+esc(item.featured_order??100)+'" aria-label="ترتيب المنتج البارز"></div></td>'+
+        '<td><label><input type="checkbox" data-home-offer '+(item.is_offer?'checked':'')+'> ضمن العروض</label><div><input class="field" type="number" min="0" step="1" data-home-offer-order value="'+esc(item.offer_order??100)+'" aria-label="ترتيب العرض"></div></td>'+
+        '<td><input class="field" maxlength="40" data-home-offer-badge value="'+esc(item.offer_badge||'عرض من المتاجر')+'" aria-label="شارة العرض"></td>'+
+        '<td><label><input type="checkbox" data-home-active '+(item.is_active!==false?'checked':'')+'> مفعّل</label></td>'+
+        '<td><button type="button" class="btn" data-save-home-product>حفظ</button><div class="muted" data-home-save-status role="status"></div></td></tr>';
+    }).join('');
+    target.innerHTML = shell('مختارات الصفحة الرئيسية','اختر المنتجات التي تظهر في «منتجات بارزة» أو «عروض المتاجر». لا يظهر المنتج ضمن العروض إلا إذا كان له سعر متاح من متجر نشط باشتراك فعّال.',
+      note('يمكن وضع المنتج في القسمين معاً. الرقم الأصغر يعني ظهوراً أعلى. شارة العرض قابلة للتعديل، لكنها لا تغيّر سعر التاجر.','')+
+      tableToolsMarkup('homepageHighlightsTools','ابحث باسم المنتج أو الموديل أو العلامة...')+
+      (markup?'<div class="table-scroll"><table class="admin-data-table"><thead><tr><th>المنتج</th><th>المنتجات البارزة</th><th>عروض المتاجر</th><th>نص الشارة</th><th>الظهور</th><th>حفظ</th></tr></thead><tbody>'+markup+'</tbody></table></div>':'<div class="empty">لا توجد منتجات معتمدة في الكتالوج.</div>'));
+    bindTableTools(target,'homepageHighlightsTools');
+    target.querySelectorAll('[data-save-home-product]').forEach(button=>button.addEventListener('click',async()=>{
+      const row=button.closest('[data-home-product]');
+      const status=row.querySelector('[data-home-save-status]');
+      const payload={
+        product_id:row.dataset.homeProduct,
+        is_featured:row.querySelector('[data-home-featured]').checked,
+        featured_order:Math.max(0,Number(row.querySelector('[data-home-feature-order]').value)||0),
+        is_offer:row.querySelector('[data-home-offer]').checked,
+        offer_order:Math.max(0,Number(row.querySelector('[data-home-offer-order]').value)||0),
+        offer_badge:row.querySelector('[data-home-offer-badge]').value.trim()||'عرض من المتاجر',
+        is_active:row.querySelector('[data-home-active]').checked,
+        updated_at:new Date().toISOString()
+      };
+      button.disabled=true;status.textContent='جارٍ الحفظ…';
+      const result=await supabase.from('homepage_product_highlights').upsert(payload,{onConflict:'product_id'});
+      if(result.error){status.textContent='تعذر الحفظ: '+result.error.message;status.style.color='#a33131';}
+      else{status.textContent='تم الحفظ';status.style.color='#126846';}
+      button.disabled=false;
+    }));
+  }
 
   async function adminPaymentSettings(target) {
     const result=await query(supabase.from('subscription_payment_settings').select('*').eq('id',1).single());
