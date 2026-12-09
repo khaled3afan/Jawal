@@ -439,7 +439,7 @@ async function loadHome(){
  if(c.error)console.warn(c.error);if(rate.error)console.warn('Exchange rate unavailable:',rate.error);
  usdSypRate=rate.data?.rate?Number(rate.data.rate):null;
  categories=c.data||[];allProducts=p.data||[];products=allProducts;allShops=s.data||[];shops=allShops;
- renderCategories();await renderCategorySections();renderShops();await initLocationFilters();await refreshDirectoryByLocation();
+ renderCategories();await renderCategorySections();await renderShops();await initLocationFilters();await refreshDirectoryByLocation();
 }
 function categoryGroups(){
  const roots=categories.filter(c=>c.parent_id==null).sort((a,b)=>(a.sort_order||0)-(b.sort_order||0));
@@ -609,7 +609,7 @@ async function refreshDirectoryByLocation(){
   });
   $('locationStatus').textContent+=' عدد المتاجر المطابقة: '+shops.length+'.';
  }
- renderShops();
+ await renderShops();
 }
 async function loadNearbyProducts(){
  const button=$('nearbyProductsBtn'),message=$('nearbySearchMessage');button.disabled=true;
