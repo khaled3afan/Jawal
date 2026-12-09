@@ -396,6 +396,8 @@ body{background:#f5f7f9;color:var(--ink)}
 <script type="module">
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4';
 const APP_BASE = location.hostname.endsWith('github.io') ? '/Jawal' : (location.pathname.startsWith('/Jawal/') ? '/Jawal' : '');
+const githubPagesRoute = new URLSearchParams(location.search).get('p');
+if(githubPagesRoute && githubPagesRoute.startsWith('/')) history.replaceState({jawal:true},'',(APP_BASE||'')+githubPagesRoute);
 const { initDashboard } = await import((APP_BASE || '') + '/dashboards.js');
 const supabase = createClient('https://xcgyliicitfyersrkgza.supabase.co','sb_publishable_SXHHGEXZDqNHqTb84ucwqg_IPCn-GwB');
 const $ = id => document.getElementById(id);
@@ -635,7 +637,7 @@ async function productDetail(id){
  '<section class="detail-section"><div class="sectionhead"><div><h2>معلومات المنتج</h2><div class="muted">تفاصيل الكتالوج</div></div></div><p class="product-long-description">'+esc(p.description||'لا توجد معلومات إضافية مسجلة لهذا المنتج.')+'</p></section>'+
  '<p class="muted product-currency-note">'+(profile?.preferred_currency==='SYP'?(usdSypRate>0?'الأسعار معروضة بالليرة السورية وفق سعر الصرف الإداري المعتمد.':'لا يوجد سعر صرف إداري فعّال؛ الأسعار بالدولار الأمريكي.'):'الأسعار معروضة بالدولار الأمريكي.')+'</p>';
  bindProductCards(content);
- $('backFromProductBtn')?.addEventListener('click',()=>history.length>1?history.back():navigate('/'));
+ $('backFromProductBtn').onclick=()=>history.length>1?history.back():navigate('/');
  $('shareProductBtn')?.addEventListener('click',async()=>{const url=location.href;try{if(navigator.share)await navigator.share({title:p.name,url});else{await navigator.clipboard.writeText(url);$('shareProductBtn').textContent='تم نسخ الرابط';}}catch(e){if(e.name!=='AbortError'){$('shareProductBtn').textContent='تعذر المشاركة';}}});
  let offersRequest=0;
  async function fetchOffers(){
@@ -708,8 +710,8 @@ async function openShopDetail(shopId){
  const root=$('shopDetailContent');root.innerHTML='<div class="empty">جارٍ تحميل المتجر ومنتجاته…</div>';
  let shop=shops.find(s=>String(s.shop_id)===String(shopId))||allShops.find(s=>String(s.shop_id)===String(shopId))||null;
  if(!shop){
-  const lookup=await supabase.from('shops').select('*').eq('id',shopId).maybeSingle();
-  if(!lookup.error&&lookup.data)shop=lookup.data;
+  const lookup=await supabase.rpc('get_public_shop_directory',{p_lat:null,p_lng:null});
+  if(!lookup.error)shop=(lookup.data||[]).find(s=>String(s.shop_id)===String(shopId))||null;
  }
  if(!shop){root.innerHTML='<div class="empty">لم يتم العثور على المتجر أو أنه غير متاح للعامة.</div>';return;}
  const {data,error}=await supabase.from('shop_products').select('id,price,currency,condition,availability,price_updated_at,products(id,name,model,image_url,brands(name),categories(name_ar))').eq('shop_id',shopId).eq('is_active',true).order('price');
