@@ -631,14 +631,44 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       '<form id="rateForm" class="formgrid">'+field('سعر 1 دولار بالليرة السورية','rateValue','number','','required min="0.000001" step="any"')+
       field('مصدر السعر (مثلاً: تسعير الإدارة)','rateSource','text','','required')+
       '<div><label class="label">تاريخ ووقت اعتماد السعر</label><input class="field" id="rateDate" type="datetime-local" required value="'+new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16)+'"></div>'+
-      '<div class="full"><button class="btn">اعتماد السعر وتفعيله</button><span id="rateMessage"></span></div></form>');
-    $('rateForm').addEventListener('submit',async event=>{
-      event.preventDefault();const button=event.submitter;button.disabled=true;
-      const rate=Number($('rateValue').value), source=$('rateSource').value.trim(), captured=new Date($('rateDate').value).toISOString();
-      if(!(rate>0)||!source){$('rateMessage').innerHTML=note('أدخل سعراً موجباً ومصدراً واضحاً.','error');button.disabled=false;return;}
-      const saved=await supabase.rpc('admin_set_usd_syp_rate',{p_rate:rate,p_source:source,p_captured_at:captured});
-      $('rateMessage').innerHTML=note(saved.error?.message||'تم اعتماد سعر الصرف الجديد.',''+(saved.error?'error':'ok'));button.disabled=false;
-      if(!saved.error)renderTab('rates','تم اعتماد سعر الصرف وتحديث السجل.');
+      '<div class="full"><button class="btn" type="submit" id="saveRateButton">اعتماد السعر وتفعيله</button><span id="rateMessage" role="status" aria-live="polite"></span></div></form>');
+    const rateForm=$('rateForm');
+    rateForm.addEventListener('submit',async event=>{
+      event.preventDefault();
+      const button=$('saveRateButton')||rateForm.querySelector('button[type="submit"]');
+      const message=$('rateMessage');
+      const rate=Number($('rateValue').value);
+      const source=$('rateSource').value.trim();
+      const dateValue=$('rateDate').value;
+      if(!Number.isFinite(rate)||rate<=0||!source||!dateValue){
+        message.innerHTML=note('أدخل سعراً موجباً ومصدراً واضحاً وتاريخاً صالحاً.','error');
+        return;
+      }
+      const capturedDate=new Date(dateValue);
+      if(Number.isNaN(capturedDate.getTime())){
+        message.innerHTML=note('تاريخ اعتماد السعر غير صالح. اختر التاريخ والوقت مجدداً.','error');
+        return;
+      }
+      button.disabled=true;
+      button.textContent='جارٍ اعتماد السعر…';
+      message.innerHTML='';
+      try{
+        const saved=await supabase.rpc('admin_set_usd_syp_rate',{
+          p_rate:rate,
+          p_source:source,
+          p_captured_at:capturedDate.toISOString()
+        });
+        if(saved.error) throw saved.error;
+        message.innerHTML=note('تم اعتماد سعر الصرف وتفعيله بنجاح.','ok');
+        await renderTab('rates','تم اعتماد سعر الصرف وتحديث السجل.');
+      }catch(error){
+        message.innerHTML=note('تعذر حفظ سعر الصرف: '+(error?.message||'خطأ غير معروف')+(error?.code?' ('+error.code+')':''),'error');
+      }finally{
+        if(button.isConnected){
+          button.disabled=false;
+          button.textContent='اعتماد السعر وتفعيله';
+        }
+      }
     });
     target.innerHTML+=shell('سجل أسعار الصرف','السجلات التجريبية لا تدخل في حساب أسعار التجار.',
       rates.data.length?'<div class="dash-list">'+rates.data.map(item=>'<div class="dash-row"><div><strong>1 USD = '+Number(item.rate).toLocaleString('en-US')+' SYP</strong><div class="muted">'+esc(item.source)+' · '+dateText(item.captured_at)+'</div></div><span class="tag">'+(item.is_demo?'تجريبي':item.is_active?'نشط':'غير نشط')+'</span></div>').join('')+'</div>':'<div class="empty">لا توجد سجلات لأسعار الصرف.</div>');
