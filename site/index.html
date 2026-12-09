@@ -362,6 +362,14 @@ body{background:#f5f7f9;color:var(--ink)}
 .product-gallery-thumb img{width:100%;height:100%;object-fit:contain}
 .price-prefix{font-size:12px;color:#6b8192;font-weight:600}
 @media(max-width:650px){.product-detail-media{min-height:270px;padding:15px 12px 44px}.product-detail-image{height:225px}.product-gallery-thumb{width:56px;height:56px}}
+
+.product-gallery-admin{margin-top:10px;border-top:1px dashed var(--line);padding-top:9px}
+.product-gallery-admin summary{cursor:pointer;color:#1769aa;font-size:12px;font-weight:700}
+.product-gallery-admin-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:10px}
+.product-gallery-admin-item{display:grid;grid-template-columns:44px 1fr;gap:7px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:7px;background:#fff}
+.product-gallery-admin-item img{width:44px;height:44px;object-fit:contain;background:#f5f7f9;border-radius:7px}
+.product-gallery-admin-item span{font-size:11px;overflow-wrap:anywhere}
+.product-gallery-admin-item .btn{grid-column:1/-1;padding:6px 9px;font-size:11px}
 </style>
 </head>
 <body>
@@ -619,8 +627,9 @@ async function productDetail(id){
  if(!content)return;
  content.innerHTML='<div class="empty">جارٍ تحميل تفاصيل المنتج وعروض المتاجر…</div>';
  show('productDetailView');
- const p=products.find(x=>String(x.id)===String(id))||allProducts.find(x=>String(x.id)===String(id));
+ let p=products.find(x=>String(x.id)===String(id))||allProducts.find(x=>String(x.id)===String(id));
  if(!p){content.innerHTML='<div class="empty">لم يتم العثور على المنتج.</div>';return;}
+ if(p.brand_id==null){const meta=await supabase.from('products').select('brand_id').eq('id',id).maybeSingle();if(!meta.error&&meta.data)p={...p,...meta.data};}
  const [variantResult,categoryResult,imageResult]=await Promise.all([
   supabase.from('product_variants').select('id,label,storage_gb,ram_gb,color').eq('product_id',id).order('label'),
   p.categories?Promise.resolve({data:p.categories}):supabase.from('categories').select('id,name_ar,parent_id,slug').eq('id',p.category_id).maybeSingle(),
