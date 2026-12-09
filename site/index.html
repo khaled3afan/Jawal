@@ -689,7 +689,7 @@ async function loadHome(){
   supabase.from('products').select('id,name,model,image_url,description,category_id,brands(name),categories(name_ar)').eq('status','approved').order('created_at',{ascending:false}).limit(48),
   supabase.rpc('get_public_shop_directory',{p_lat:nearbyLocation?.lat??null,p_lng:nearbyLocation?.lng??null}),
   supabase.from('exchange_rates').select('rate,captured_at,source').eq('base_currency','USD').eq('quote_currency','SYP').eq('is_active',true).eq('is_demo',false).order('captured_at',{ascending:false}).limit(1).maybeSingle(),
-  supabase.from('homepage_product_highlights').select('product_id,is_featured,is_offer,is_active,featured_order,offer_order,offer_badge,starts_at,ends_at,products!inner(id,name,model,image_url,brands(name),categories(name_ar))').eq('is_active',true).eq('products.status','approved').or('starts_at.is.null,starts_at.lte.'+new Date().toISOString()).or('ends_at.is.null,ends_at.gt.'+new Date().toISOString())
+  supabase.from('homepage_product_highlights').select('product_id,is_featured,is_offer,is_active,featured_order,offer_order,offer_badge,starts_at,ends_at,products!inner(id,name,model,image_url,brands(name),categories(name_ar))').eq('is_active',true).eq('products.status','approved')
  ]);
  if(c.error)console.warn(c.error);if(rate.error)console.warn('Exchange rate unavailable:',rate.error);
  usdSypRate=rate.data?.rate?Number(rate.data.rate):null;
@@ -741,8 +741,14 @@ function bindProductCards(root){
  });
  root.querySelectorAll('.product-detail').forEach(b=>b.addEventListener('click',()=>navigate('/product/'+encodeURIComponent(b.dataset.id))));
 }
+let homepageHighlightsTimer = null;
 async function renderHomepageHighlights(rows){
- const base=(rows||[]).filter(row=>row.products).map(row=>({
+ const now=Date.now();
+ if(homepageHighlightsTimer)clearTimeout(homepageHighlightsTimer);
+ const scheduleRows=(rows||[]).filter(row=>row.products&&row.is_active);
+ const nextBoundary=Math.min(...scheduleRows.flatMap(row=>[row.starts_at,row.ends_at].filter(Boolean).map(value=>Date.parse(value)).filter(value=>Number.isFinite(value)&&value>now)));
+ if(Number.isFinite(nextBoundary))homepageHighlightsTimer=setTimeout(()=>renderHomepageHighlights(scheduleRows),Math.min(2147483647,Math.max(1000,nextBoundary-now+250)));
+ const base=scheduleRows.filter(row=>(!row.starts_at||Date.parse(row.starts_at)<=now)&&(!row.ends_at||Date.parse(row.ends_at)>now)).map(row=>row.products?({
   ...row.products,
   is_featured:row.is_featured,
   is_offer:row.is_offer,
@@ -751,7 +757,7 @@ async function renderHomepageHighlights(rows){
   offer_badge:row.offer_badge||'عرض من المتاجر',
   starts_at:row.starts_at||null,
   ends_at:row.ends_at||null
- }));
+ }):null).filter(Boolean);
  const enriched=await attachAvailablePrices(base);
  const featured=enriched.filter(p=>p.is_featured).sort((a,b)=>a.featured_order-b.featured_order);
  const offers=enriched.filter(p=>p.is_offer&&Number(p.offers_count||0)>0).sort((a,b)=>a.offer_order-b.offer_order);
