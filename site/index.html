@@ -861,7 +861,11 @@ async function doSearch(page=1){
  if(!term){await loadHome();return;}
  const safe=term.replace(/[%,()]/g,' ').trim(),pageSize=12,from=(page-1)*pageSize;
  $('categorySections').classList.add('hidden');$('productResults').classList.remove('hidden');$('productsHeading').textContent='نتائج البحث عن «'+term+'»';$('products').innerHTML='<div class="empty">جارٍ البحث في الكتالوج…</div>';
- const {data,error,count}=await supabase.from('products').select('id,name,model,image_url,description,category_id,brands(name),categories(name_ar)',{count:'exact'}).eq('status','approved').or('name.ilike.%'+safe+'%,model.ilike.%'+safe+'%,description.ilike.%'+safe+'%').order('created_at',{ascending:false}).range(from,from+pageSize-1);
+ const brandResult=await supabase.from('brands').select('id').ilike('name','%'+safe+'%').limit(100);
+ const brandIds=(brandResult.error?[]:(brandResult.data||[]).map(b=>Number(b.id)).filter(Number.isInteger));
+ const searchFilters=['name.ilike.%'+safe+'%','model.ilike.%'+safe+'%','description.ilike.%'+safe+'%'];
+ if(brandIds.length)searchFilters.push('brand_id.in.('+brandIds.join(',')+')');
+ const {data,error,count}=await supabase.from('products').select('id,name,model,image_url,description,category_id,brands(name),categories(name_ar)',{count:'exact'}).eq('status','approved').or(searchFilters.join(',')).order('created_at',{ascending:false}).range(from,from+pageSize-1);
  if(error){$('products').innerHTML='<div class="empty">'+esc(error.message)+'</div>';return;}
  products=await attachAvailablePrices(data||[]);const known=new Set(allProducts.map(p=>String(p.id)));products.forEach(p=>{if(!known.has(String(p.id)))allProducts.push(p);});
  const total=Number(count||0),pages=Math.max(1,Math.ceil(total/pageSize));
