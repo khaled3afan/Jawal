@@ -276,6 +276,82 @@ body{background:#f5f7f9;color:var(--ink)}
 .shop-logo-upload small{font-size:10px}
 .shop-logo-upload [role=status]{font-size:11px;overflow-wrap:anywhere}
 @media(max-width:700px){.shop-logo-editor-row{align-items:flex-start}.shop-logo-preview{width:104px;height:68px}}
+
+/* Product and store detail pages */
+.detail-page-top{display:flex;align-items:center;gap:14px;margin:8px 0 20px}
+.detail-breadcrumb{color:#718096;font-size:13px}
+.product-detail-layout{display:grid;grid-template-columns:minmax(280px,.9fr) minmax(0,1.1fr);gap:28px;align-items:start}
+.product-detail-media{position:relative;min-height:360px;background:linear-gradient(145deg,#f5f8fb,#eaf0f5);border:1px solid #e5ebf0;border-radius:22px;padding:24px;display:grid;place-items:center;overflow:hidden}
+.product-detail-image{width:100%;height:340px;object-fit:contain}
+.product-detail-image-fallback{width:100%;height:340px;display:grid;place-content:center;justify-items:center;gap:10px;color:#8ba0b2;font-size:64px}
+.product-detail-image-fallback span{font-size:13px}
+.product-image-caption{position:absolute;bottom:12px;right:16px;color:#8090a0;font-size:11px}
+.product-detail-info{padding:8px 0}
+.product-detail-info h1{font-size:clamp(25px,4vw,36px);line-height:1.35;margin:12px 0 4px;color:#172d40}
+.product-detail-model{color:#668095;font-size:14px}
+.product-detail-description,.product-long-description{color:#647789;line-height:1.9;margin:14px 0}
+.product-spec-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:18px 0}
+.product-spec{padding:12px;border:1px solid #e7edf2;border-radius:13px;background:#fbfcfd;display:grid;gap:5px}
+.product-spec small{color:#8292a0;font-size:11px}.product-spec strong{color:#284256;font-size:13px}
+.detail-variant-control{display:grid;gap:7px;margin-top:16px;max-width:420px}
+.product-share-row{margin-top:18px}
+.detail-section{margin:30px 0;padding:22px;background:#fff;border:1px solid #e7edf2;border-radius:20px}
+.product-offers-section{background:#f9fbfd}
+.offer-toolbar,.store-products-toolbar{display:flex;align-items:center;gap:10px;margin:14px 0;flex-wrap:wrap}
+.offer-toolbar .field{max-width:260px;min-width:180px}
+.offer-results{display:grid;gap:11px;margin-top:14px}
+.offer-card{display:flex;justify-content:space-between;gap:18px;padding:17px;background:#fff;border:1px solid #e5ebf0;border-radius:16px;align-items:center}
+.offer-card-main{min-width:0;flex:1}
+.offer-shop-heading{display:flex;align-items:center;gap:9px;flex-wrap:wrap;color:#213c50;font-size:16px}
+.offer-meta{font-size:12px;color:#748696;margin-top:7px}
+.offer-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}
+.offer-actions .btn{font-size:12px;padding:8px 11px}
+.offer-price{min-width:115px;text-align:left;display:grid;gap:5px}
+.offer-price strong{font-size:20px;color:#087f69;white-space:nowrap}
+.offer-price small{font-size:11px;color:#81909d}
+.product-currency-note{margin:12px 4px}
+.store-profile-hero{border:1px solid #e5ebf0;border-radius:22px;overflow:hidden;background:#fff;margin-bottom:24px}
+.store-profile-cover{height:150px;background:linear-gradient(115deg,#183b53,#267b80 60%,#b9d7d1)}
+.store-profile-main{display:flex;align-items:flex-end;gap:18px;padding:0 24px 15px;margin-top:-42px;position:relative}
+.store-profile-logo{width:104px;height:104px;border:5px solid #fff;border-radius:22px;object-fit:cover;background:#f1f5f8;flex:none}
+.store-profile-placeholder{display:grid;place-items:center;font-size:28px;font-weight:800;color:#31556c}
+.store-profile-copy{padding:0 0 5px;min-width:0}
+.store-profile-title{font-size:25px;font-weight:800;color:#1d3548;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.store-profile-copy p{margin:6px 0;color:#687d8d;font-size:13px;line-height:1.7}
+.store-profile-location{font-size:12px;color:#718697}
+.store-profile-actions{display:flex;gap:9px;flex-wrap:wrap;padding:0 24px 20px}
+.store-products-toolbar .field{flex:1;min-width:190px}
+.store-products-grid{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+.store-product-card{border:1px solid #e6edf2;border-radius:16px;overflow:hidden;background:#fff;transition:transform .18s,box-shadow .18s}
+.store-product-card:hover{transform:translateY(-2px);box-shadow:0 10px 24px #203b5012}
+.store-product-open{display:flex;flex-direction:column;width:100%;height:100%;padding:0;border:0;background:transparent;text-align:right;cursor:pointer;color:inherit}
+.store-product-image{height:170px;background:#f4f7f9;display:grid;place-items:center;padding:12px}
+.store-product-image img{width:100%;height:100%;object-fit:contain}
+.store-product-placeholder{font-size:48px;color:#9aabba}
+.store-product-copy{padding:13px;display:grid;gap:8px;width:100%}
+.store-product-copy strong{font-size:14px;color:#294459;min-height:38px}
+.store-product-copy small{font-size:11px;color:#8292a0;min-height:28px}
+.store-product-copy b{font-size:17px;color:#087f69}
+.store-product-copy span{font-size:11px;color:#758796}
+@media(max-width:760px){
+ .product-detail-layout{grid-template-columns:1fr;gap:16px}
+ .product-detail-media{min-height:260px;padding:15px}
+ .product-detail-image,.product-detail-image-fallback{height:250px}
+ .detail-section{padding:15px;margin:20px 0;border-radius:16px}
+ .offer-card{align-items:flex-start;padding:13px;gap:10px}
+ .offer-price{min-width:90px}
+ .offer-price strong{font-size:16px}
+ .offer-actions .btn{font-size:11px;padding:7px 9px}
+ .store-profile-cover{height:110px}
+ .store-profile-main{padding:0 14px 12px;gap:12px;margin-top:-34px;align-items:flex-end}
+ .store-profile-logo{width:78px;height:78px;border-radius:17px}
+ .store-profile-title{font-size:19px}
+ .store-profile-copy p{font-size:12px}
+ .store-profile-actions{padding:0 14px 15px}
+ .offer-toolbar{align-items:stretch}
+ .offer-toolbar .field{max-width:none;flex:1}
+}
+
 </style>
 </head>
 <body>
@@ -293,7 +369,8 @@ body{background:#f5f7f9;color:var(--ink)}
 <div id="productResults" class="hidden"><div class="sectionhead"><div><h2 id="productsHeading">أحدث المنتجات</h2><div class="muted">المنتجات المعتمدة في كتالوج جوال سوريا</div></div><span class="muted" id="productCount"></span></div><div id="products" class="grid"></div></div>
 <div class="sectionhead" id="shopsSection"><div><h2>اكتشف المتاجر القريبة</h2><div class="muted">تصفح المتاجر النشطة، واعرف منتجاتها وطرق التواصل معها</div></div><button class="btn outline" id="sortShopsNearBtn" type="button">ترتيب حسب موقعي</button></div><div id="shopSortMessage" class="muted" role="status" aria-live="polite" style="margin:-8px 0 12px"></div><div id="shops" class="grid"><div class="empty">جارٍ تحميل المتاجر…</div></div>
 </section>
-<section id="shopDetailView" class="hidden"><div class="sectionhead"><button class="btn outline" id="backToShopsBtn" type="button">العودة إلى المتاجر</button></div><div id="shopDetailContent"><div class="empty">جارٍ تحميل بيانات المتجر…</div></div></section>
+<section id="productDetailView" class="hidden"><div class="detail-page-top"><button class="btn outline" id="backFromProductBtn" type="button">← العودة</button><span class="detail-breadcrumb">تفاصيل المنتج</span></div><div id="productDetailContent"><div class="empty">جارٍ تحميل تفاصيل المنتج…</div></div></section>
+<section id="shopDetailView" class="hidden"><div class="detail-page-top"><button class="btn outline" id="backToShopsBtn" type="button">← العودة إلى المتاجر</button><span class="detail-breadcrumb">صفحة المتجر</span></div><div id="shopDetailContent"><div class="empty">جارٍ تحميل بيانات المتجر…</div></div></section>
 <section id="accountView" class="hidden">
 <div class="sectionhead"><div><h2 id="accountTitle">حسابي</h2><div class="muted" id="accountSubtitle"></div></div><button class="btn outline" id="logoutBtn">تسجيل الخروج</button></div>
 <div class="tabs" id="accountTabs"></div><div id="accountContent"></div>
@@ -327,7 +404,7 @@ let usdSypRate=null;
 const esc = v => String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money = n => {const value=Number(n);if(n==null||!Number.isFinite(value))return 'السعر غير محدد';if(profile?.preferred_currency==='SYP'&&usdSypRate>0)return Math.round(value*usdSypRate).toLocaleString('en-US')+' ل.س';return value.toLocaleString('en-US',{maximumFractionDigits:2})+' $';};
 function notice(msg,type=''){return '<div class="notice '+type+'">'+esc(msg)+'</div>'}
-function show(view){['homeView','shopDetailView','accountView','authView'].forEach(id=>$(id).classList.toggle('hidden',id!==view));}
+function show(view){['homeView','productDetailView','shopDetailView','accountView','authView'].forEach(id=>$(id).classList.toggle('hidden',id!==view));}
 const dashboard = initDashboard({supabase,getSession:()=>session,getProfile:()=>profile,refreshUser,show});
 function nav(){ $('nav').innerHTML = session ? '<button class="btn light" id="accountBtn">حسابي / لوحة التحكم</button>' : '<button class="btn light" id="loginBtn">تسجيل الدخول</button><button class="btn" id="signupBtn">إنشاء حساب</button>'; $('loginBtn')?.addEventListener('click',()=>navigate('/login')); $('signupBtn')?.addEventListener('click',()=>navigate('/register')); $('accountBtn')?.addEventListener('click',()=>navigate('/dashboard')); }
 async function loadHome(){
@@ -518,14 +595,21 @@ async function loadNearbyProducts(){
  }catch(e){message.textContent=e.message||'تعذر تحميل المنتجات.';}finally{button.disabled=false;}
 }
 async function productDetail(id){
- const p=products.find(x=>String(x.id)===String(id))||allProducts.find(x=>String(x.id)===String(id));if(!p)return;
- const variantResult=await supabase.from('product_variants').select('id,label,storage_gb,ram_gb,color').eq('product_id',id).order('label');
+ const content=$('productDetailContent');
+ if(!content)return;
+ content.innerHTML='<div class="empty">جارٍ تحميل تفاصيل المنتج وعروض المتاجر…</div>';
+ show('productDetailView');
+ const p=products.find(x=>String(x.id)===String(id))||allProducts.find(x=>String(x.id)===String(id));
+ if(!p){content.innerHTML='<div class="empty">لم يتم العثور على المنتج.</div>';return;}
+ const [variantResult,categoryResult]=await Promise.all([
+  supabase.from('product_variants').select('id,label,storage_gb,ram_gb,color').eq('product_id',id).order('label'),
+  p.categories?Promise.resolve({data:p.categories}):supabase.from('categories').select('id,name_ar,parent_id,slug').eq('id',p.category_id).maybeSingle()
+ ]);
  const variants=variantResult.data||[];
- const variantLabel=v=>[v.label,v.storage_gb?v.storage_gb+'GB':'',v.ram_gb?'RAM '+v.ram_gb+'GB':'',v.color||''].filter(Boolean).join(' · ');
- const category=categories.find(c=>String(c.id)===String(p.category_id));
+ const variantLabel=v=>[v.label,v.storage_gb?v.storage_gb+'GB':'',v.ram_gb?'RAM '+v.ram_gb+'GB':'',v.color||''].filter(Boolean).join(' · ')||'نسخة عامة';
+ let category=categories.find(c=>String(c.id)===String(p.category_id))||categoryResult.data||null;
  const rootCategory=category?.parent_id?categories.find(c=>String(c.id)===String(category.parent_id)):category;
- const isPhone=rootCategory?.slug==='phones';
- const isAccessory=rootCategory?.slug==='accessories';
+ const isPhone=rootCategory?.slug==='phones',isAccessory=rootCategory?.slug==='accessories';
  let compatibleItems=[];
  if(isPhone||isAccessory){
   const relation=await supabase.from('accessory_compatibility').select(isPhone?'accessory_id':'phone_id').eq(isPhone?'phone_id':'accessory_id',id);
@@ -535,40 +619,53 @@ async function productDetail(id){
    if(!related.error)compatibleItems=related.data||[];
   }
  }
- const compatibilityHtml=(isPhone||isAccessory)?'<section class="related-products-section"><div class="sectionhead"><div><h3>'+(isPhone?'🎧 الإكسسوارات المتوافقة مع هذا الجهاز':'📱 الأجهزة المتوافقة مع هذا الإكسسوار')+'</h3><div class="muted">'+(isPhone?'إكسسوارات مرتبطة بهذا الهاتف في كتالوج جوال سوريا.':'الأجهزة التي تم التأكد من توافق هذا الإكسسوار معها.')+'</div></div></div>'+(compatibleItems.length?'<div class="grid related-products-grid">'+compatibleItems.map(productCard).join('')+'</div>':'<div class="empty">لم تُضف منتجات متوافقة لهذا المنتج بعد.</div>')+'</section>':'';
- modal('تفاصيل المنتج','<div class="panel"><h3>'+esc(p.name)+'</h3><p class="muted">'+esc(p.description||p.model||'')+'</p></div>'+
-  (p.nearest_km!=null?'<p class="muted">أقرب متجر يبعد '+Number(p.nearest_km).toFixed(2)+' كم · '+Number(p.offers_count||0)+' عرض</p>':'<p class="muted">تظهر هنا عروض جميع المتاجر التي توفر هذا المنتج، دون حد للمسافة.</p>')+
-  (variants.length?'<div class="searchrow"><label class="label" for="productVariantFilter">قارن أسعار النسخة</label><select id="productVariantFilter" class="field"><option value="">كل النسخ</option>'+variants.map(v=>'<option value="'+v.id+'">'+esc(variantLabel(v))+'</option>').join('')+'</select></div>':'')+
-  '<div class="sectionhead"><div><h3>المتاجر والأسعار</h3><div class="muted">يمكنك فتح صفحة أي متجر لمعرفة تفاصيله ومنتجاته</div></div></div>'+
-  '<div class="searchrow"><label class="label" for="nearbyOfferSort">ترتيب المتاجر</label><select id="nearbyOfferSort" class="field"><option value="price">الأرخص أولاً</option><option value="distance">الأقرب أولاً</option></select><button class="btn" id="loadNearbyOffers" type="button">عرض جميع المتاجر</button></div>'+
-  '<div id="nearbyOffersMessage" class="muted" style="margin:12px 0">اضغط لعرض كل المتاجر التي توفر المنتج.</div><div id="nearbyOffersResults"></div>'+
-  compatibilityHtml+'<p class="muted">'+(profile?.preferred_currency==='SYP'?(usdSypRate>0?'الأسعار المعروضة بالليرة وفق سعر الصرف الإداري المعتمد.':'لا يوجد سعر صرف إداري فعّال؛ ستبقى الأسعار بالدولار.'):'الأسعار معروضة بالدولار الأمريكي.')+'</p>');
- bindProductCards($('modalRoot'));
-
+ const specs=[];
+ if(p.brands?.name)specs.push(['الشركة',p.brands.name]);
+ if(p.model)specs.push(['الموديل',p.model]);
+ if(category?.name_ar||p.categories?.name_ar)specs.push(['القسم',category?.name_ar||p.categories?.name_ar]);
+ const image=p.image_url?'<img class="product-detail-image" src="'+esc(p.image_url)+'" alt="'+esc(p.name)+'" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'grid\'"><div class="product-detail-image-fallback" style="display:none">📱<span>لا توجد صورة متاحة</span></div>':'<div class="product-detail-image-fallback">📱<span>لا توجد صورة متاحة</span></div>';
+ const variantsHtml=variants.length?'<div class="detail-variant-control"><label class="label" for="productVariantFilter">اختر النسخة للمقارنة</label><select id="productVariantFilter" class="field"><option value="">جميع النسخ</option>'+variants.map(v=>'<option value="'+esc(v.id)+'">'+esc(variantLabel(v))+'</option>').join('')+'</select></div>':'';
+ const specsHtml=specs.length?'<div class="product-spec-grid">'+specs.map(x=>'<div class="product-spec"><small>'+esc(x[0])+'</small><strong>'+esc(x[1])+'</strong></div>').join('')+'</div>':'';
+ const compatibilityHtml=(isPhone||isAccessory)?'<section class="detail-section"><div class="sectionhead"><div><h2>'+(isPhone?'الإكسسوارات المتوافقة مع الجهاز':'الأجهزة المتوافقة مع هذا الإكسسوار')+'</h2><div class="muted">العناصر المرتبطة في كتالوج جوال سوريا</div></div></div>'+(compatibleItems.length?'<div class="grid related-products-grid">'+compatibleItems.map(productCard).join('')+'</div>':'<div class="empty">لم تُضف منتجات متوافقة لهذا المنتج بعد.</div>')+'</section>':'';
+ content.innerHTML='<div class="product-detail-layout"><div class="product-detail-media">'+image+'<span class="product-image-caption">'+(p.image_url?'الصورة الرئيسية للمنتج':'الصورة غير متوفرة حالياً')+'</span></div><div class="product-detail-info"><span class="tag">'+esc(category?.name_ar||p.categories?.name_ar||'منتج')+'</span><h1>'+esc(p.name)+'</h1>'+(p.model?'<div class="product-detail-model">'+esc(p.model)+'</div>':'')+'<p class="product-detail-description">'+esc(p.description||'لم يضف وصف تفصيلي لهذا المنتج بعد.')+'</p>'+specsHtml+variantsHtml+'<div class="product-share-row"><button class="btn outline" id="shareProductBtn" type="button">مشاركة رابط المنتج</button></div></div></div>'+
+ '<section class="detail-section product-offers-section"><div class="sectionhead"><div><h2>المتاجر والعروض المتاحة</h2><div class="muted">تُحمّل العروض تلقائياً من جميع المتاجر المنشورة لهذا المنتج</div></div><span class="muted" id="nearbyOffersCount"></span></div>'+
+ '<div class="offer-toolbar"><label class="label" for="nearbyOfferSort">ترتيب العروض</label><select id="nearbyOfferSort" class="field"><option value="price">الأرخص أولاً</option><option value="distance" '+(nearbyLocation?'':'disabled')+'>الأقرب أولاً'+(nearbyLocation?'':' — احفظ موقعك أولاً')+'</option></select><button class="btn outline" id="refreshNearbyOffers" type="button">تحديث العروض</button></div>'+
+ '<div id="nearbyOffersMessage" class="muted" role="status" aria-live="polite">جارٍ تحميل عروض المتاجر…</div><div id="nearbyOffersResults" class="offer-results"></div></section>'+
+ compatibilityHtml+
+ '<section class="detail-section"><div class="sectionhead"><div><h2>معلومات المنتج</h2><div class="muted">تفاصيل الكتالوج</div></div></div><p class="product-long-description">'+esc(p.description||'لا توجد معلومات إضافية مسجلة لهذا المنتج.')+'</p></section>'+
+ '<p class="muted product-currency-note">'+(profile?.preferred_currency==='SYP'?(usdSypRate>0?'الأسعار معروضة بالليرة السورية وفق سعر الصرف الإداري المعتمد.':'لا يوجد سعر صرف إداري فعّال؛ الأسعار بالدولار الأمريكي.'):'الأسعار معروضة بالدولار الأمريكي.')+'</p>';
+ bindProductCards(content);
+ $('backFromProductBtn')?.addEventListener('click',()=>history.length>1?history.back():navigate('/'));
+ $('shareProductBtn')?.addEventListener('click',async()=>{const url=location.href;try{if(navigator.share)await navigator.share({title:p.name,url});else{await navigator.clipboard.writeText(url);$('shareProductBtn').textContent='تم نسخ الرابط';}}catch(e){if(e.name!=='AbortError'){$('shareProductBtn').textContent='تعذر المشاركة';}}});
+ let offersRequest=0;
  async function fetchOffers(){
-  const button=$('loadNearbyOffers'),message=$('nearbyOffersMessage'),results=$('nearbyOffersResults');button.disabled=true;
-  message.textContent='جارٍ تحميل عروض جميع المتاجر…';results.innerHTML='';
+  const requestId=++offersRequest,sort=$('nearbyOfferSort').value,message=$('nearbyOffersMessage'),results=$('nearbyOffersResults'),refresh=$('refreshNearbyOffers');
+  if(sort==='distance'&&!nearbyLocation){message.textContent='لحساب المسافة، احفظ موقع البحث من قسم تحديد المنطقة في الصفحة الرئيسية. لم نطلب الوصول إلى GPS تلقائياً.';return;}
+  refresh.disabled=true;message.textContent='جارٍ تحميل جميع العروض…';results.innerHTML='<div class="empty">يرجى الانتظار…</div>';
   try{
-   let point=null;if($('nearbyOfferSort').value==='distance')point=await getUserLocation();
-   const {data,error}=await supabase.rpc('get_nearby_offers',{p_product_id:id,p_lat:point?.lat??null,p_lng:point?.lng??null,p_radius_km:null,p_min_price:null,p_max_price:null,p_currency:null,p_condition:null,p_in_stock_only:false,p_sort:$('nearbyOfferSort').value,p_limit:100,p_offset:0});
+   const point=sort==='distance'?nearbyLocation:null;
+   const {data,error}=await supabase.rpc('get_nearby_offers',{p_product_id:id,p_lat:point?.lat??null,p_lng:point?.lng??null,p_radius_km:null,p_min_price:null,p_max_price:null,p_currency:null,p_condition:null,p_in_stock_only:false,p_sort:sort,p_limit:100,p_offset:0});
    if(error)throw error;
+   if(requestId!==offersRequest)return;
    const allOffers=data||[],selectedVariant=$('productVariantFilter')?.value||'';
-   const offers=selectedVariant?allOffers.filter(o=>String(o.variant_id||'')===selectedVariant):allOffers;
-   message.textContent=offers.length?'عُثر على '+offers.length+' عرض'+(selectedVariant?' لهذه النسخة':' في جميع المتاجر')+'.':(selectedVariant?'لا توجد عروض لهذه النسخة حالياً.':'لا توجد متاجر لديها عرض منشور لهذا المنتج.');
-   results.innerHTML=offers.length?'<div class="list">'+offers.map(o=>{
-    const phone=String(o.primary_phone||'').replace(/[^0-9+]/g,'');const whatsapp=String(o.whatsapp||'').replace(/[^0-9]/g,'');
-    return '<article class="item"><div style="flex:1;min-width:0"><strong>'+esc(o.shop_name||'متجر')+'</strong>'+(o.is_verified?' <span class="tag">موثق</span>':'')+
-     '<small>'+(o.distance_km!=null?'يبعد '+Number(o.distance_km).toFixed(2)+' كم':'المسافة غير محددة')+' · '+esc(o.variant_label||'نسخة عامة / غير محددة')+'</small>'+
-     '<small>'+({new:'جديد',used:'مستعمل',refurbished:'مجدد'}[o.condition]||'')+' · '+({in_stock:'متوفر',low_stock:'كمية محدودة',out_of_stock:'غير متوفر'}[o.availability]||'')+'</small>'+
-     '<div class="dash-actions">'+(phone?'<a class="btn ghost" href="tel:'+esc(phone)+'">اتصال</a>':'')+(whatsapp?'<a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/'+whatsapp+'">واتساب</a>':'')+'<button class="btn outline open-shop-detail" data-shop-id="'+o.shop_id+'" type="button">صفحة المتجر</button>'+(o.availability!=='out_of_stock'?'<button class="btn place-order" data-place-order="'+o.offer_id+'" data-shop-name="'+esc(o.shop_name||'متجر')+'" data-product-name="'+esc(p.name+(o.variant_label?' - '+o.variant_label:''))+'">اطلب من المتجر</button>':'')+'</div></div><b class="price">'+money(o.price)+'</b></article>';
-   }).join('')+'</div>':'<div class="empty">لا توجد عروض مطابقة حالياً.</div>';
+   const filtered=selectedVariant?allOffers.filter(o=>String(o.variant_id||'')===selectedVariant):allOffers;
+   $('nearbyOffersCount').textContent=filtered.length+' عرض';
+   message.textContent=filtered.length?'عُثر على '+filtered.length+' عرضاً من المتاجر.'+(selectedVariant?' لهذه النسخة المختارة.':''):'لا توجد متاجر لديها عروض منشورة لهذا المنتج'+(selectedVariant?' بهذه النسخة.':'.');
+   results.innerHTML=filtered.length?filtered.map(o=>{
+    const phone=String(o.primary_phone||'').replace(/[^0-9+]/g,''),whatsapp=String(o.whatsapp||'').replace(/[^0-9]/g,'');
+    const availability=({in_stock:'متوفر',low_stock:'كمية محدودة',out_of_stock:'غير متوفر'}[o.availability]||'حالة التوفر غير محددة');
+    const condition=({new:'جديد',used:'مستعمل',refurbished:'مجدد'}[o.condition]||'الحالة غير محددة');
+    return '<article class="offer-card"><div class="offer-card-main"><div class="offer-shop-heading"><strong>'+esc(o.shop_name||'متجر')+'</strong>'+(o.is_verified?'<span class="shop-verified">موثق</span>':'')+'</div><div class="offer-meta">'+esc(o.variant_label||'نسخة عامة / غير محددة')+' · '+condition+'</div><div class="offer-meta">'+availability+' · '+(o.distance_km!=null?'يبعد '+Number(o.distance_km).toFixed(2)+' كم':'المسافة غير محددة')+'</div><div class="offer-actions">'+(phone?'<a class="btn ghost" href="tel:'+esc(phone)+'">اتصال</a>':'')+(whatsapp?'<a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/'+whatsapp+'">واتساب</a>':'')+'<button class="btn outline open-shop-detail" data-shop-id="'+esc(o.shop_id)+'" type="button">صفحة المتجر</button>'+(o.availability!=='out_of_stock'?'<button class="btn place-order" data-place-order="'+esc(o.offer_id)+'" data-shop-name="'+esc(o.shop_name||'متجر')+'" data-product-name="'+esc(p.name+(o.variant_label?' - '+o.variant_label:''))+'">اطلب من المتجر</button>':'')+'</div></div><div class="offer-price"><strong>'+money(o.price)+'</strong><small>سعر العرض</small></div></article>';
+   }).join(''):'<div class="empty">لا توجد عروض مطابقة حالياً.</div>';
    results.querySelectorAll('.open-shop-detail').forEach(x=>x.addEventListener('click',()=>navigate('/shop/'+encodeURIComponent(x.dataset.shopId))));
    results.querySelectorAll('[data-place-order]').forEach(x=>x.addEventListener('click',()=>startShopOrder(x.dataset.placeOrder,x.dataset.shopName,x.dataset.productName)));
-  }catch(e){message.textContent=e.message||'تعذر تحميل عروض المتاجر.';}finally{button.disabled=false;}
+  }catch(e){if(requestId===offersRequest)message.textContent=e.message||'تعذر تحميل عروض المتاجر.';}
+  finally{if(requestId===offersRequest)refresh.disabled=false;}
  }
- $('loadNearbyOffers').addEventListener('click',fetchOffers);
- $('nearbyOfferSort').addEventListener('change',()=>{if($('nearbyOffersResults').innerHTML)fetchOffers();});
- $('productVariantFilter')?.addEventListener('change',()=>{if($('nearbyOffersResults').innerHTML)fetchOffers();});
+ $('refreshNearbyOffers').addEventListener('click',fetchOffers);
+ $('nearbyOfferSort').addEventListener('change',fetchOffers);
+ $('productVariantFilter')?.addEventListener('change',fetchOffers);
+ await fetchOffers();
 }
 function shopInitials(name){
  const words=String(name||'متجر').trim().split(/\s+/).filter(Boolean);
@@ -607,16 +704,41 @@ async function sortShopsByLocation(){
  catch(e){message.textContent=e.message||'تعذر ترتيب المتاجر حسب موقع البحث.';}finally{button.disabled=false;}
 }
 async function openShopDetail(shopId){
- const shop=shops.find(s=>s.shop_id===shopId)||null;
- if(!shop){$('shopDetailContent').innerHTML='<div class="empty">لم يتم العثور على المتجر.</div>';show('shopDetailView');return;}
- show('shopDetailView');$('shopDetailContent').innerHTML='<div class="empty">جارٍ تحميل معلومات المتجر ومنتجاته…</div>';
+ show('shopDetailView');
+ const root=$('shopDetailContent');root.innerHTML='<div class="empty">جارٍ تحميل المتجر ومنتجاته…</div>';
+ let shop=shops.find(s=>String(s.shop_id)===String(shopId))||allShops.find(s=>String(s.shop_id)===String(shopId))||null;
+ if(!shop){
+  const lookup=await supabase.from('shops').select('*').eq('id',shopId).maybeSingle();
+  if(!lookup.error&&lookup.data)shop=lookup.data;
+ }
+ if(!shop){root.innerHTML='<div class="empty">لم يتم العثور على المتجر أو أنه غير متاح للعامة.</div>';return;}
  const {data,error}=await supabase.from('shop_products').select('id,price,currency,condition,availability,price_updated_at,products(id,name,model,image_url,brands(name),categories(name_ar))').eq('shop_id',shopId).eq('is_active',true).order('price');
- if(error){$('shopDetailContent').innerHTML='<div class="empty">'+esc(error.message)+'</div>';return;}
- const offers=data||[],phone=String(shop.phone||'').replace(/[^0-9+]/g,''),whatsapp=String(shop.whatsapp||'').replace(/[^0-9]/g,'');
+ if(error){root.innerHTML='<div class="empty">'+esc(error.message)+'</div>';return;}
+ const offers=data||[];
+ const phone=String(shop.phone||'').replace(/[^0-9+]/g,''),whatsapp=String(shop.whatsapp||'').replace(/[^0-9]/g,'');
  const address=[shop.governorate_name,shop.city,shop.area,shop.address].filter(Boolean).join('، ');
  const mapUrl=shop.lat!=null&&shop.lng!=null?'https://www.google.com/maps/dir/?api=1&destination='+Number(shop.lat)+','+Number(shop.lng):'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(address||shop.name);
- $('shopDetailContent').innerHTML='<div class="panel">'+(shop.logo_url?'<img src="'+esc(shop.logo_url)+'" alt="" style="width:88px;height:88px;object-fit:cover;border-radius:16px">':'<div style="font-size:42px">🏪</div>')+'<h2>'+esc(shop.name)+'</h2>'+(shop.is_verified?'<span class="tag">متجر موثق</span>':'')+'<p class="muted">'+esc(shop.description||'لا يوجد وصف مضاف للمتجر.')+'</p><h3>العنوان والموقع</h3><p>'+esc(address||'لم يحدد المتجر عنواناً تفصيلياً.')+'</p>'+(shop.distance_km!=null?'<p class="muted">يبعد عن موقعك '+Number(shop.distance_km).toFixed(2)+' كم</p>':'')+'<p class="muted">'+(phone||whatsapp?'وسائل التواصل المتاحة:':'لم يضف المتجر رقم اتصال أو واتساب بعد.')+'</p><div class="dash-actions"><a class="btn outline" target="_blank" rel="noopener" href="'+mapUrl+'">الاتجاهات إلى المتجر</a>'+(phone?'<a class="btn ghost" href="tel:'+esc(phone)+'">اتصال '+esc(shop.phone)+'</a>':'')+(whatsapp?'<a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/'+whatsapp+'">واتساب</a>':'')+'</div></div><div class="sectionhead"><div><h2>منتجات المتجر</h2><div class="muted">'+offers.length+' عرض منشور</div></div></div>'+(offers.length?'<div class="list">'+offers.map(o=>'<article class="item shop-product-item">'+(o.products?.image_url?'<img src="'+esc(o.products.image_url)+'" alt="" style="width:58px;height:58px;object-fit:cover;border-radius:10px">':'<span style="font-size:25px">📱</span>')+'<div style="flex:1;min-width:0"><strong>'+esc(o.products?.name||'منتج')+'</strong><small>'+esc([o.products?.brands?.name,o.products?.model,o.products?.categories?.name_ar].filter(Boolean).join(' · '))+'</small><small>'+({new:'جديد',used:'مستعمل',refurbished:'مجدد'}[o.condition]||'')+' · '+({in_stock:'متوفر',low_stock:'كمية محدودة',out_of_stock:'غير متوفر'}[o.availability]||'')+'</small><button class="btn ghost open-shop-product" data-product-id="'+esc(o.products?.id||'')+'" type="button" style="margin-top:7px">تفاصيل المنتج</button></div><b class="price">'+money(o.price)+'</b></article>').join('')+'</div>':'<div class="empty">لم يضف المتجر منتجات أو أسعاراً بعد.</div>');
- $('shopDetailContent').querySelectorAll('.open-shop-product').forEach(b=>b.addEventListener('click',()=>{const p=offers.find(o=>String(o.products?.id)===b.dataset.productId)?.products;if(!p)return;if(!allProducts.some(x=>String(x.id)===String(p.id)))allProducts.push(p);if(!products.some(x=>String(x.id)===String(p.id)))products.push(p);navigate('/product/'+encodeURIComponent(p.id));}));
+ const cover=shop.logo_url?'<img class="store-profile-logo" src="'+esc(shop.logo_url)+'" alt="شعار '+esc(shop.name)+'">':'<div class="store-profile-logo store-profile-placeholder">'+esc(shopInitials(shop.name))+'</div>';
+ root.innerHTML='<section class="store-profile-hero"><div class="store-profile-cover"></div><div class="store-profile-main">'+cover+'<div class="store-profile-copy"><div class="store-profile-title">'+esc(shop.name)+(shop.is_verified?'<span class="shop-verified">متجر موثق</span>':'')+'</div><p>'+esc(shop.description||'متجر على منصة جوال سوريا')+'</p><div class="store-profile-location">'+esc(address||'لم يحدد المتجر عنواناً تفصيلياً')+(shop.distance_km!=null?' · يبعد '+Number(shop.distance_km).toFixed(2)+' كم':'')+'</div></div></div><div class="store-profile-actions">'+(phone?'<a class="btn ghost" href="tel:'+esc(phone)+'">اتصال</a>':'')+(whatsapp?'<a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/'+whatsapp+'">واتساب</a>':'')+'<a class="btn outline" target="_blank" rel="noopener" href="'+mapUrl+'">الاتجاهات</a></div></section>'+
+ '<section class="detail-section"><div class="sectionhead"><div><h2>منتجات المتجر</h2><div class="muted" id="storeProductsCount">'+offers.length+' منتجاً معروضاً</div></div></div><div class="store-products-toolbar"><input id="storeProductSearch" class="field" placeholder="ابحث في منتجات هذا المتجر…"><select id="storeProductSort" class="field"><option value="price">السعر: الأقل أولاً</option><option value="newest">الأحدث تحديثاً</option><option value="name">الاسم</option></select></div><div id="storeProductsGrid" class="grid store-products-grid"></div></section>';
+ const grid=$('storeProductsGrid'),search=$('storeProductSearch'),sort=$('storeProductSort');
+ function renderStoreProducts(){
+  const term=search.value.trim().toLowerCase();
+  let rows=offers.filter(o=>{const p=o.products||{};return [p.name,p.model,p.brands?.name,p.categories?.name_ar].join(' ').toLowerCase().includes(term);});
+  if(sort.value==='price')rows.sort((a,b)=>Number(a.price)-Number(b.price));
+  else if(sort.value==='newest')rows.sort((a,b)=>new Date(b.price_updated_at||0)-new Date(a.price_updated_at||0));
+  else rows.sort((a,b)=>String(a.products?.name||'').localeCompare(String(b.products?.name||''),'ar'));
+  $('storeProductsCount').textContent=rows.length+' منتج';
+  grid.innerHTML=rows.length?rows.map(o=>{
+   const p=o.products||{},id=p.id||'',img=p.image_url?'<img src="'+esc(p.image_url)+'" alt="'+esc(p.name||'منتج')+'" loading="lazy">':'<div class="store-product-placeholder">📱</div>';
+   return '<article class="store-product-card"><button type="button" class="store-product-open" data-product-id="'+esc(id)+'"><div class="store-product-image">'+img+'</div><div class="store-product-copy"><strong>'+esc(p.name||'منتج')+'</strong><small>'+esc([p.brands?.name,p.model,p.categories?.name_ar].filter(Boolean).join(' · '))+'</small><b>'+money(o.price)+'</b><span>'+({new:'جديد',used:'مستعمل',refurbished:'مجدد'}[o.condition]||'')+' · '+({in_stock:'متوفر',low_stock:'كمية محدودة',out_of_stock:'غير متوفر'}[o.availability]||'')+'</span></div></button></article>';
+  }).join(''):'<div class="empty" style="grid-column:1/-1">لا توجد منتجات تطابق البحث.</div>';
+  grid.querySelectorAll('[data-product-id]').forEach(button=>button.addEventListener('click',()=>{
+   const p=offers.find(o=>String(o.products?.id)===button.dataset.productId)?.products;
+   if(p){if(!allProducts.some(x=>String(x.id)===String(p.id)))allProducts.push(p);if(!products.some(x=>String(x.id)===String(p.id)))products.push(p);navigate('/product/'+encodeURIComponent(p.id));}
+  }));
+ }
+ search.addEventListener('input',renderStoreProducts);sort.addEventListener('change',renderStoreProducts);renderStoreProducts();
 }
 function updateMerchantSignupFields(){const visible=authMode==='signup'&&$('authRole').value==='merchant';$('merchantShopNameWrap').classList.toggle('hidden',!visible);$('authShopName').required=visible;$('authPhone').required=visible;}
 function openAuth(mode){authMode=mode;show('authView');$('authTitle').textContent=mode==='login'?'تسجيل الدخول':'إنشاء حساب جديد';$('authLoginTab').classList.toggle('active',mode==='login');$('authSignupTab').classList.toggle('active',mode==='signup');['nameWrap','phoneWrap','roleWrap','currencyWrap'].forEach(id=>$(id).classList.toggle('hidden',mode==='login'));$('authSubmit').textContent=mode==='login'?'تسجيل الدخول':'إنشاء الحساب';$('authMessage').innerHTML='';updateMerchantSignupFields();}
@@ -698,8 +820,8 @@ async function renderRoute(){
  if(categoryMatch){await openCategoryPage(categoryMatch[1]);return;}
  const productMatch=path.match(/^\/product\/([^/]+)$/);
  if(productMatch){
-  show('homeView');let product=allProducts.find(x=>String(x.id)===productMatch[1])||products.find(x=>String(x.id)===productMatch[1]);
-  if(!product){const result=await supabase.from('products').select('id,name,model,image_url,description,category_id,brands(name),categories(name_ar)').eq('id',productMatch[1]).eq('status','approved').maybeSingle();if(result.error||!result.data){modal('المنتج غير متاح','<div class="empty">لم يتم العثور على المنتج أو أنه غير منشور.</div>');return;}product=result.data;allProducts.push(product);products.push(product);}
+  show('productDetailView');let product=allProducts.find(x=>String(x.id)===productMatch[1])||products.find(x=>String(x.id)===productMatch[1]);
+  if(!product){const result=await supabase.from('products').select('id,name,model,image_url,description,category_id,brands(name),categories(name_ar)').eq('id',productMatch[1]).eq('status','approved').maybeSingle();if(result.error||!result.data){$('productDetailContent').innerHTML='<div class="empty">لم يتم العثور على المنتج أو أنه غير منشور.</div>';return;}product=result.data;allProducts.push(product);products.push(product);}
   productDetail(product.id);return;
  }
  show('homeView');navigate('/',true);
