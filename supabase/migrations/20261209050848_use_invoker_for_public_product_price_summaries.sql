@@ -1,0 +1,1 @@
+alter function public.get_public_product_price_summaries(uuid[]) security invoker;
