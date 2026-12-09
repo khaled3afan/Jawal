@@ -191,10 +191,21 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
   }
 
   async function customerOrders(target) {
-    const result=await query(supabase.from('orders').select('id,order_code,status,customer_name,customer_phone,customer_note,merchant_note,total_usd,created_at,updated_at,shops(name,address,city,area),order_items(product_name,variant_label,quantity,unit_price_usd,line_total_usd)').eq('buyer_id',session().user.id).order('created_at',{ascending:false}).limit(100));
-    const cards=result.data.map(order=>{
+    const result=await query(supabase.from('orders').select('id,order_code,status,customer_name,customer_phone,customer_note,merchant_note,total_usd,created_at,updated_at,shop_id,shops(name,address,city,area),order_items(id,product_id,product_name,variant_label,quantity,unit_price_usd,line_total_usd)').eq('buyer_id',session().user.id).order('created_at',{ascending:false}).limit(100));
+    const orders=result.data||[],ids=orders.map(x=>x.id);
+    const reviewResult=ids.length?await query(supabase.from('product_shop_reviews').select('order_id,order_item_id,product_id,rating').in('order_id',ids)):{data:[]};
+    const reviewRows=reviewResult.data||[];
+    const ratingOptions='<option value="">التقييم</option><option value="5">★★★★★ ممتاز</option><option value="4">★★★★ جيد جداً</option><option value="3">★★★ جيد</option><option value="2">★★ مقبول</option><option value="1">★ ضعيف</option>';
+    const reviewForm=(order,item,kind)=>{
+      const existing=reviewRows.find(r=>r.order_id===order.id&&(kind==='shop'?r.product_id===null&&r.order_item_id===null:r.order_item_id===item.id));
+      const title=kind==='shop'?'تقييم المتجر':'تقييم '+esc(item.product_name);
+      if(existing)return '<div class="muted">✓ '+title+': '+('★'.repeat(Number(existing.rating)))+' ('+existing.rating+'/5)</div>';
+      return '<form class="purchase-review-form" data-review-kind="'+kind+'" data-order-id="'+order.id+'" data-shop-id="'+order.shop_id+'" data-item-id="'+(item?.id||'')+'" data-product-id="'+(item?.product_id||'')+'"><strong>'+title+'</strong><div class="review-form-row"><select class="field" name="rating" required>'+ratingOptions+'</select><input class="field" name="comment" maxlength="500" placeholder="ملاحظة قصيرة (اختياري)"><button class="btn" type="submit">إرسال التقييم</button></div><span class="muted" role="status"></span></form>';
+    };
+    const cards=orders.map(order=>{
       const items=(order.order_items||[]).map(item=>'<div class="muted">'+esc(item.product_name)+(item.variant_label?' · '+esc(item.variant_label):'')+' — '+Number(item.quantity)+' × '+money(item.unit_price_usd)+'</div>').join('');
-      return '<article class="dash-row" style="align-items:flex-start"><div style="flex:1;min-width:0"><strong>'+esc(order.order_code)+' · '+esc(order.shops?.name||'متجر')+'</strong><div class="muted">'+dateText(order.created_at)+' · '+esc(order.shops?.address||[order.shops?.city,order.shops?.area].filter(Boolean).join('، ')||'')+'</div>'+items+'<p>الإجمالي المسجل: <strong>'+money(order.total_usd)+'</strong></p>'+(order.customer_note?'<p class="muted">ملاحظتك: '+esc(order.customer_note)+'</p>':'')+(order.merchant_note?'<p class="muted">رد المتجر: '+esc(order.merchant_note)+'</p>':'')+(order.status==='pending'?'<button class="btn danger" data-cancel-order="'+order.id+'">إلغاء الطلب</button>':'')+'</div><span class="tag">'+orderStatusText(order.status)+'</span></article>';
+      const reviewPanel=order.status==='completed'?'<div class="purchase-reviews"><strong>شارك تجربتك — التقييم متاح بعد اكتمال الطلب</strong>'+reviewForm(order,null,'shop')+(order.order_items||[]).filter(item=>item.product_id).map(item=>reviewForm(order,item,'product')).join('')+'</div>':'';
+      return '<article class="dash-row" style="align-items:flex-start"><div style="flex:1;min-width:0"><strong>'+esc(order.order_code)+' · '+esc(order.shops?.name||'متجر')+'</strong><div class="muted">'+dateText(order.created_at)+' · '+esc(order.shops?.address||[order.shops?.city,order.shops?.area].filter(Boolean).join('، ')||'')+'</div>'+items+'<p>الإجمالي المسجل: <strong>'+money(order.total_usd)+'</strong></p>'+(order.customer_note?'<p class="muted">ملاحظتك: '+esc(order.customer_note)+'</p>':'')+(order.merchant_note?'<p class="muted">رد المتجر: '+esc(order.merchant_note)+'</p>':'')+(order.status==='pending'?'<button class="btn danger" data-cancel-order="'+order.id+'">إلغاء الطلب</button>':'')+reviewPanel+'</div><span class="tag">'+orderStatusText(order.status)+'</span></article>';
     }).join('');
     target.innerHTML=shell('طلباتي من المتاجر','تظهر هنا الطلبات التي أرسلتها إلى المتاجر وحالتها الحالية.',
       cards?'<div class="dash-list">'+cards+'</div>':'<div class="empty">لم ترسل أي طلب إلى متجر حتى الآن. افتح تفاصيل منتج ثم اختر «اطلب من المتجر».</div>');
@@ -203,6 +214,18 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       button.disabled=true;
       const updated=await supabase.rpc('customer_cancel_shop_order',{p_order_id:button.dataset.cancelOrder});
       if(updated.error){alert(updated.error.message);button.disabled=false;}else renderTab('orders','تم تحديث الطلب بنجاح.');
+    }));
+    target.querySelectorAll('.purchase-review-form').forEach(form=>form.addEventListener('submit',async event=>{
+      event.preventDefault();
+      const button=form.querySelector('button[type="submit"]')||form.querySelector('button');
+      const message=form.querySelector('[role="status]'),rating=Number(form.elements.rating.value);
+      if(!rating){message.textContent='اختر عدد النجوم أولاً.';return;}
+      button.disabled=true;message.textContent='جارٍ إرسال التقييم…';
+      const kind=form.dataset.reviewKind;
+      const payload={order_id:form.dataset.orderId,reviewer_id:session().user.id,shop_id:form.dataset.shopId,product_id:kind==='product'?form.dataset.productId:null,order_item_id:kind==='product'?form.dataset.itemId:null,rating,comment:form.elements.comment.value.trim()||null};
+      const saved=await supabase.from('product_shop_reviews').insert(payload);
+      if(saved.error){message.textContent=saved.error.code==='23505'?'سبق أن قيّمت هذا العنصر.':saved.error.message;button.disabled=false;return;}
+      renderTab('orders','تم تسجيل تقييمك، شكراً لمشاركة تجربتك.');
     }));
   }
 
