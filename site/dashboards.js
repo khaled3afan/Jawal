@@ -218,7 +218,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
     target.querySelectorAll('.purchase-review-form').forEach(form=>form.addEventListener('submit',async event=>{
       event.preventDefault();
       const button=form.querySelector('button[type="submit"]')||form.querySelector('button');
-      const message=form.querySelector('[role="status]'),rating=Number(form.elements.rating.value);
+      const message=form.querySelector('[role="status"]'),rating=Number(form.elements.rating.value);
       if(!rating){message.textContent='اختر عدد النجوم أولاً.';return;}
       button.disabled=true;message.textContent='جارٍ إرسال التقييم…';
       const kind=form.dataset.reviewKind;
