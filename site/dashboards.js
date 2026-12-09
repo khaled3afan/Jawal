@@ -732,10 +732,43 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
     const rootFor=product=>{const c=(cats.data||[]).find(x=>String(x.id)===String(product.category_id));return c?.parent_id?(cats.data||[]).find(x=>String(x.id)===String(c.parent_id)):c;};
     const phones=products.data.filter(p=>rootFor(p)?.slug==='phones');
     const accessories=products.data.filter(p=>rootFor(p)?.slug==='accessories');
-    const relations=compatibility.data||[];
-    target.innerHTML+=shell('ربط الإكسسوارات بالأجهزة','أضف علاقة توافق موثوقة بين إكسسوار وهاتف. ستظهر تلقائياً في صفحة الجهاز وصفحة الإكسسوار.',
-      '<form id="compatibilityForm" class="formgrid"><div><label class="label">الهاتف</label><select class="field" id="compatPhone" required><option value="">اختر الهاتف</option>'+options(phones.map(p=>({...p,display_name:p.name+(p.model?' · '+p.model:'')})),'id','display_name')+'</select></div><div><label class="label">الإكسسوار</label><select class="field" id="compatAccessory" required><option value="">اختر الإكسسوار</option>'+options(accessories.map(p=>({...p,display_name:p.name+(p.model?' · '+p.model:'')})),'id','display_name')+'</select></div><div class="full"><button class="btn">حفظ التوافق</button><span id="compatMessage"></span></div></form>'+
-      (relations.length?'<div class="dash-list">'+relations.map(r=>{const phone=phones.find(p=>p.id===r.phone_id),accessory=accessories.find(p=>p.id===r.accessory_id);return '<article class="dash-row"><div><strong>'+esc(phone?.name||'هاتف غير معروف')+' ↔ '+esc(accessory?.name||'إكسسوار غير معروف')+'</strong><div class="muted">'+esc(phone?.model||'')+' · '+esc(accessory?.model||'')+'</div></div><button class="btn danger remove-compatibility" data-phone="'+r.phone_id+'" data-accessory="'+r.accessory_id+'">إزالة</button></article>';}).join('')+'</div>':'<div class="empty">لا توجد علاقات توافق مسجلة.</div>'));
+    let relations=(compatibility.data||[]).slice().sort((a,b)=>{
+      const phoneA=phones.find(p=>p.id===a.phone_id)?.name||'';
+      const phoneB=phones.find(p=>p.id===b.phone_id)?.name||'';
+      return phoneA.localeCompare(phoneB,'ar')||String(a.accessory_id).localeCompare(String(b.accessory_id));
+    });
+    const compatibilityRowMarkup=relation=>{
+      const phone=phones.find(p=>p.id===relation.phone_id),accessory=accessories.find(p=>p.id===relation.accessory_id);
+      const phoneName=phone?.name||'هاتف غير معروف',accessoryName=accessory?.name||'إكسسوار غير معروف';
+      return '<tr data-compat-row data-search="'+esc([phoneName,phone?.model,accessoryName,accessory?.model].filter(Boolean).join(' ').toLocaleLowerCase())+'"><td><strong>'+esc(phoneName)+'</strong><div class="muted">'+esc(phone?.model||'—')+'</div></td><td><strong>'+esc(accessoryName)+'</strong><div class="muted">'+esc(accessory?.model||'—')+'</div></td><td><button type="button" class="btn danger remove-compatibility" data-phone="'+relation.phone_id+'" data-accessory="'+relation.accessory_id+'">إزالة الربط</button></td></tr>';
+    };
+    const renderCompatibilityTable=()=>{
+      const body=target.querySelector('#compatibilityTableBody');
+      const search=target.querySelector('#compatibilitySearch');
+      const count=target.querySelector('#compatibilityCount');
+      if(!body)return;
+      const term=(search?.value||'').trim().toLocaleLowerCase();
+      const filtered=relations.filter(relation=>{
+        const phone=phones.find(p=>p.id===relation.phone_id),accessory=accessories.find(p=>p.id===relation.accessory_id);
+        return !term||[phone?.name,phone?.model,accessory?.name,accessory?.model].filter(Boolean).join(' ').toLocaleLowerCase().includes(term);
+      });
+      body.innerHTML=filtered.length?filtered.map(compatibilityRowMarkup).join(''):'<tr><td colspan="3"><div class="empty">'+(relations.length?'لا توجد نتائج مطابقة للبحث.':'لا توجد علاقات توافق مسجلة بعد.')+'</div></td></tr>';
+      if(count)count.textContent='عدد العلاقات: '+filtered.length+' من '+relations.length;
+      body.querySelectorAll('.remove-compatibility').forEach(button=>button.addEventListener('click',async()=>{
+        if(!confirm('هل تريد إزالة علاقة التوافق بين هذا الهاتف والإكسسوار؟'))return;
+        button.disabled=true;
+        const removed=await supabase.from('accessory_compatibility').delete().eq('phone_id',button.dataset.phone).eq('accessory_id',button.dataset.accessory);
+        if(removed.error){alert(removed.error.message);button.disabled=false;return;}
+        relations=relations.filter(item=>!(item.phone_id===button.dataset.phone&&item.accessory_id===button.dataset.accessory));
+        renderCompatibilityTable();
+      }));
+    };
+    target.innerHTML+=shell('ربط الإكسسوارات بالأجهزة','اختر الهاتف والإكسسوار من القائمتين ثم اضغط «ربط». تظهر العلاقات الجديدة مباشرة في أعلى الجدول.',
+      '<form id="compatibilityForm" class="formgrid"><div><label class="label" for="compatPhone">الهاتف</label><select class="field" id="compatPhone" required><option value="">اختر الهاتف</option>'+options(phones.map(p=>({...p,display_name:p.name+(p.model?' · '+p.model:'')})),'id','display_name')+'</select></div><div><label class="label" for="compatAccessory">الإكسسوار</label><select class="field" id="compatAccessory" required><option value="">اختر الإكسسوار</option>'+options(accessories.map(p=>({...p,display_name:p.name+(p.model?' · '+p.model:'')})),'id','display_name')+'</select></div><div class="full"><button class="btn" type="submit">ربط</button><span id="compatMessage" role="status" aria-live="polite"></span></div></form>'+
+      '<div class="table-tools"><input class="field" id="compatibilitySearch" type="search" placeholder="ابحث باسم الهاتف أو الإكسسوار..." aria-label="البحث في علاقات التوافق"><span class="muted" id="compatibilityCount"></span></div>'+
+      '<div class="table-scroll"><table class="admin-data-table"><thead><tr><th>اسم الجهاز</th><th>اسم الإكسسوار المرتبط به</th><th>الإجراء</th></tr></thead><tbody id="compatibilityTableBody"></tbody></table></div>'); 
+    renderCompatibilityTable();
+    $('compatibilitySearch').addEventListener('input',renderCompatibilityTable);
     target.innerHTML+=shell('المنتجات الحالية','ابحث في الكتالوج، غيّر الحالة، وافتح تفاصيل النسخ عند الحاجة.',
       tableToolsMarkup('adminProductsTools','ابحث باسم المنتج أو الموديل أو العلامة...')+
       (products.data.length?'<div class="table-scroll"><table class="admin-data-table"><thead><tr><th>المنتج</th><th>القسم والعلامة</th><th>المتغيرات</th><th>الحالة</th></tr></thead><tbody>'+products.data.map(p=>{
@@ -799,8 +832,27 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       $('apMessage').innerHTML=note(result.error?.message||'تمت إضافة المنتج إلى الكتالوج ومعرض صوره.',''+(result.error?'error':'ok'));button.disabled=false;
       if(!result.error)renderTab('products','تم حفظ التغييرات على الكتالوج والتوافق.');
     });
-    $('compatibilityForm').addEventListener('submit',async event=>{event.preventDefault();const button=event.submitter;button.disabled=true;const saved=await supabase.from('accessory_compatibility').upsert({phone_id:$('compatPhone').value,accessory_id:$('compatAccessory').value},{onConflict:'accessory_id,phone_id',ignoreDuplicates:true});$('compatMessage').innerHTML=note(saved.error?.message||'تم حفظ علاقة التوافق.',''+(saved.error?'error':'ok'));button.disabled=false;if(!saved.error)renderTab('products','تم حفظ التغييرات على الكتالوج والتوافق.');});
-    target.querySelectorAll('.remove-compatibility').forEach(button=>button.addEventListener('click',async()=>{if(!confirm('إزالة علاقة التوافق هذه؟'))return;button.disabled=true;const removed=await supabase.from('accessory_compatibility').delete().eq('phone_id',button.dataset.phone).eq('accessory_id',button.dataset.accessory);if(removed.error){alert(removed.error.message);button.disabled=false;}else renderTab('products','تم حفظ التغييرات على الكتالوج والتوافق.');}));
+    $('compatibilityForm').addEventListener('submit',async event=>{
+      event.preventDefault();
+      const button=event.submitter,phoneId=$('compatPhone').value,accessoryId=$('compatAccessory').value;
+      if(!phoneId||!accessoryId)return;
+      if(relations.some(item=>item.phone_id===phoneId&&item.accessory_id===accessoryId)){
+        $('compatMessage').innerHTML=note('هذا الربط موجود مسبقاً ولا حاجة لإضافته مرة أخرى.','error');
+        return;
+      }
+      button.disabled=true;
+      const saved=await supabase.from('accessory_compatibility').upsert({phone_id:phoneId,accessory_id:accessoryId},{onConflict:'accessory_id,phone_id',ignoreDuplicates:true});
+      if(saved.error){
+        $('compatMessage').innerHTML=note(saved.error.message,'error');
+        button.disabled=false;
+        return;
+      }
+      relations.unshift({phone_id:phoneId,accessory_id:accessoryId});
+      renderCompatibilityTable();
+      $('compatibilityForm').reset();
+      $('compatMessage').innerHTML=note('تم ربط الهاتف بالإكسسوار وإضافة العلاقة في أعلى الجدول.','ok');
+      button.disabled=false;
+    });
     target.querySelectorAll('.product-status').forEach(select=>select.addEventListener('change',async()=>{
       select.disabled=true;
       const result=await supabase.from('products').update({status:select.value}).eq('id',select.dataset.product);
