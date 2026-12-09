@@ -352,6 +352,16 @@ body{background:#f5f7f9;color:var(--ink)}
  .offer-toolbar .field{max-width:none;flex:1}
 }
 
+
+/* Product gallery and related catalogue refinements */
+.product-detail-media{display:flex;flex-direction:column;justify-content:center;gap:12px;padding-bottom:48px}
+.product-detail-image{height:310px;max-width:100%;object-fit:contain}
+.product-gallery-thumbs{display:flex;justify-content:center;gap:9px;flex-wrap:wrap;width:100%;margin:4px 0 12px}
+.product-gallery-thumb{width:66px;height:66px;border:2px solid transparent;border-radius:12px;padding:4px;background:#fff;cursor:pointer;overflow:hidden}
+.product-gallery-thumb.active{border-color:#1769aa;box-shadow:0 0 0 2px #1769aa22}
+.product-gallery-thumb img{width:100%;height:100%;object-fit:contain}
+.price-prefix{font-size:12px;color:#6b8192;font-weight:600}
+@media(max-width:650px){.product-detail-media{min-height:270px;padding:15px 12px 44px}.product-detail-image{height:225px}.product-gallery-thumb{width:56px;height:56px}}
 </style>
 </head>
 <body>
@@ -432,204 +442,15 @@ function categoryGroups(){
  }).filter(g=>g.slug&&g.ids.length);
 }
 function productCard(p){
- const details=[p.brands?.name,p.model].filter(Boolean).join(' · ');
- const nearby=p.nearest_km!=null?'أقرب متجر '+Number(p.nearest_km).toFixed(1)+' كم':'';
- const count=Number(p.offers_count||0);
- const image=p.image_url?'<img loading="lazy" decoding="async" src="'+esc(p.image_url)+'" alt="'+esc(p.name)+'" onerror="this.closest(\'.product-image\').classList.add(\'image-failed\');this.remove()">':'';
- return '<article class="product product-card"><div class="pimg product-image">'+image+(!p.image_url?'<span class="product-placeholder">'+(String(p.categories?.name_ar||'').includes('سماعات')?'🎧':String(p.categories?.name_ar||'').includes('شاحن')?'🔌':'📱')+'</span>':'')+'</div><div class="pbody product-card-body"><span class="tag">'+esc(p.categories?.name_ar||'منتج')+'</span><h3>'+esc(p.name)+'</h3>'+(details?'<div class="muted product-details">'+esc(details)+'</div>':'')+(count?'<div class="product-offers">متوفر لدى '+count+' '+(count===1?'متجر':'متاجر')+'</div>':(nearby?'<div class="muted product-nearby">📍 '+esc(nearby)+'</div>':''))+'<div class="product-card-bottom"><div class="price">'+(p.min_price_usd!=null?money(p.min_price_usd):'عرض تفاصيل المنتج')+'</div><button class="btn ghost product-detail" data-id="'+p.id+'">تفاصيل ومقارنة الأسعار</button></div></div></article>';
-}
-function clearListingPagination(){document.querySelectorAll('#productResults .listing-pagination,#productResults .listing-summary').forEach(node=>node.remove());}
-function listingPaginationHtml(page,pages,total){
- if(pages<=1)return '<div class="listing-summary">عرض '+total+' منتج'+(total===1?'':'اً')+'</div>';
- const start=Math.max(1,Math.min(page-2,pages-4)),end=Math.min(pages,start+4);
- let buttons='';for(let n=start;n<=end;n++)buttons+='<button type="button" class="page-number '+(n===page?'active':'')+'" data-list-page="'+n+'" '+(n===page?'aria-current="page"':'')+'>'+n+'</button>';
- return '<nav class="listing-pagination" aria-label="صفحات المنتجات"><span class="listing-summary">الصفحة '+page+' من '+pages+' · '+total+' منتج</span><div class="page-controls"><button type="button" class="page-arrow" data-list-page="'+(page-1)+'" '+(page<=1?'disabled':'')+'>السابق</button>'+buttons+'<button type="button" class="page-arrow" data-list-page="'+(page+1)+'" '+(page>=pages?'disabled':'')+'>التالي</button></div></nav>';
-}
-function bindListingPagination(root,callback){
- root.querySelectorAll('[data-list-page]').forEach(button=>button.addEventListener('click',()=>{const page=Number(button.dataset.listPage);if(page>0&&!button.disabled)callback(page);}));
-}
-function bindProductCards(root){root.querySelectorAll('.product-detail').forEach(b=>b.addEventListener('click',()=>navigate('/product/'+encodeURIComponent(b.dataset.id))));}
-async function renderCategorySections(){
- const groups=categoryGroups();
- const results=await Promise.all(groups.map(async g=>{
-  const [itemsResult,countResult]=await Promise.all([
-   supabase.rpc('get_homepage_products',{p_category_ids:g.ids,p_limit:4}),
-   supabase.from('products').select('id',{count:'exact',head:true}).eq('status','approved').in('category_id',g.ids)
-  ]);
-  if(itemsResult.error)console.warn('Homepage products:',itemsResult.error);
-  const rows=(itemsResult.data||[]).map(item=>({
-   id:item.product_id,name:item.name,model:item.model,image_url:item.image_url,
-   brands:{name:item.brand_name||''},categories:{name_ar:item.category_name||g.title},
-   min_price_usd:item.min_price_usd,offers_count:Number(item.offers_count||0)
-  }));
-  return {...g,rows,total:Number(countResult.count||0)};
- }));
- const visibleResults=results.filter(g=>g.total>0||g.rows.length>0);
- homeVisibleCategorySlugs=new Set(visibleResults.map(g=>g.slug));
- renderCategories();
- const known=new Set(allProducts.map(p=>String(p.id)));
- visibleResults.forEach(g=>g.rows.forEach(p=>{if(!known.has(String(p.id))){allProducts.push(p);known.add(String(p.id));}}));
- $('categorySections').innerHTML=visibleResults.map(g=>'<section class="category-section" id="home-category-'+g.slug+'"><div class="category-section-head"><div><span class="section-eyebrow">تسوق حسب احتياجك</span><h2>'+g.icon+' '+esc(g.title)+'</h2><span class="muted">'+(g.rows.some(p=>p.offers_count>0)?'منتجات عليها عروض من المتاجر':'مختارات من كتالوج جوال سوريا')+'</span></div><button class="btn outline" data-open-category="'+g.slug+'">كل منتجات القسم <span aria-hidden="true">←</span></button></div>'+(g.rows.length?'<div class="grid">'+g.rows.map(productCard).join('')+'</div>':'<div class="empty">ستظهر منتجات هذا القسم عند إضافتها إلى الكتالوج.</div>')+'</section>').join('');
- $('categorySections').classList.remove('hidden');$('productResults').classList.add('hidden');
- bindProductCards($('categorySections'));
- $('categorySections').querySelectorAll('[data-open-category]').forEach(b=>b.addEventListener('click',()=>navigate('/category/'+b.dataset.openCategory)));
-}
-function renderCategories(){
- const groups=categoryGroups().filter(g=>!homeVisibleCategorySlugs||homeVisibleCategorySlugs.has(g.slug));
- $('categories').innerHTML=groups.map(g=>'<button class="category-tile" data-section="'+g.slug+'"><span class="category-tile-icon">'+g.icon+'</span><span class="category-tile-copy"><strong>'+esc(g.title)+'</strong><small>تصفح المنتجات</small></span><span class="category-tile-arrow">←</span></button>').join('');
- $('categories').classList.add('categories-grid');
- $('categories').querySelectorAll('[data-section]').forEach(b=>b.addEventListener('click',()=>{
-  const slug=b.dataset.section;
-  if(!$('categorySections').classList.contains('hidden'))document.getElementById('home-category-'+slug)?.scrollIntoView({behavior:'smooth',block:'start'});
-  else navigate('/category/'+slug);
- }));
-}
-function renderProducts(rows){
- clearListingPagination();
- $('categorySections').classList.add('hidden');$('productResults').classList.remove('hidden');
- $('productCount').textContent=rows.length+' منتج';$('products').innerHTML=rows.length?rows.map(productCard).join(''):'<div class="empty" style="grid-column:1/-1">لا توجد منتجات مطابقة حالياً.</div>';
- bindProductCards($('products'));
-}
-async function openCategoryPage(slug){
- clearListingPagination();
- const group=categoryGroups().find(g=>g.slug===slug);if(!group){navigate('/',true);return;}
- show('homeView');$('categorySections').classList.add('hidden');$('productResults').classList.remove('hidden');
- const params=new URLSearchParams(location.search),page=Math.max(1,Number(params.get('page')||1)),term=(params.get('q')||'').trim(),pageSize=12;
- $('productsHeading').textContent=group.title;$('products').innerHTML='<div class="empty">جارٍ تحميل المنتجات…</div>';
- const from=(page-1)*pageSize;
- let request=supabase.from('products').select('id,name,model,image_url,description,category_id,brands(name),categories(name_ar)',{count:'exact'}).eq('status','approved').in('category_id',group.ids);
- if(term){const safe=term.replace(/[%,()]/g,' ').trim();if(safe)request=request.or('name.ilike.%'+safe+'%,model.ilike.%'+safe+'%');}
- const {data,error,count}=await request.order('created_at',{ascending:false}).range(from,from+pageSize-1);
- if(error){$('products').innerHTML='<div class="empty">'+esc(error.message)+'</div>';return;}
- products=data||[];const known=new Set(allProducts.map(p=>String(p.id)));products.forEach(p=>{if(!known.has(String(p.id)))allProducts.push(p);});
- const total=Number(count||0),pages=Math.max(1,Math.ceil(total/pageSize));
- $('productCount').textContent=total+' منتج';
- $('products').innerHTML=products.length?products.map(productCard).join(''):'<div class="empty" style="grid-column:1/-1">لا توجد منتجات مطابقة في هذا القسم.</div>';
- $('products').insertAdjacentHTML('afterend',listingPaginationHtml(page,pages,total));
- bindProductCards($('products'));
- bindListingPagination($('productResults'),next=>navigate('/category/'+slug+'?page='+next+(term?'&q='+encodeURIComponent(term):'')));
-}
-async function persistPreferredLocation(point){
- nearbyLocation={lat:Number(point.lat),lng:Number(point.lng),label:point.label||'الموقع المحفوظ',source:point.source||'manual'};
- if(session){
-  const payload={preferred_latitude:nearbyLocation.lat,preferred_longitude:nearbyLocation.lng,preferred_location_label:nearbyLocation.label,preferred_area_id:point.areaId||null,preferred_location_source:point.source||'manual',governorate_id:point.governorateId||null};
-  const {error}=await supabase.from('profiles').update(payload).eq('id',session.user.id);
-  if(error)throw error;
-  await refreshUser();
- }
- return nearbyLocation;
-}
-async function getUserLocation(forceGps=false){
- if(nearbyLocation&&!forceGps)return nearbyLocation;
- if(!navigator.geolocation)throw new Error('المتصفح لا يدعم تحديد الموقع. يمكنك اختيار منطقتك من القوائم.');
- return new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(
-  async position=>{try{resolve(await persistPreferredLocation({lat:position.coords.latitude,lng:position.coords.longitude,label:'موقعي الحالي',source:'gps'}));}catch(e){reject(e);}},
-  error=>{const messages={1:'لم تسمح بالوصول إلى الموقع. فعّل إذن الموقع ثم أعد المحاولة.',2:'تعذر تحديد موقعك حالياً. تحقق من GPS واتصال الجهاز.',3:'استغرق تحديد الموقع وقتاً طويلاً. أعد المحاولة.'};reject(new Error(messages[error.code]||'تعذر تحديد موقعك.'));},
-  {enableHighAccuracy:false,timeout:15000,maximumAge:120000}
- ));
-}
-async function loadDistrictOptions(governorateId){
- const district=$('locationDistrict');const {data,error}=await supabase.from('syrian_admin_areas').select('id,name_ar').eq('governorate_id',governorateId).eq('level','district').order('name_ar');
- if(error){$('locationStatus').textContent='تعذر تحميل المناطق.';return;}
- district.innerHTML='<option value="">اختر المنطقة/المدينة</option>'+(data||[]).map(x=>'<option value="'+x.id+'">'+esc(x.name_ar)+'</option>').join('');district.disabled=false;
-}
-async function initLocationFilters(){
- const gov=$('locationGovernorate'),district=$('locationDistrict'),sub=$('locationSubdistrict');if(!gov)return;
- const {data,error}=await supabase.from('governorates').select('id,name_ar').order('id');
- if(error){$('locationStatus').textContent='تعذر تحميل المحافظات.';return;}
- gov.innerHTML='<option value="">اختر المحافظة</option>'+(data||[]).map(x=>'<option value="'+x.id+'">'+esc(x.name_ar)+'</option>').join('');
- if(profile?.governorate_id){
-  gov.value=String(profile.governorate_id);await loadDistrictOptions(gov.value);
-  if(profile.preferred_area_id){
-   const {data:area}=await supabase.from('syrian_admin_areas').select('id,parent_id,level').eq('id',profile.preferred_area_id).maybeSingle();
-   if(area){const districtId=area.level==='district'?area.id:area.parent_id;district.value=districtId;const {data:subRows}=await supabase.from('syrian_admin_areas').select('id,name_ar').eq('parent_id',districtId).eq('level','subdistrict').order('name_ar');sub.innerHTML='<option value="">اختر الناحية/البلدة (اختياري)</option>'+(subRows||[]).map(x=>'<option value="'+x.id+'">'+esc(x.name_ar)+'</option>').join('');sub.disabled=false;if(area.level==='subdistrict')sub.value=area.id;}
-  }
- }
- gov.addEventListener('change',async()=>{district.innerHTML='<option value="">اختر المنطقة/المدينة</option>';district.disabled=!gov.value;sub.innerHTML='<option value="">اختر الناحية/البلدة (اختياري)</option>';sub.disabled=true;if(gov.value)await loadDistrictOptions(gov.value);});
- district.addEventListener('change',async()=>{sub.innerHTML='<option value="">اختر الناحية/البلدة (اختياري)</option>';sub.disabled=!district.value;if(!district.value)return;const {data}=await supabase.from('syrian_admin_areas').select('id,name_ar').eq('parent_id',district.value).eq('level','subdistrict').order('name_ar');sub.innerHTML='<option value="">اختر الناحية/البلدة (اختياري)</option>'+(data||[]).map(x=>'<option value="'+x.id+'">'+esc(x.name_ar)+'</option>').join('');});
- $('saveAreaLocation').addEventListener('click',saveAreaLocation);
- $('useGpsLocation').addEventListener('click',async()=>{const b=$('useGpsLocation');b.disabled=true;$('locationStatus').textContent='جارٍ تحديد موقعك الحالي…';try{const point=await getUserLocation(true);$('locationStatus').textContent='تم حفظ '+point.label+(session?' في حسابك.':' مؤقتاً؛ سجّل الدخول لحفظه في حسابك.');await refreshDirectoryByLocation();}catch(e){$('locationStatus').textContent=e.message||'تعذر تحديد الموقع.';}finally{b.disabled=false;}});
- if(nearbyLocation)$('locationStatus').textContent='موقع البحث الحالي: '+(nearbyLocation.label||'الموقع المحفوظ');
-}
-async function saveAreaLocation(){
- const gov=$('locationGovernorate').value,district=$('locationDistrict').value,sub=$('locationSubdistrict').value;
- if(!gov||!district){$('locationStatus').textContent='اختر المحافظة والمنطقة/المدينة أولاً.';return;}
- const id=sub||district;const {data,error}=await supabase.from('syrian_admin_areas').select('id,name_ar,latitude,longitude').eq('id',id).single();
- if(error||!data){$('locationStatus').textContent='تعذر قراءة إحداثيات المنطقة المحددة.';return;}
- const govName=$('locationGovernorate').selectedOptions[0].textContent,districtName=$('locationDistrict').selectedOptions[0].textContent;
- const label=[govName,districtName,sub?$('locationSubdistrict').selectedOptions[0].textContent:null].filter(Boolean).join('، ');
- try{await persistPreferredLocation({lat:data.latitude,lng:data.longitude,label,source:'manual',areaId:id,governorateId:Number(gov)});$('locationStatus').textContent='تم حفظ موقع البحث: '+label+(session?' في حسابك.':' مؤقتاً؛ سجّل الدخول لحفظه في حسابك.');await refreshDirectoryByLocation();}
- catch(e){$('locationStatus').textContent=e.message||'تعذر حفظ الموقع.';}
-}
-async function refreshDirectoryByLocation(){
- if(!nearbyLocation)return;
- const {data,error}=await supabase.rpc('get_public_shop_directory',{p_lat:nearbyLocation.lat,p_lng:nearbyLocation.lng});
- if(error)return;
- allShops=data||[];shops=allShops;
- if(nearbyLocation.source==='manual'&&$('locationGovernorate')?.value){
-  const govName=$('locationGovernorate').selectedOptions[0]?.textContent||'';
-  const districtName=$('locationDistrict').selectedOptions[0]?.textContent||'';
-  const subName=$('locationSubdistrict').value?$('locationSubdistrict').selectedOptions[0]?.textContent||'':'';
-  const norm=v=>String(v||'').replace(/\s+/g,' ').trim().toLowerCase();
-  shops=allShops.filter(s=>{
-   if(norm(s.governorate_name)!==norm(govName))return false;
-   const city=norm(s.city),area=norm(s.area),address=norm(s.address);
-   const districtMatch=(city&&(city.includes(norm(districtName))||norm(districtName).includes(city)))||address.includes(norm(districtName));
-   const subdistrictMatch=(area&&(area.includes(norm(subName))||norm(subName).includes(area)))||address.includes(norm(subName));
-   if(districtName&&!districtMatch)return false;
-   if(subName&&!subdistrictMatch)return false;
-   return true;
-  });
-  $('locationStatus').textContent+=' عدد المتاجر المطابقة: '+shops.length+'.';
- }
- renderShops();
-}
-async function loadNearbyProducts(){
- const button=$('nearbyProductsBtn'),message=$('nearbySearchMessage');button.disabled=true;
- message.textContent='جارٍ تحميل المنتجات المتوفرة لدى جميع المتاجر…';
- try{
-  const {data,error}=await supabase.rpc('get_nearby_products',{p_lat:nearbyLocation?.lat??null,p_lng:nearbyLocation?.lng??null,p_radius_km:null,p_category_id:currentCategory,p_brand_id:null,p_search:$('searchInput').value.trim()||null,p_limit:48,p_offset:0});
-  if(error)throw error;
-  products=(data||[]).map(x=>({id:x.product_id,name:x.name,model:'',description:'',image_url:x.image_url,category_id:x.category_id,brands:{name:x.brand_name},nearest_km:x.nearest_km==null?null:Number(x.nearest_km),offers_count:Number(x.offers_count),min_price_usd:x.min_price_usd,min_price_syp:x.min_price_syp}));
-  $('productsHeading').textContent='منتجات متوفرة لدى المتاجر';
-  message.textContent=products.length?'نعرض '+products.length+' منتجاً له عروض منشورة لدى المتاجر، دون تقييد المسافة.':'لا توجد حالياً منتجات لها عروض منشورة.';
-  renderCategories();renderProducts(products);
- }catch(e){message.textContent=e.message||'تعذر تحميل المنتجات.';}finally{button.disabled=false;}
-}
-async function productDetail(id){
- const content=$('productDetailContent');
- if(!content)return;
- content.innerHTML='<div class="empty">جارٍ تحميل تفاصيل المنتج وعروض المتاجر…</div>';
- show('productDetailView');
- const p=products.find(x=>String(x.id)===String(id))||allProducts.find(x=>String(x.id)===String(id));
- if(!p){content.innerHTML='<div class="empty">لم يتم العثور على المنتج.</div>';return;}
- const [variantResult,categoryResult]=await Promise.all([
-  supabase.from('product_variants').select('id,label,storage_gb,ram_gb,color').eq('product_id',id).order('label'),
-  p.categories?Promise.resolve({data:p.categories}):supabase.from('categories').select('id,name_ar,parent_id,slug').eq('id',p.category_id).maybeSingle()
- ]);
- const variants=variantResult.data||[];
- const variantLabel=v=>[v.label,v.storage_gb?v.storage_gb+'GB':'',v.ram_gb?'RAM '+v.ram_gb+'GB':'',v.color||''].filter(Boolean).join(' · ')||'نسخة عامة';
- let category=categories.find(c=>String(c.id)===String(p.category_id))||categoryResult.data||null;
- const rootCategory=category?.parent_id?categories.find(c=>String(c.id)===String(category.parent_id)):category;
- const isPhone=rootCategory?.slug==='phones',isAccessory=rootCategory?.slug==='accessories';
- let compatibleItems=[];
- if(isPhone||isAccessory){
-  const relation=await supabase.from('accessory_compatibility').select(isPhone?'accessory_id':'phone_id').eq(isPhone?'phone_id':'accessory_id',id);
-  if(!relation.error&&relation.data?.length){
-   const relatedIds=relation.data.map(x=>isPhone?x.accessory_id:x.phone_id);
-   const related=await supabase.from('products').select('id,name,model,image_url,description,category_id,brands(name),categories(name_ar)').eq('status','approved').in('id',relatedIds).order('name');
-   if(!related.error)compatibleItems=related.data||[];
-  }
- }
- const specs=[];
- if(p.brands?.name)specs.push(['الشركة',p.brands.name]);
- if(p.model)specs.push(['الموديل',p.model]);
- if(category?.name_ar||p.categories?.name_ar)specs.push(['القسم',category?.name_ar||p.categories?.name_ar]);
- const image=p.image_url?'<img class="product-detail-image" src="'+esc(p.image_url)+'" alt="'+esc(p.name)+'" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'grid\'"><div class="product-detail-image-fallback" style="display:none">📱<span>لا توجد صورة متاحة</span></div>':'<div class="product-detail-image-fallback">📱<span>لا توجد صورة متاحة</span></div>';
- const variantsHtml=variants.length?'<div class="detail-variant-control"><label class="label" for="productVariantFilter">اختر النسخة للمقارنة</label><select id="productVariantFilter" class="field"><option value="">جميع النسخ</option>'+variants.map(v=>'<option value="'+esc(v.id)+'">'+esc(variantLabel(v))+'</option>').join('')+'</select></div>':'';
+ const details=[p.brands?.name,p.model].filter(Boolean).join(' · '),nearby=p.nearest_km!=null?'أقرب متجر '+Number(p.nearest_km).toFixed(1)+' كم':'',count=Number(p.offers_count||0);
+ const gallery=(imageResult.data||[]).filter(x=>x.image_url),galleryImages=[...(p.image_url?[{image_url:p.image_url,alt_text:p.name}]:[]),...gallery],firstImage=galleryImages[0]?.image_url||null;
+ const image=firstImage?'<img id="productGalleryMain" class="product-detail-image" src="'+esc(firstImage)+'" alt="'+esc(galleryImages[0]?.alt_text||p.name)+'" onerror="this.style.display=\\'none\\';this.nextElementSibling.style.display=\\'grid\\'"><div class="product-detail-image-fallback" style="display:none">📱<span>لا توجد صورة متاحة</span></div>':'<div class="product-detail-image-fallback">📱<span>لا توجد صورة متاحة</span></div>';
+ const galleryHtml=galleryImages.length>1?'<div class="product-gallery-thumbs" aria-label="صور المنتج">'+galleryImages.map((img,i)=>'<button type="button" class="product-gallery-thumb '+(i===0?'active':'')+'" data-gallery-index="'+i+'" aria-label="عرض الصورة '+(i+1)+'"><img src="'+esc(img.image_url)+'" alt="'+esc(img.alt_text||p.name)+'" loading="lazy"></button>').join('')+'</div>':'';
+ const variantsHtml=variants.length?'<div class="detail-variant-control"><label class="label" for="productVariantFilter">اختر النسخة المتوفرة لدى المتاجر</label><select id="productVariantFilter" class="field"><option value="">جميع النسخ المتوفرة</option>'+variants.map(v=>'<option value="'+esc(v.id)+'">'+esc(variantLabel(v))+'</option>').join('')+'</select><small class="muted" id="variantAvailabilityHint">النسخ غير المتوفرة لدى المتاجر ستكون معطّلة.</small></div>':'';
  const specsHtml=specs.length?'<div class="product-spec-grid">'+specs.map(x=>'<div class="product-spec"><small>'+esc(x[0])+'</small><strong>'+esc(x[1])+'</strong></div>').join('')+'</div>':'';
- const compatibilityHtml=(isPhone||isAccessory)?'<section class="detail-section"><div class="sectionhead"><div><h2>'+(isPhone?'الإكسسوارات المتوافقة مع الجهاز':'الأجهزة المتوافقة مع هذا الإكسسوار')+'</h2><div class="muted">العناصر المرتبطة في كتالوج جوال سوريا</div></div></div>'+(compatibleItems.length?'<div class="grid related-products-grid">'+compatibleItems.map(productCard).join('')+'</div>':'<div class="empty">لم تُضف منتجات متوافقة لهذا المنتج بعد.</div>')+'</section>':'';
- content.innerHTML='<div class="product-detail-layout"><div class="product-detail-media">'+image+'<span class="product-image-caption">'+(p.image_url?'الصورة الرئيسية للمنتج':'الصورة غير متوفرة حالياً')+'</span></div><div class="product-detail-info"><span class="tag">'+esc(category?.name_ar||p.categories?.name_ar||'منتج')+'</span><h1>'+esc(p.name)+'</h1>'+(p.model?'<div class="product-detail-model">'+esc(p.model)+'</div>':'')+'<p class="product-detail-description">'+esc(p.description||'لم يضف وصف تفصيلي لهذا المنتج بعد.')+'</p>'+specsHtml+variantsHtml+'<div class="product-share-row"><button class="btn outline" id="shareProductBtn" type="button">مشاركة رابط المنتج</button></div></div></div>'+
+ const compatibilityHtml='<section class="detail-section"><div class="sectionhead"><div><h2>'+esc(relatedTitle)+'</h2><div class="muted">'+(relatedTitle.includes('متوافقة')?'العناصر المرتبطة في كتالوج جوال سوريا':'اقتراحات من العلامة التجارية أو الفئة نفسها')+'</div></div></div>'+(compatibleItems.length?'<div class="grid related-products-grid">'+compatibleItems.map(productCard).join('')+'</div>':'<div class="empty">لا توجد اقتراحات إضافية لهذا المنتج حالياً.</div>')+'</section>';
+
+ content.innerHTML='<div class="product-detail-layout"><div class="product-detail-media">'+image+galleryHtml+'<span class="product-image-caption">'+(galleryImages.length>1?'معرض صور المنتج':firstImage?'صورة المنتج':'الصورة غير متوفرة حالياً')+'</span></div><div class="product-detail-info"><span class="tag">'+esc(category?.name_ar||p.categories?.name_ar||'منتج')+'</span><h1>'+esc(p.name)+'</h1>'+(p.model?'<div class="product-detail-model">'+esc(p.model)+'</div>':'')+'<p class="product-detail-description">'+esc(p.description||'لم يضف وصف تفصيلي لهذا المنتج بعد.')+'</p>'+specsHtml+variantsHtml+'<div class="product-share-row"><button class="btn outline" id="shareProductBtn" type="button">مشاركة رابط المنتج</button></div></div></div>'+
  '<section class="detail-section product-offers-section"><div class="sectionhead"><div><h2>المتاجر والعروض المتاحة</h2><div class="muted">تُحمّل العروض تلقائياً من جميع المتاجر المنشورة لهذا المنتج</div></div><span class="muted" id="nearbyOffersCount"></span></div>'+
  '<div class="offer-toolbar"><label class="label" for="nearbyOfferSort">ترتيب العروض</label><select id="nearbyOfferSort" class="field"><option value="price">الأرخص أولاً</option><option value="distance" '+(nearbyLocation?'':'disabled')+'>الأقرب أولاً'+(nearbyLocation?'':' — احفظ موقعك أولاً')+'</option></select><button class="btn outline" id="refreshNearbyOffers" type="button">تحديث العروض</button></div>'+
  '<div id="nearbyOffersMessage" class="muted" role="status" aria-live="polite">جارٍ تحميل عروض المتاجر…</div><div id="nearbyOffersResults" class="offer-results"></div></section>'+
@@ -639,6 +460,7 @@ async function productDetail(id){
  bindProductCards(content);
  $('backFromProductBtn').onclick=()=>history.length>1?history.back():navigate('/');
  $('shareProductBtn')?.addEventListener('click',async()=>{const url=location.href;try{if(navigator.share)await navigator.share({title:p.name,url});else{await navigator.clipboard.writeText(url);$('shareProductBtn').textContent='تم نسخ الرابط';}}catch(e){if(e.name!=='AbortError'){$('shareProductBtn').textContent='تعذر المشاركة';}}});
+ content.querySelectorAll('[data-gallery-index]').forEach(button=>button.addEventListener('click',()=>{const img=galleryImages[Number(button.dataset.galleryIndex)];if(!img)return;const main=$('productGalleryMain');if(main){main.src=img.image_url;main.alt=img.alt_text||p.name;main.style.display='block';main.nextElementSibling.style.display='none';}content.querySelectorAll('.product-gallery-thumb').forEach(x=>x.classList.toggle('active',x===button));}));
  let offersRequest=0;
  async function fetchOffers(){
   const requestId=++offersRequest,sort=$('nearbyOfferSort').value,message=$('nearbyOffersMessage'),results=$('nearbyOffersResults'),refresh=$('refreshNearbyOffers');
@@ -649,7 +471,8 @@ async function productDetail(id){
    const {data,error}=await supabase.rpc('get_nearby_offers',{p_product_id:id,p_lat:point?.lat??null,p_lng:point?.lng??null,p_radius_km:null,p_min_price:null,p_max_price:null,p_currency:null,p_condition:null,p_in_stock_only:false,p_sort:sort,p_limit:100,p_offset:0});
    if(error)throw error;
    if(requestId!==offersRequest)return;
-   const allOffers=data||[],selectedVariant=$('productVariantFilter')?.value||'';
+   const allOffers=data||[],selectedVariant=$('productVariantFilter')?.value||'',availableVariantIds=new Set(allOffers.filter(o=>o.availability!=='out_of_stock').map(o=>String(o.variant_id||''))),variantSelect=$('productVariantFilter');
+   if(variantSelect){[...variantSelect.options].forEach(option=>{if(!option.value)return;const available=availableVariantIds.has(String(option.value));option.disabled=!available;option.textContent=option.textContent.replace(/ \(غير متوفر\)$/,'')+(available?'':' (غير متوفر)');});}
    const filtered=selectedVariant?allOffers.filter(o=>String(o.variant_id||'')===selectedVariant):allOffers;
    $('nearbyOffersCount').textContent=filtered.length+' عرض';
    message.textContent=filtered.length?'عُثر على '+filtered.length+' عرضاً من المتاجر.'+(selectedVariant?' لهذه النسخة المختارة.':''):'لا توجد متاجر لديها عروض منشورة لهذا المنتج'+(selectedVariant?' بهذه النسخة.':'.');
@@ -799,7 +622,7 @@ async function doSearch(page=1){
  $('categorySections').classList.add('hidden');$('productResults').classList.remove('hidden');$('productsHeading').textContent='نتائج البحث عن «'+term+'»';$('products').innerHTML='<div class="empty">جارٍ البحث في الكتالوج…</div>';
  const {data,error,count}=await supabase.from('products').select('id,name,model,image_url,description,category_id,brands(name),categories(name_ar)',{count:'exact'}).eq('status','approved').or('name.ilike.%'+safe+'%,model.ilike.%'+safe+'%,description.ilike.%'+safe+'%').order('created_at',{ascending:false}).range(from,from+pageSize-1);
  if(error){$('products').innerHTML='<div class="empty">'+esc(error.message)+'</div>';return;}
- products=data||[];const known=new Set(allProducts.map(p=>String(p.id)));products.forEach(p=>{if(!known.has(String(p.id)))allProducts.push(p);});
+ products=await attachAvailablePrices(data||[]);const known=new Set(allProducts.map(p=>String(p.id)));products.forEach(p=>{if(!known.has(String(p.id)))allProducts.push(p);});
  const total=Number(count||0),pages=Math.max(1,Math.ceil(total/pageSize));
  $('productCount').textContent=total+' نتيجة';$('products').innerHTML=products.length?products.map(productCard).join(''):'<div class="empty" style="grid-column:1/-1">لم نعثر على منتجات بهذا الاسم. جرّب كتابة اسم الموديل أو العلامة التجارية.</div>';
  $('products').insertAdjacentHTML('afterend',listingPaginationHtml(page,pages,total));
