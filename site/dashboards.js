@@ -810,15 +810,38 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
         return '<tr data-page-row data-search="'+esc([p.name,p.model,p.categories?.name_ar,p.brands?.name].filter(Boolean).join(' ').toLowerCase())+'"><td><strong>'+esc(p.name)+'</strong><div class="muted">'+esc(p.model||'—')+'</div></td><td>'+esc(p.categories?.name_ar||'—')+'<div class="muted">'+esc(p.brands?.name||'')+'</div></td><td><details><summary>'+productVariantsRows.length+' نسخة · إدارة النسخ</summary><div class="variant-list">'+(variantCards(p.id)||'<div class="muted">لا توجد متغيرات مسجلة.</div>')+'<form class="variant-new" data-product="'+p.id+'"><div class="variant-fields"><input class="field" name="label" aria-label="اسم النسخة الجديدة" placeholder="مثلاً: 8GB / 128GB" required maxlength="120"><input class="field" name="storage_gb" type="number" min="1" step="1" placeholder="التخزين GB"><input class="field" name="ram_gb" type="number" min="1" step="1" placeholder="RAM GB"><input class="field" name="color" placeholder="اللون"><button class="btn">إضافة متغير</button></div></form></div></details>'+galleryAdmin+'</td><td><select class="field product-status" data-product="'+p.id+'" style="min-width:115px"><option value="approved" '+(p.status==='approved'?'selected':'')+'>معتمد</option><option value="pending" '+(p.status==='pending'?'selected':'')+'>معلق</option><option value="rejected" '+(p.status==='rejected'?'selected':'')+'>مرفوض</option></select></td></tr>';
       }).join('')+'</tbody></table></div>':'<div class="empty">الكتالوج فارغ.</div>'));
     bindTableTools(target,'adminProductsTools');
+    const optimizeProductImage=async file=>{
+      if(!['image/jpeg','image/png','image/webp'].includes(file.type))throw new Error('الصورة يجب أن تكون JPG أو PNG أو WebP.');
+      if(file.size>20*1024*1024)throw new Error('حجم الصورة الأصلية يتجاوز 20MB.');
+      try{
+        if(typeof createImageBitmap!=='function')throw new Error('image optimization unavailable');
+        const bitmap=await createImageBitmap(file);
+        const scale=Math.min(1,1800/Math.max(bitmap.width,bitmap.height));
+        const canvas=document.createElement('canvas');
+        canvas.width=Math.max(1,Math.round(bitmap.width*scale));
+        canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+        const context=canvas.getContext('2d');
+        if(!context){bitmap.close?.();throw new Error('تعذر تجهيز الصورة.');}
+        context.drawImage(bitmap,0,0,canvas.width,canvas.height);
+        bitmap.close?.();
+        const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',0.82));
+        if(!blob)throw new Error('تعذر ضغط الصورة.');
+        if(blob.size>4*1024*1024)throw new Error('حجم الصورة بعد الضغط ما زال أكبر من 4MB.');
+        return {blob,type:'image/webp',ext:'webp'};
+      }catch(error){
+        if(file.size<=4*1024*1024)return {blob:file,type:file.type,ext:file.type==='image/png'?'png':file.type==='image/webp'?'webp':'jpg'};
+        throw new Error(error.message==='image optimization unavailable'?'المتصفح لا يدعم ضغط الصور؛ استخدم صورة لا يتجاوز حجمها 4MB.':(error.message||'تعذر ضغط الصورة.'));
+      }
+    };
     const uploadGallery=async(productId,files)=>{
       const valid=[...files];
       if(!valid.length)throw new Error('اختر صورة واحدة على الأقل.');
-      if(valid.some(file=>file.size>5*1024*1024||!['image/jpeg','image/png','image/webp'].includes(file.type)))throw new Error('كل الصور يجب أن تكون JPG أو PNG أو WebP وألا يتجاوز حجم الصورة 5MB.');
+      if(valid.some(file=>file.size>20*1024*1024||!['image/jpeg','image/png','image/webp'].includes(file.type)))throw new Error('كل الصور يجب أن تكون JPG أو PNG أو WebP وألا يتجاوز حجم الصورة الأصلية 20MB.');
       const rows=[],paths=[];
       for(const file of valid){
-        const ext=file.type==='image/png'?'png':file.type==='image/webp'?'webp':'jpg';
-        const path='products/'+productId+'/'+crypto.randomUUID()+'.'+ext;
-        const uploaded=await supabase.storage.from('product-images').upload(path,file,{contentType:file.type,upsert:false});
+        const optimized=await optimizeProductImage(file);
+        const path='products/'+productId+'/'+crypto.randomUUID()+'.'+optimized.ext;
+        const uploaded=await supabase.storage.from('product-images').upload(path,optimized.blob,{contentType:optimized.type,upsert:false});
         if(uploaded.error){if(paths.length)await supabase.storage.from('product-images').remove(paths);throw uploaded.error;}
         paths.push(path);
         rows.push({product_id:productId,storage_path:path,image_url:supabase.storage.from('product-images').getPublicUrl(path).data.publicUrl,alt_text:file.name.replace(/\\.[^.]+$/,'').slice(0,160),sort_order:(productImages.data||[]).filter(x=>x.product_id===productId).length+rows.length+1});
@@ -848,13 +871,13 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       const normalized=x=>String(x||'').trim().toLocaleLowerCase();
       const existing=(duplicate.data||[]).find(x=>normalized(x.name)===normalized(name)&&normalized(x.model)===normalized(model));
       if(existing){$('apMessage').innerHTML=note('هذا المنتج موجود مسبقاً في الكتالوج. افتح المنتج الحالي وأضف النسخة الجديدة بدلاً من إنشاء منتج مكرر.','error');button.disabled=false;return;}
-      if(file&&(file.size>5*1024*1024||!['image/jpeg','image/png','image/webp'].includes(file.type))){$('apMessage').innerHTML=note('الصورة يجب أن تكون JPG أو PNG أو WebP وألا يتجاوز حجمها 5MB.','error');button.disabled=false;return;}
-      if([...galleryFiles].some(f=>f.size>5*1024*1024||!['image/jpeg','image/png','image/webp'].includes(f.type))){$('apMessage').innerHTML=note('صور المعرض يجب أن تكون JPG أو PNG أو WebP وألا يتجاوز حجم كل صورة 5MB.','error');button.disabled=false;return;}
+      if(file&&(file.size>20*1024*1024||!['image/jpeg','image/png','image/webp'].includes(file.type))){$('apMessage').innerHTML=note('الصورة يجب أن تكون JPG أو PNG أو WebP وألا يتجاوز حجمها الأصلي 20MB.','error');button.disabled=false;return;}
+      if([...galleryFiles].some(f=>f.size>20*1024*1024||!['image/jpeg','image/png','image/webp'].includes(f.type))){$('apMessage').innerHTML=note('صور المعرض يجب أن تكون JPG أو PNG أو WebP وألا يتجاوز حجم كل صورة أصلية 20MB.','error');button.disabled=false;return;}
       let imageUrl=$('apImage').value.trim()||null,uploadedPath=null;
       if(file){
-        const ext=file.type==='image/png'?'png':file.type==='image/webp'?'webp':'jpg';
-        uploadedPath=crypto.randomUUID()+'.'+ext;
-        const uploaded=await supabase.storage.from('product-images').upload(uploadedPath,file,{contentType:file.type,upsert:false});
+        const optimized=await optimizeProductImage(file);
+        uploadedPath=crypto.randomUUID()+'.'+optimized.ext;
+        const uploaded=await supabase.storage.from('product-images').upload(uploadedPath,optimized.blob,{contentType:optimized.type,upsert:false});
         if(uploaded.error){$('apMessage').innerHTML=note('تعذر رفع الصورة: '+uploaded.error.message,'error');button.disabled=false;return;}
         imageUrl=supabase.storage.from('product-images').getPublicUrl(uploadedPath).data.publicUrl;
       }
