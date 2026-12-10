@@ -301,13 +301,16 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
         : order.status==='accepted' ? '<button class="btn" data-order-status="preparing" data-order-id="'+order.id+'">بدء التجهيز</button>'
         : order.status==='preparing' ? '<button class="btn" data-order-status="ready" data-order-id="'+order.id+'">جاهز للاستلام</button>'
         : order.status==='ready' ? '<button class="btn" data-order-status="completed" data-order-id="'+order.id+'">إتمام الطلب</button>' : '';
-      return '<article class="dash-row" style="align-items:flex-start"><div style="flex:1;min-width:0"><strong>'+esc(order.order_code)+' · '+esc(order.shops?.name||'متجرك')+'</strong><div class="muted">'+dateText(order.created_at)+'</div><p>العميل: '+esc(order.customer_name)+' · <a href="tel:'+esc(order.customer_phone)+'">'+esc(order.customer_phone)+'</a></p>'+items+'<p>الإجمالي: <strong>'+money(order.total_usd)+'</strong></p>'+(order.customer_note?'<p class="muted">ملاحظة العميل: '+esc(order.customer_note)+'</p>':'')+(order.merchant_note?'<p class="muted">ملاحظتك السابقة: '+esc(order.merchant_note)+'</p>':'')+'<div class="dash-actions">'+actions+'</div></div><span class="tag">'+orderStatusText(order.status)+'</span></article>';
+      const merchantNoteField=actions?'<label class="label" for="merchant-note-'+order.id+'">تحديث للعميل (اختياري)</label><textarea class="field" id="merchant-note-'+order.id+'" data-merchant-note="'+order.id+'" rows="2" maxlength="1000" placeholder="اكتب توضيحاً عن التوفر أو موعد التجهيز أو الاستلام"></textarea><small class="muted">إضافة ملاحظة جديدة تستبدل الملاحظة السابقة.</small>':'';
+      return '<article class="dash-row" style="align-items:flex-start"><div style="flex:1;min-width:0"><strong>'+esc(order.order_code)+' · '+esc(order.shops?.name||'متجرك')+'</strong><div class="muted">'+dateText(order.created_at)+'</div><p>العميل: '+esc(order.customer_name)+' · <a href="tel:'+esc(order.customer_phone)+'">'+esc(order.customer_phone)+'</a></p>'+items+'<p>الإجمالي: <strong>'+money(order.total_usd)+'</strong></p>'+(order.customer_note?'<p class="muted">ملاحظة العميل: '+esc(order.customer_note)+'</p>':'')+(order.merchant_note?'<p class="muted">ملاحظتك السابقة: '+esc(order.merchant_note)+'</p>':'')+merchantNoteField+'<div class="dash-actions">'+actions+'</div></div><span class="tag">'+orderStatusText(order.status)+'</span></article>';
     }).join('');
     target.innerHTML=shell('طلبات العملاء','حدّث حالة الطلب بالتتابع حتى يعرف العميل ما يجري. التواصل والاستلام يتمان خارج الموقع.',
       cards?'<div class="dash-list">'+cards+'</div>':'<div class="empty">لا توجد طلبات عملاء حتى الآن.</div>');
     target.querySelectorAll('[data-order-status]').forEach(button=>button.addEventListener('click',async()=>{
       button.disabled=true;
-      const updated=await supabase.rpc('merchant_update_shop_order',{p_order_id:button.dataset.orderId,p_new_status:button.dataset.orderStatus,p_merchant_note:null});
+      const noteField=target.querySelector('[data-merchant-note="'+button.dataset.orderId+'"]');
+      const merchantNote=noteField?.value.trim()||null;
+      const updated=await supabase.rpc('merchant_update_shop_order',{p_order_id:button.dataset.orderId,p_new_status:button.dataset.orderStatus,p_merchant_note:merchantNote});
       if(updated.error){alert(updated.error.message);button.disabled=false;}else renderTab('orders','تم تحديث الطلب بنجاح.');
     }));
   }
