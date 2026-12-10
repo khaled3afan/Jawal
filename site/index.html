@@ -780,6 +780,40 @@ body{background:var(--bg);color:var(--ink);font-family:Cairo,Arial,sans-serif}
  .hero-storefront .searchrow .btn{min-width:66px}
 }
 
+
+/* Header/footer width alignment and horizontal overflow guard */
+html,body{width:100%;max-width:100%;overflow-x:clip}
+body{min-width:0}
+.top.site-header{width:100%;max-width:100%;margin:0;overflow:clip}
+.top.site-header>.topin{
+ width:100%;max-width:1320px;margin-inline:auto;
+ padding-inline:clamp(12px,2.2vw,28px);
+ box-sizing:border-box;min-width:0;
+}
+.top.site-header .brand{min-width:0;flex:0 1 auto}
+.top.site-header .nav{min-width:0;max-width:100%;flex:0 1 auto}
+.top.site-header .nav>*{max-width:100%;min-width:0}
+.footer{
+ display:block;width:100%;max-width:1320px;box-sizing:border-box;
+ margin:24px auto 0;padding:22px clamp(12px,2.2vw,28px) 28px;
+ text-align:center;border-top:1px solid #e5ebe6;
+ color:#71827d;line-height:1.8;overflow-wrap:anywhere;
+}
+@media(max-width:700px){
+ .top.site-header{overflow:hidden}
+ .top.site-header>.topin{
+  width:100%;max-width:100%;padding:8px 12px;gap:7px;
+  flex-wrap:nowrap;justify-content:space-between;
+ }
+ .top.site-header .brand{flex:1 1 0;min-width:0;overflow:hidden}
+ .top.site-header .brand>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis}
+ .top.site-header .brand small{overflow:hidden;text-overflow:ellipsis}
+ .top.site-header .menu-trigger{flex:0 0 auto;max-width:86px}
+ .top.site-header .nav{flex:0 0 auto;width:auto;max-width:none;min-width:0}
+ .top.site-header .nav .btn{max-width:46vw;white-space:nowrap;padding-inline:8px}
+ .footer{width:100%;max-width:100%;margin-top:18px;padding:18px 14px calc(22px + env(safe-area-inset-bottom));font-size:11px}
+}
+
 </style>
 </head>
 <body>
