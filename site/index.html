@@ -1430,7 +1430,7 @@ async function loadOperatorsPage(){
    }
    const categoryCards=categories.map(cat=>{
     const count=rows.filter(s=>s.service_category===cat.id).length;
-    if(term&&!count)return '';
+    if(!count)return '';
     return '<button type="button" class="operator-category-tile" data-category-op="'+o.id+'" data-category-id="'+cat.id+'"><span class="operator-category-icon">'+cat.icon+'</span><strong>'+cat.name+'</strong><small>'+count+' خدمة</small><span class="operator-category-desc">'+cat.desc+'</span></button>';
    }).join('');
    return '<section class="operator-card">'+head+'<div class="operator-category-grid">'+(categoryCards||'<div class="operator-empty">لا توجد تصنيفات مطابقة للبحث.</div>')+'</div></section>';
