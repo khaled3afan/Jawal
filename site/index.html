@@ -1373,7 +1373,7 @@ async function loadDrawerBrands(){
  target.dataset.loaded='1';
  target.innerHTML=(data||[]).map(b=>'<button type="button" data-drawer-brand="'+esc(b.name)+'">'+esc(b.name)+'</button>').join('')||'<span class="drawer-muted">لا توجد علامات تجارية مضافة</span>';
 }
-openSideMenu?.addEventListener('click',openDrawer);$('closeSideMenu')?.addEventListener('click',closeSideMenu);drawerBackdrop?.addEventListener('click',closeSideMenu);
+openSideMenu?.addEventListener('click',()=>{if(sideDrawer?.classList.contains('open'))closeSideMenu();else openDrawer();});$('closeSideMenu')?.addEventListener('click',closeSideMenu);drawerBackdrop?.addEventListener('click',closeSideMenu);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSideMenu();});
 sideDrawer?.addEventListener('click',e=>{
  const route=e.target.closest('[data-drawer-route]');if(route){e.preventDefault();const path=route.dataset.drawerRoute;closeSideMenu();navigate(path);return;}
