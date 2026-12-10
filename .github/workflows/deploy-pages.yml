@@ -43,7 +43,24 @@ jobs:
           NODE
           node --check /tmp/jawal-index-check.mjs
       - name: Prepare SPA fallback for clean routes
-        run: cp site/index.html site/404.html
+        run: |
+          cat > site/404.html <<'HTML'
+          <!doctype html>
+          <html lang="ar" dir="rtl">
+          <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>جارٍ فتح الصفحة…</title></head>
+          <body>
+          <script>
+          (function () {
+            var base = '/Jawal';
+            var path = location.pathname;
+            if (path === base || path === base + '/') path = '/';
+            else if (path.indexOf(base + '/') === 0) path = path.slice(base.length);
+            location.replace(base + '/?p=' + encodeURIComponent(path + location.search) + location.hash);
+          })();
+          </script>
+          </body>
+          </html>
+          HTML
       - name: Upload site files
         uses: actions/upload-pages-artifact@v3
         with:
