@@ -1586,6 +1586,7 @@ function syncMobileNav(path){
 async function renderRoute(){
  const path=routePath();syncMobileNav(path);$('modalRoot').innerHTML='';
  if(path==='/'||path===''){show('homeView');return;}
+ if(path==='/operators'){show('operatorsView');await loadOperatorsPage();return;}
  if(path==='/login'||path==='/register'){if(session){navigate('/dashboard',true);return;}openAuth(path==='/register'?'signup':'login');return;}
  if(path==='/dashboard'){if(!session){pendingRoute='/dashboard';openAuth('login');return;}if(dashboard){dashboard.open();return;}openAccount();return;}
  if(path==='/shops'||path==='/products'){show('homeView');(path==='/shops'?$('shops'):$('products')).scrollIntoView({behavior:'smooth',block:'start'});return;}
