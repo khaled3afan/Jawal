@@ -1387,8 +1387,9 @@ async function loadOperatorsPage(){
   const term=$('operatorSearch').value.trim().toLocaleLowerCase('ar'),type=$('operatorTypeFilter').value;
   const filtered=services.filter(s=>(type==='all'||s.service_type===type)&&[s.title,s.description,s.activation_code,s.validity].filter(Boolean).join(' ').toLocaleLowerCase('ar').includes(term));
   const blocks=operators.map(o=>{
-   const rows=filtered.filter(s=>s.operator_id===o.id);
-   if(term&&!([o.name,o.slug].join(' ').toLocaleLowerCase('ar').includes(term))&&!rows.length)return '';
+   const companyMatch=[o.name,o.slug].join(' ').toLocaleLowerCase('ar').includes(term);
+   const rows=filtered.filter(s=>s.operator_id===o.id || (companyMatch&&(type==='all'||s.service_type===type)));
+   if(term&&!companyMatch&&!rows.length)return '';
    const logo=o.logo_url?'<img src="'+esc(o.logo_url)+'" alt="">':'📶';
    const cards=rows.map(s=>'<article class="operator-service"><span class="operator-pill">'+esc(labels[s.service_type]||'خدمة')+'</span><h3>'+esc(s.title)+'</h3>'+(s.description?'<p>'+esc(s.description)+'</p>':'')+(s.price_amount!=null?'<p><strong>'+Number(s.price_amount).toLocaleString('en-US',{maximumFractionDigits:2})+' '+(s.price_currency==='SYP'?'ل.س':'const visible=authMode==='signup'&&$('authRole').value==='merchant';$('merchantShopNameWrap').classList.toggle('hidden',!visible);$('authShopName').required=visible;$('authPhone').required=visible;}
 function openAuth(mode){authMode=mode;show('authView');$('authTitle').textContent=mode==='login'?'تسجيل الدخول':'إنشاء حساب جديد';$('authLoginTab').classList.toggle('active',mode==='login');$('authSignupTab').classList.toggle('active',mode==='signup');['nameWrap','phoneWrap','roleWrap','currencyWrap'].forEach(id=>$(id).classList.toggle('hidden',mode==='login'));$('authSubmit').textContent=mode==='login'?'تسجيل الدخول':'إنشاء الحساب';$('authMessage').innerHTML='';updateMerchantSignupFields();}
