@@ -1572,7 +1572,7 @@ async function doSearch(page=1){
 }
 supabase.auth.onAuthStateChange((_event,s)=>{session=s;nav();});
 let pendingRoute=null;
-function routePath(){let path=decodeURIComponent(location.pathname);if(APP_BASE&&path.startsWith(APP_BASE))path=path.slice(APP_BASE.length);path=path.replace(/\\/+$/,'');return path||'/';}
+function routePath(){let path=decodeURIComponent(location.pathname);if(APP_BASE&&path.startsWith(APP_BASE))path=path.slice(APP_BASE.length);path=path.replace(/\/+$/,'');return path||'/';}
 function routeUrl(path){return (APP_BASE||'')+(path.startsWith('/')?path:'/'+path);}
 function navigate(path,replace=false){const url=routeUrl(path);history[replace?'replaceState':'pushState']({jawal:true},'',url);renderRoute();}
 function syncMobileNav(path){
