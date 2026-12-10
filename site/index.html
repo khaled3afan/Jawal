@@ -618,9 +618,29 @@ body{background:#f5f7f9;color:var(--ink)}
 .homepage-product-badge.offer{background:#fff1e8;color:#a34b18}
 @media(max-width:650px){.homepage-highlight-block{margin:16px 0 22px;padding:12px;border-radius:15px}.homepage-highlight-heading h2{font-size:18px}.homepage-product-badge{top:7px;right:7px;padding:5px 7px;font-size:9px}}
 /* Slide-out navigation drawer */
-.menu-trigger{display:inline-flex;align-items:center;gap:8px;border:1px solid #ffffff42;background:#ffffff12;color:#fff;border-radius:12px;padding:9px 12px;font-weight:800;white-space:nowrap}
-.menu-trigger span{display:block;width:16px;height:2px;background:#fff;border-radius:2px}
-.menu-trigger b{font-size:12px}
+.menu-trigger{
+ display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:42px;
+ border:1px solid #ffffff55;background:linear-gradient(145deg,#ffffff20,#ffffff0d);
+ color:#fff;border-radius:13px;padding:8px 12px;font-weight:800;white-space:nowrap;
+ cursor:pointer;box-shadow:0 3px 12px #061b2b18,inset 0 1px 0 #ffffff18;
+ transition:background .2s,border-color .2s,box-shadow .2s,transform .2s;
+}
+.menu-trigger:hover{background:#ffffff28;border-color:#ffffff8a;box-shadow:0 5px 16px #061b2b2b}
+.menu-trigger:active{transform:scale(.96)}
+.menu-trigger:focus-visible{outline:3px solid #f0ad55;outline-offset:3px}
+.menu-icon{width:18px;height:16px;display:flex;flex:0 0 18px;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.menu-icon i{display:block;width:18px;height:2px;background:#fff;border-radius:3px;transition:transform .22s,opacity .18s,width .18s}
+.menu-icon i:nth-child(2){width:13px;align-self:flex-start}
+.menu-trigger[aria-expanded="true"] .menu-icon i:nth-child(1){transform:translateY(6px) rotate(45deg)}
+.menu-trigger[aria-expanded="true"] .menu-icon i:nth-child(2){opacity:0;width:0}
+.menu-trigger[aria-expanded="true"] .menu-icon i:nth-child(3){transform:translateY(-6px) rotate(-45deg)}
+.menu-trigger b{font-size:12px;letter-spacing:.1px}
+@media(max-width:700px){
+ .top.site-header .menu-trigger{min-height:40px;max-width:86px;padding:7px 9px;gap:7px;border-radius:12px}
+ .menu-icon{width:17px;flex-basis:17px}
+ .menu-icon i{width:17px}
+ .menu-trigger b{font-size:11px}
+}
 .drawer-backdrop{position:fixed;inset:0;background:#071b2bb0;z-index:80;opacity:0;transition:opacity .22s}
 .drawer-backdrop:not([hidden]){display:block;opacity:1}
 .side-drawer{position:fixed;z-index:81;inset:0 0 0 auto;width:min(390px,90vw);height:100dvh;background:#fff;box-shadow:-18px 0 50px #061b2b30;transform:translateX(105%);transition:transform .25s ease;display:flex;flex-direction:column;visibility:hidden}
@@ -819,7 +839,7 @@ body{min-width:0}
 <body>
 <header class="top site-header"><div class="topin">
 <a class="brand" href="#" id="homeLink" style="color:white;text-decoration:none"><span class="logo">ج</span><span>جوال سوريا<small>سوق الهواتف والمتاجر السورية</small></span></a>
-<button class="menu-trigger" id="openSideMenu" type="button" aria-label="فتح القائمة" aria-expanded="false"><span></span><span></span><span></span><b>القائمة</b></button>
+<button class="menu-trigger" id="openSideMenu" type="button" aria-label="فتح القائمة" aria-expanded="false"><span class="menu-icon" aria-hidden="true"><i></i><i></i><i></i></span><b>القائمة</b></button>
 <nav class="nav" id="nav"><a class="nav-link" href="#homeView">الرئيسية</a><a class="nav-link" href="#categorySections">الأقسام</a><a class="nav-link" href="#shopsSection">المتاجر</a><button class="btn light" id="loginBtn">تسجيل الدخول</button><button class="btn" id="signupBtn">إنشاء حساب</button></nav>
 </div></header>
 <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
