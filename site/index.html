@@ -1576,7 +1576,7 @@ function routePath(){let path=decodeURIComponent(location.pathname);if(APP_BASE&
 function routeUrl(path){return (APP_BASE||'')+(path.startsWith('/')?path:'/'+path);}
 function navigate(path,replace=false){const url=routeUrl(path);history[replace?'replaceState':'pushState']({jawal:true},'',url);renderRoute();}
 function syncMobileNav(path){
- const key=path==='/shops'?'shops':path==='/dashboard'?'account':path==='/'?'home':path.startsWith('/category/')?'categories':null;
+ const key=path==='/shops'?'shops':path==='/dashboard'?'account':path==='/operators'?'operators':path==='/'?'home':path.startsWith('/category/')?'categories':null;
  if(!key)return;
  $('mobileBottomNav')?.querySelectorAll('[data-mobile-nav]').forEach(item=>{
   if(item.dataset.mobileNav===key)item.setAttribute('aria-current','page');
