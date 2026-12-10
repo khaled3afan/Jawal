@@ -847,6 +847,18 @@ body{min-width:0}
 .operator-card-head h2{font-size:20px;margin:0}
 .operator-card-head small{color:var(--muted)}
 .operator-service-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.operator-category-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:10px}
+.operator-category-tile{appearance:none;text-align:right;background:#f8fbf8;border:1px solid var(--line);border-radius:15px;padding:15px;display:flex;flex-direction:column;gap:6px;color:var(--ink);cursor:pointer;min-height:132px;transition:.18s}
+.operator-category-tile:hover{border-color:var(--brand);transform:translateY(-2px);box-shadow:var(--shadow)}
+.operator-category-icon{font-size:25px}.operator-category-tile strong{font-size:14px}.operator-category-tile small,.operator-category-desc{font-size:12px;color:var(--muted)}
+.operator-detail-heading{display:flex;align-items:center;gap:12px;margin:10px 0 14px;flex-wrap:wrap}.operator-detail-heading h3{margin:0;font-size:17px}
+.operator-service-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.operator-price{font-size:16px;color:var(--brand-deep)}
+.operator-activate{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:14px;text-decoration:none}
+.operator-activate span{direction:ltr}
+.operator-no-activation{display:block;margin-top:12px;padding:10px;border-radius:10px;background:#f5f6f4;color:var(--muted);font-size:12px;text-align:center}
+.operator-service-actions{display:none}
+
 .operator-service{border:1px solid var(--line);border-radius:14px;padding:14px;min-width:0}
 .operator-service h3{font-size:16px;margin:7px 0}
 .operator-service p{color:var(--muted);font-size:13px;line-height:1.8;margin:7px 0}
@@ -901,7 +913,7 @@ body{min-width:0}
 <div id="productResults" class="hidden"><div class="sectionhead"><div><h2 id="productsHeading">أحدث المنتجات</h2><div class="muted">المنتجات المعتمدة في كتالوج جوال سوريا</div></div><span class="muted" id="productCount"></span></div><div id="products" class="grid"></div></div>
 <div class="sectionhead" id="shopsSection"><div><h2>اكتشف المتاجر القريبة</h2><div class="muted">تصفح المتاجر النشطة، واعرف منتجاتها وطرق التواصل معها</div></div><button class="btn outline" id="sortShopsNearBtn" type="button">ترتيب حسب موقعي</button></div><div id="shopSortMessage" class="muted" role="status" aria-live="polite" style="margin:-8px 0 12px"></div><div id="shops" class="grid"><div class="empty">جارٍ تحميل المتاجر…</div></div>
 </section>
-<section id="operatorsView" class="hidden"><div class="detail-page-top"><button class="btn outline" id="backFromOperatorsBtn" type="button">← العودة للرئيسية</button><span class="detail-breadcrumb">شركات الاتصالات</span></div><div class="operators-hero"><h1>خدمات وباقات الاتصالات</h1><p>تصفّح خدمات شركات الاتصالات السورية، وتعرّف على تفاصيل الباقات وأكواد التفعيل ومصادر المعلومات وتاريخ آخر تحقق منها.</p></div><div class="operators-toolbar"><input id="operatorSearch" class="field" type="search" placeholder="ابحث عن شركة أو باقة أو كود خدمة…"><select id="operatorTypeFilter" class="field"><option value="all">كل أنواع الخدمات</option><option value="package">الباقات</option><option value="offer">العروض</option><option value="activation_code">أكواد التفعيل</option><option value="instruction">تعليمات الاستخدام</option></select></div><div id="operatorsContent"><div class="empty">جارٍ تحميل شركات الاتصالات…</div></div></section>
+<section id="operatorsView" class="hidden"><div class="detail-page-top"><button class="btn outline" id="backFromOperatorsBtn" type="button">← العودة للرئيسية</button><span class="detail-breadcrumb">شركات الاتصالات</span></div><div class="operators-hero"><h1>باقات وخدمات الاتصالات</h1><p>اختر شركة الاتصالات، ثم تصفّح الباقات حسب نوعها ومدتها وفعّل ما يناسبك مباشرة.</p></div><div class="operators-toolbar"><input id="operatorSearch" class="field" type="search" placeholder="ابحث عن باقة أو خدمة أو كود تفعيل…"></div><div id="operatorsContent"><div class="empty">جارٍ تحميل شركات الاتصالات…</div></div></section>
 <section id="productDetailView" class="hidden"><div class="detail-page-top"><button class="btn outline" id="backFromProductBtn" type="button">← العودة</button><span class="detail-breadcrumb">تفاصيل المنتج</span></div><div id="productDetailContent"><div class="empty">جارٍ تحميل تفاصيل المنتج…</div></div></section>
 <section id="shopDetailView" class="hidden"><div class="detail-page-top"><button class="btn outline" id="backToShopsBtn" type="button">← العودة إلى المتاجر</button><span class="detail-breadcrumb">صفحة المتجر</span></div><div id="shopDetailContent"><div class="empty">جارٍ تحميل بيانات المتجر…</div></div></section>
 <section id="accountView" class="hidden">
@@ -1374,30 +1386,61 @@ async function openShopDetail(shopId){
 }
 async function loadOperatorsPage(){
  const target=$('operatorsContent');if(!target)return;
- target.innerHTML='<div class="empty">جارٍ تحميل الخدمات المنشورة…</div>';
+ target.innerHTML='<div class="empty">جارٍ تحميل الباقات…</div>';
  const operatorResult=await supabase.from('mobile_operators').select('id,name,slug,logo_url').eq('is_active',true).eq('is_demo',false).order('name');
  if(operatorResult.error){target.innerHTML=notice(operatorResult.error.message,'error');return;}
  const operators=operatorResult.data||[];
- if(!operators.length){target.innerHTML='<div class="operator-empty">لا توجد شركات اتصالات منشورة حالياً. ستظهر الشركات هنا بعد اعتمادها من الإدارة.</div>';return;}
+ if(!operators.length){target.innerHTML='<div class="operator-empty">لا توجد شركات اتصالات منشورة حالياً.</div>';return;}
  const ids=operators.map(o=>o.id);
- const servicesResult=await supabase.from('operator_services').select('id,operator_id,title,service_type,description,activation_code,price_amount,price_currency,validity,source_url,verified_at').in('operator_id',ids).eq('is_published',true).eq('is_demo',false).order('service_type').order('title');
+ const servicesResult=await supabase.from('operator_services').select('id,operator_id,title,service_type,service_category,duration_tag,description,activation_code,activation_method,activation_target,activation_message,price_amount,price_currency,validity,created_at').in('operator_id',ids).eq('is_published',true).eq('is_demo',false).order('created_at',{ascending:false});
  if(servicesResult.error){target.innerHTML=notice(servicesResult.error.message,'error');return;}
- const services=servicesResult.data||[],labels={package:'باقة',offer:'عرض',activation_code:'كود تفعيل',instruction:'تعليمات'};
- const render=()=>{
-  const term=$('operatorSearch').value.trim().toLocaleLowerCase('ar'),type=$('operatorTypeFilter').value;
-  const filtered=services.filter(s=>(type==='all'||s.service_type===type)&&[s.title,s.description,s.activation_code,s.validity].filter(Boolean).join(' ').toLocaleLowerCase('ar').includes(term));
-  const blocks=operators.map(o=>{
-   const companyMatch=[o.name,o.slug].join(' ').toLocaleLowerCase('ar').includes(term);
-   const rows=term&&companyMatch?services.filter(s=>s.operator_id===o.id&&(type==='all'||s.service_type===type)):filtered.filter(s=>s.operator_id===o.id);
-   if(term&&!companyMatch&&!rows.length)return '';
-   const logo=o.logo_url?'<img src="'+esc(o.logo_url)+'" alt="">':'📶';
-   const cards=rows.map(s=>'<article class="operator-service"><span class="operator-pill">'+esc(labels[s.service_type]||'خدمة')+'</span><h3>'+esc(s.title)+'</h3>'+(s.description?'<p>'+esc(s.description)+'</p>':'')+(s.price_amount!=null?'<p><strong>'+Number(s.price_amount).toLocaleString('en-US',{maximumFractionDigits:2})+' '+(s.price_currency==='SYP'?'ل.س جديدة':'دولار')+'</strong></p>':'')+(s.validity?'<div class="operator-service-meta"><span>الصلاحية: '+esc(s.validity)+'</span></div>':'')+(s.activation_code?'<div class="operator-code">'+esc(s.activation_code)+'</div>':'')+'<div class="operator-service-actions">'+(s.source_url?'<a href="'+esc(s.source_url)+'" target="_blank" rel="noopener noreferrer">المصدر الرسمي / التفاصيل ↗</a>':'<span class="muted">لا يوجد رابط مصدر</span>')+'<small class="muted">'+(s.verified_at?'آخر تحقق: '+new Date(s.verified_at).toLocaleDateString('ar-SY'):'لم يُحدد تاريخ تحقق')+'</small></div></article>').join('');
-   return '<section class="operator-card"><div class="operator-card-head"><div class="operator-logo">'+logo+'</div><div><h2>'+esc(o.name)+'</h2><small>'+rows.length+' خدمة منشورة</small></div></div>'+(cards?'<div class="operator-service-grid">'+cards+'</div>':'<div class="operator-empty">لا توجد خدمات منشورة تطابق البحث لهذه الشركة.</div>')+'</section>';
-  }).join('');
-  target.innerHTML=blocks||'<div class="operator-empty">لا توجد نتائج مطابقة. جرّب تغيير عبارة البحث أو نوع الخدمة.</div>';
+ const services=servicesResult.data||[];
+ const categories=[
+  {id:'internet',name:'باقات إنترنت',icon:'🌐',desc:'بيانات وإنترنت'},
+  {id:'messages',name:'باقات رسائل',icon:'✉️',desc:'رسائل SMS'},
+  {id:'minutes',name:'باقات دقائق',icon:'📞',desc:'دقائق اتصال'},
+  {id:'bundles',name:'باقات شاملة',icon:'📦',desc:'إنترنت ودقائق ورسائل'},
+  {id:'other',name:'خدمات أخرى',icon:'✨',desc:'خدمات وأكواد متنوعة'}
+ ];
+ const durations={daily:'يومي',weekly:'أسبوعي',monthly:'شهري',other:'مدة خاصة',unspecified:'المدة غير محددة'};
+ let selected={};
+ const safeDial=code=>'tel:'+String(code||'').replace(/\s/g,'').replace(/#/g,'%23');
+ const activation=s=>{
+  const method=s.activation_method||'dial';
+  if(method==='dial'&&s.activation_code)return '<a class="btn operator-activate" href="'+safeDial(s.activation_code)+'">تفعيل الآن <span dir="ltr">'+esc(s.activation_code)+'</span></a>';
+  if(method==='sms'&&s.activation_target)return '<a class="btn operator-activate" href="sms:'+encodeURIComponent(s.activation_target)+'?body='+encodeURIComponent(s.activation_message||'')+'">إرسال رسالة التفعيل</a>';
+  if((method==='app'||method==='link')&&s.activation_target)return '<a class="btn operator-activate" href="'+esc(s.activation_target)+'" target="_blank" rel="noopener noreferrer">'+(method==='app'?'فتح التطبيق':'فتح رابط التفعيل')+'</a>';
+  return '<span class="operator-no-activation">راجع تفاصيل الخدمة لمعرفة طريقة التفعيل</span>';
  };
- $('operatorSearch').oninput=render;$('operatorTypeFilter').onchange=render;render();
+ const render=()=>{
+  const term=$('operatorSearch').value.trim().toLocaleLowerCase('ar');
+  const blocks=operators.map(o=>{
+   const allRows=services.filter(s=>s.operator_id===o.id);
+   const rows=allRows.filter(s=>!term||[s.title,s.description,s.activation_code,s.validity].filter(Boolean).join(' ').toLocaleLowerCase('ar').includes(term));
+   if(term&&!rows.length&&!o.name.toLocaleLowerCase('ar').includes(term))return '';
+   const logo=o.logo_url?'<img src="'+esc(o.logo_url)+'" alt="">':'📶';
+   const active=selected[o.id];
+   const head='<div class="operator-card-head"><div class="operator-logo">'+logo+'</div><div><h2>'+esc(o.name)+'</h2><small>'+rows.length+' باقة أو خدمة متاحة</small></div></div>';
+   if(active){
+    const category=categories.find(x=>x.id===active);
+    const list=rows.filter(s=>s.service_category===active);
+    const cards=list.map(s=>'<article class="operator-service"><div class="operator-service-top"><span class="operator-pill">'+esc(durations[s.duration_tag]||'المدة غير محددة')+'</span><small class="muted">أضيفت '+(s.created_at?new Date(s.created_at).toLocaleDateString('ar-SY'):'—')+'</small></div><h3>'+esc(s.title)+'</h3>'+(s.description?'<p>'+esc(s.description)+'</p>':'')+(s.price_amount!=null?'<p class="operator-price"><strong>'+Number(s.price_amount).toLocaleString('en-US',{maximumFractionDigits:2})+' '+(s.price_currency==='SYP'?'ل.س جديدة':'دولار')+'</strong></p>':'')+(s.validity?'<div class="operator-service-meta"><span>الصلاحية: '+esc(s.validity)+'</span></div>':'')+activation(s)+'</article>').join('');
+    return '<section class="operator-card">'+head+'<div class="operator-detail-heading"><button type="button" class="btn outline" data-category-back="'+o.id+'">← كل التصنيفات</button><h3>'+category.icon+' '+category.name+'</h3></div>'+(cards?'<div class="operator-service-grid">'+cards+'</div>':'<div class="operator-empty">لا توجد باقات ضمن هذا التصنيف حالياً.</div>')+'</section>';
+   }
+   const categoryCards=categories.map(cat=>{
+    const count=rows.filter(s=>s.service_category===cat.id).length;
+    if(term&&!count)return '';
+    return '<button type="button" class="operator-category-tile" data-category-op="'+o.id+'" data-category-id="'+cat.id+'"><span class="operator-category-icon">'+cat.icon+'</span><strong>'+cat.name+'</strong><small>'+count+' خدمة</small><span class="operator-category-desc">'+cat.desc+'</span></button>';
+   }).join('');
+   return '<section class="operator-card">'+head+'<div class="operator-category-grid">'+(categoryCards||'<div class="operator-empty">لا توجد تصنيفات مطابقة للبحث.</div>')+'</div></section>';
+  }).join('');
+  target.innerHTML=blocks||'<div class="operator-empty">لا توجد نتائج مطابقة. جرّب عبارة بحث أخرى.</div>';
+  target.querySelectorAll('[data-category-op]').forEach(btn=>btn.addEventListener('click',()=>{selected[btn.dataset.categoryOp]=btn.dataset.categoryId;render();}));
+  target.querySelectorAll('[data-category-back]').forEach(btn=>btn.addEventListener('click',()=>{delete selected[btn.dataset.categoryBack];render();}));
+ };
+ $('operatorSearch').oninput=()=>{selected={};render();};render();
 }
+
 $('backFromOperatorsBtn')?.addEventListener('click',()=>navigate('/'));
 function updateMerchantSignupFields(){const visible=authMode==='signup'&&$('authRole').value==='merchant';$('merchantShopNameWrap').classList.toggle('hidden',!visible);$('authShopName').required=visible;$('authPhone').required=visible;}
 function openAuth(mode){authMode=mode;show('authView');$('authTitle').textContent=mode==='login'?'تسجيل الدخول':'إنشاء حساب جديد';$('authLoginTab').classList.toggle('active',mode==='login');$('authSignupTab').classList.toggle('active',mode==='signup');['nameWrap','phoneWrap','roleWrap','currencyWrap'].forEach(id=>$(id).classList.toggle('hidden',mode==='login'));$('authSubmit').textContent=mode==='login'?'تسجيل الدخول':'إنشاء الحساب';$('authMessage').innerHTML='';updateMerchantSignupFields();}
