@@ -44,6 +44,8 @@ jobs:
           node --check /tmp/jawal-index-check.mjs
       - name: Prepare SPA fallback for clean routes
         run: |
+          mkdir -p site/operators
+          cp site/index.html site/operators/index.html
           cat > site/404.html <<'HTML'
           <!doctype html>
           <html lang="ar" dir="rtl">
