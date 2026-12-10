@@ -1416,8 +1416,9 @@ async function loadOperatorsPage(){
   const term=$('operatorSearch').value.trim().toLocaleLowerCase('ar');
   const blocks=operators.map(o=>{
    const allRows=services.filter(s=>s.operator_id===o.id);
-   const rows=allRows.filter(s=>!term||[s.title,s.description,s.activation_code,s.validity].filter(Boolean).join(' ').toLocaleLowerCase('ar').includes(term));
-   if(term&&!rows.length&&!o.name.toLocaleLowerCase('ar').includes(term))return '';
+   const companyMatch=o.name.toLocaleLowerCase('ar').includes(term);
+   const rows=term&&companyMatch?allRows:allRows.filter(s=>!term||[s.title,s.description,s.activation_code,s.validity].filter(Boolean).join(' ').toLocaleLowerCase('ar').includes(term));
+   if(term&&!rows.length&&!companyMatch)return '';
    const logo=o.logo_url?'<img src="'+esc(o.logo_url)+'" alt="">':'📶';
    const active=selected[o.id];
    const head='<div class="operator-card-head"><div class="operator-logo">'+logo+'</div><div><h2>'+esc(o.name)+'</h2><small>'+rows.length+' باقة أو خدمة متاحة</small></div></div>';
