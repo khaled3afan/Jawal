@@ -742,7 +742,7 @@ async function loadHome(){
  ]);
  if(c.error)console.warn(c.error);if(rate.error)console.warn('Exchange rate unavailable:',rate.error);
  usdSypRate=rate.data?.rate?Number(rate.data.rate):null;
- categories=c.data||[];allProducts=p.data||[];products=allProducts;allShops=s.data||[];shops=allShops;
+ categories=c.data||[];renderDrawerCategories();allProducts=p.data||[];products=allProducts;allShops=s.data||[];shops=allShops;
  if(highlights.error)console.warn('Homepage highlights:',highlights.error);
  await renderHomepageHighlights(highlights.data||[]);
  renderCategories();await renderCategorySections();await renderShops();await initLocationFilters();await refreshDirectoryByLocation();
