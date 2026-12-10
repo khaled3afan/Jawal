@@ -617,13 +617,62 @@ body{background:#f5f7f9;color:var(--ink)}
 .homepage-product-badge.featured{background:#eaf2f8;color:#174b70}
 .homepage-product-badge.offer{background:#fff1e8;color:#a34b18}
 @media(max-width:650px){.homepage-highlight-block{margin:16px 0 22px;padding:12px;border-radius:15px}.homepage-highlight-heading h2{font-size:18px}.homepage-product-badge{top:7px;right:7px;padding:5px 7px;font-size:9px}}
+/* Slide-out navigation drawer */
+.menu-trigger{display:inline-flex;align-items:center;gap:8px;border:1px solid #ffffff42;background:#ffffff12;color:#fff;border-radius:12px;padding:9px 12px;font-weight:800;white-space:nowrap}
+.menu-trigger span{display:block;width:16px;height:2px;background:#fff;border-radius:2px}
+.menu-trigger b{font-size:12px}
+.drawer-backdrop{position:fixed;inset:0;background:#071b2bb0;z-index:80;opacity:0;transition:opacity .22s}
+.drawer-backdrop:not([hidden]){display:block;opacity:1}
+.side-drawer{position:fixed;z-index:81;inset:0 0 0 auto;width:min(390px,90vw);height:100dvh;background:#fff;box-shadow:-18px 0 50px #061b2b30;transform:translateX(105%);transition:transform .25s ease;display:flex;flex-direction:column;visibility:hidden}
+.side-drawer.open{transform:translateX(0);visibility:visible}
+.drawer-head{display:flex;align-items:center;justify-content:space-between;padding:20px 18px;background:linear-gradient(120deg,#102b46,#1769aa);color:#fff}
+.drawer-head strong,.drawer-head small{display:block}.drawer-head strong{font-size:17px}.drawer-head small{font-size:11px;color:#d2e5f3;margin-top:3px}
+.drawer-close{width:36px;height:36px;border:0;border-radius:10px;background:#ffffff20;color:#fff;font-size:25px;line-height:1}
+.drawer-content{padding:12px 14px 20px;overflow:auto;flex:1}
+.drawer-main-link{display:flex;align-items:center;gap:10px;padding:13px 12px;border-radius:11px;background:#eef5fa;color:#173e5b;text-decoration:none;font-weight:800;margin-bottom:10px}
+.drawer-group{border-bottom:1px solid #edf0f3;padding:3px 0}
+.drawer-group summary{cursor:pointer;list-style:none;padding:14px 10px;font-weight:800;color:#243e52;display:flex;align-items:center;justify-content:space-between}
+.drawer-group summary::-webkit-details-marker{display:none}
+.drawer-group summary:after{content:"＋";color:#7890a2;font-size:17px}
+.drawer-group[open] summary:after{content:"−"}
+.drawer-links{display:grid;gap:3px;padding:0 8px 11px}
+.drawer-links a,.drawer-links button{display:block;text-align:right;text-decoration:none;color:#52697a;background:transparent;border:0;border-radius:8px;padding:10px 12px;font-size:13px;font-family:inherit}
+.drawer-links a:hover,.drawer-links button:hover{background:#f1f6f9;color:#1769aa}
+.drawer-muted{padding:9px 12px;color:#8a99a5;font-size:12px}
+.drawer-foot{padding:14px 18px;border-top:1px solid #edf0f3;color:#294b63;font-weight:800;font-size:12px}
+.drawer-foot span{display:block;color:#8796a2;font-weight:500;font-size:10px;margin-top:3px}
+body.drawer-locked{overflow:hidden}
+@media(max-width:650px){.topin{align-items:center;flex-wrap:wrap}.menu-trigger{order:2;margin-inline-start:auto}.nav{order:3;width:100%;justify-content:flex-end}.side-drawer{width:min(360px,88vw)}}
 </style>
 </head>
 <body>
 <header class="top site-header"><div class="topin">
 <a class="brand" href="#" id="homeLink" style="color:white;text-decoration:none"><span class="logo">ج</span><span>جوال سوريا<small>سوق الهواتف والمتاجر السورية</small></span></a>
+<button class="menu-trigger" id="openSideMenu" type="button" aria-label="فتح القائمة" aria-expanded="false"><span></span><span></span><span></span><b>القائمة</b></button>
 <nav class="nav" id="nav"><a class="nav-link" href="#homeView">الرئيسية</a><a class="nav-link" href="#categorySections">الأقسام</a><a class="nav-link" href="#shopsSection">المتاجر</a><button class="btn light" id="loginBtn">تسجيل الدخول</button><button class="btn" id="signupBtn">إنشاء حساب</button></nav>
 </div></header>
+<div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
+<aside class="side-drawer" id="sideDrawer" aria-hidden="true" aria-label="القائمة الرئيسية">
+ <div class="drawer-head"><div><strong>تصفّح جوال سوريا</strong><small>كل ما تحتاجه في مكان واحد</small></div><button type="button" class="drawer-close" id="closeSideMenu" aria-label="إغلاق القائمة">×</button></div>
+ <div class="drawer-content">
+  <a class="drawer-main-link" href="/" data-drawer-route="/">⌂ <span>الرئيسية</span></a>
+  <details class="drawer-group" open><summary>التسوّق والتصنيفات</summary><div class="drawer-links" id="drawerCategories"><span class="drawer-muted">جارٍ تحميل التصنيفات…</span></div></details>
+  <details class="drawer-group"><summary>العلامات التجارية</summary><div class="drawer-links" id="drawerBrands"><span class="drawer-muted">افتح القسم لعرض الماركات</span></div></details>
+  <details class="drawer-group"><summary>المتاجر والحساب</summary><div class="drawer-links">
+   <a href="/shops" data-drawer-route="/shops">تصفح المتاجر</a>
+   <a href="/register" data-drawer-route="/register">انضم كتاجر</a>
+   <a href="/dashboard" data-drawer-route="/dashboard">حسابي وطلباتي</a>
+  </div></details>
+  <details class="drawer-group"><summary>المساعدة والسياسات</summary><div class="drawer-links">
+   <button type="button" data-info-page="about">من نحن</button>
+   <button type="button" data-info-page="contact">تواصل معنا</button>
+   <button type="button" data-info-page="privacy">سياسة الخصوصية</button>
+   <button type="button" data-info-page="terms">شروط الاستخدام</button>
+   <button type="button" data-info-page="sales">سياسة البيع والشراء</button>
+  </div></details>
+ </div>
+ <div class="drawer-foot">جوال سوريا <span>سوق محلي يجمع العملاء والمتاجر</span></div>
+</aside>
 <main class="wrap">
 <section id="homeView">
 <section class="hero hero-storefront hero-compact"><div class="hero-copy"><span class="hero-kicker"><span class="hero-kicker-dot"></span> سوق الأجهزة والإكسسوارات في سوريا</span><h1>ابحث عن جهازك وقارن الأسعار بسهولة</h1><div class="searchrow searchrow-autocomplete"><span class="search-symbol">⌕</span><input id="searchInput" class="field" placeholder="ابحث عن هاتف أو إكسسوار أو علامة تجارية…" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="searchSuggestions"><button class="btn light" id="searchBtn" type="button">ابحث</button><div id="searchSuggestions" class="search-suggestions" role="listbox" aria-label="اقتراحات البحث" hidden></div></div><div class="hero-actions"><button class="btn hero-primary" id="nearbyProductsBtn" type="button">المنتجات المتوفرة لدى المتاجر</button><button class="btn hero-secondary" id="latestProductsBtn" type="button">أحدث المنتجات</button></div><div id="nearbySearchMessage" class="hero-status" role="status" aria-live="polite"></div></div></section>
@@ -1117,6 +1166,41 @@ $('loginBtn')?.addEventListener('click',()=>navigate('/login'));$('signupBtn')?.
  $('mobileBottomNav')?.querySelector('[data-mobile-nav="home"]')?.addEventListener('click',()=>{if(routePath()!=='/')navigate('/');});
  $('mobileBottomNav')?.querySelector('[data-mobile-nav="categories"]')?.addEventListener('click',()=>{if(routePath()!=='/')navigate('/');});
  $('mobileBottomNav')?.querySelector('[data-mobile-nav="shops"]')?.addEventListener('click',()=>{if(routePath()!=='/')navigate('/shops');});
+const sideDrawer=$('sideDrawer'),drawerBackdrop=$('drawerBackdrop'),openSideMenu=$('openSideMenu');
+function closeSideMenu(){sideDrawer?.classList.remove('open');sideDrawer?.setAttribute('aria-hidden','true');drawerBackdrop.hidden=true;document.body.classList.remove('drawer-locked');openSideMenu?.setAttribute('aria-expanded','false');}
+function openDrawer(){sideDrawer?.classList.add('open');sideDrawer?.setAttribute('aria-hidden','false');drawerBackdrop.hidden=false;document.body.classList.add('drawer-locked');openSideMenu?.setAttribute('aria-expanded','true');renderDrawerCategories();if(!$('drawerBrands').dataset.loaded)loadDrawerBrands();}
+function renderDrawerCategories(){
+ const target=$('drawerCategories');if(!target||!categories.length)return;
+ const parents=categories.filter(c=>!c.parent_id),children=categories.filter(c=>c.parent_id);
+ const ordered=[...parents,...children];
+ target.innerHTML=ordered.map(c=>'<a href="'+routeUrl('/category/'+encodeURIComponent(c.slug))+'" data-drawer-route="/category/'+esc(c.slug)+'" style="'+(c.parent_id?'padding-right:25px;':'font-weight:800')+'">'+(c.parent_id?'↳ ':'▸ ')+esc(c.name_ar)+'</a>').join('')||'<span class="drawer-muted">لا توجد تصنيفات حالياً</span>';
+}
+async function loadDrawerBrands(){
+ const target=$('drawerBrands');if(!target)return;
+ const {data,error}=await supabase.from('brands').select('id,name').order('name').limit(100);
+ if(error){target.innerHTML='<span class="drawer-muted">تعذر تحميل العلامات التجارية حالياً</span>';return;}
+ target.dataset.loaded='1';
+ target.innerHTML=(data||[]).map(b=>'<button type="button" data-drawer-brand="'+esc(b.name)+'">'+esc(b.name)+'</button>').join('')||'<span class="drawer-muted">لا توجد علامات تجارية مضافة</span>';
+}
+openSideMenu?.addEventListener('click',openDrawer);$('closeSideMenu')?.addEventListener('click',closeSideMenu);drawerBackdrop?.addEventListener('click',closeSideMenu);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSideMenu();});
+sideDrawer?.addEventListener('click',e=>{
+ const route=e.target.closest('[data-drawer-route]');if(route){e.preventDefault();const path=route.dataset.drawerRoute;closeSideMenu();navigate(path);return;}
+ const brand=e.target.closest('[data-drawer-brand]');if(brand){$('searchInput').value=brand.dataset.drawerBrand;closeSideMenu();doSearch(1);return;}
+ const info=e.target.closest('[data-info-page]');if(info){closeSideMenu();showInfoPage(info.dataset.infoPage);}
+});
+function showInfoPage(page){
+ const pages={
+  about:['من نحن','جوال سوريا منصة محلية تهدف إلى تسهيل العثور على الهواتف والإكسسوارات ومقارنة عروض المتاجر السورية في مكان واحد.'],
+  contact:['تواصل معنا','للاستفسارات أو الإبلاغ عن مشكلة، يرجى التواصل عبر المتجر أو القنوات الرسمية التي يعلنها فريق جوال سوريا. لا تُدخل بياناتك الحساسة في رسائل التواصل.'],
+  privacy:['سياسة الخصوصية','نجمع الحد الأدنى من البيانات اللازمة لتشغيل الحساب والطلبات وتحسين الخدمة، مثل بيانات الحساب ومعلومات التواصل والموقع الذي تختار حفظه. نستخدم هذه البيانات لتقديم وظائف المنصة، ولا ينبغي نشر بياناتك الشخصية أو مشاركتها في وصف المنتجات. يمكنك مراجعة بيانات حسابك وتحديثها من لوحة الحساب.'],
+  terms:['شروط الاستخدام','باستخدام المنصة، توافق على تقديم معلومات صحيحة وعدم إساءة استخدام الحساب أو نشر محتوى مضلل أو مخالف. تحتفظ إدارة جوال سوريا بحق إخفاء المحتوى المخالف أو تعليق الحسابات وفق مراجعة إدارية. الأسعار والتوفر يقدمهما التجار وقد يتغيران، ويجب تأكيدهما مباشرة مع المتجر قبل الشراء.'],
+  sales:['سياسة البيع والشراء','جوال سوريا منصة لعرض المنتجات وربط العملاء بالمتاجر، وليست طرفاً في عملية البيع ولا تستقبل المدفوعات إلكترونياً حالياً. يتولى المتجر تأكيد السعر والتوفر والضمان والتسليم، ويتحمل العميل مسؤولية مراجعة تفاصيل المنتج والاتفاق مع المتجر قبل إتمام الشراء.']
+ };
+ const item=pages[page];if(!item)return;
+ modal(item[0],'<div class="policy-copy" style="line-height:2;color:#526678;font-size:14px"><p>'+esc(item[1])+'</p><p class="muted">هذه صياغة تعريفية أولية قابلة للتحديث وفق آلية عمل المنصة ومتطلباتها القانونية.</p></div>');
+}
+
 
 $('authForm').addEventListener('submit',async e=>{e.preventDefault();const btn=$('authSubmit');btn.disabled=true;btn.textContent='يرجى الانتظار…';$('authMessage').innerHTML='';try{let result;if(authMode==='login'){result=await supabase.auth.signInWithPassword({email:$('authEmail').value.trim(),password:$('authPassword').value});}else{const wantsMerchant=$('authRole').value==='merchant';if(wantsMerchant&&(!$('authShopName').value.trim()||!$('authPhone').value.trim()))throw new Error('أدخل اسم المتجر ورقم الهاتف لإرسال طلب حساب التاجر.');result=await supabase.auth.signUp({email:$('authEmail').value.trim(),password:$('authPassword').value,options:{emailRedirectTo:new URL(routeUrl('/'),location.origin).href,data:{display_name:$('authName').value.trim(),phone:$('authPhone').value.trim(),request_merchant:wantsMerchant,requested_shop_name:wantsMerchant?$('authShopName').value.trim():null,preferred_currency:$('authCurrency').value}}});}if(result.error)throw result.error;if(authMode==='signup'&&!result.data.session){$('authMessage').innerHTML=notice($('authRole').value==='merchant'?'تم إنشاء الحساب وإرسال طلب التاجر للمراجعة. تحقق من بريدك الإلكتروني لتأكيد التسجيل، وستبقى صلاحياتك كمستخدم حتى موافقة الإدارة.':'تم إنشاء الحساب. تحقق من بريدك الإلكتروني لتأكيد التسجيل، ثم سجّل الدخول.','ok');}else{session=result.data.session;await refreshUser();if(session){const destination=pendingRoute||'/dashboard';pendingRoute=null;navigate(destination,true);}else{show('homeView');nav();}}}catch(err){$('authMessage').innerHTML=notice(err.message||'تعذر إتمام العملية','error');}finally{btn.disabled=false;btn.textContent=authMode==='login'?'تسجيل الدخول':'إنشاء الحساب';}});
 async function refreshUser(){const {data:{session:s}}=await supabase.auth.getSession();session=s;if(!session){profile=null;return;}const r=await supabase.from('profiles').select('*').eq('id',session.user.id).maybeSingle();profile=r.data||{id:session.user.id,display_name:session.user.email};}
