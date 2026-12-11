@@ -144,7 +144,12 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
     ]);
     const p=profile()||{};
     const savedLocation=p.preferred_location_label||'لا يوجد موقع محفوظ حالياً';
-    target.innerHTML=shell('تغيير كلمة المرور','أدخل كلمة المرور الحالية للتحقق من هويتك، ثم اختر كلمة مرور جديدة.',\n      '<form id="dashPasswordForm" class="formgrid">'+\n      field('كلمة المرور الحالية','dpCurrentPassword','password','','autocomplete="current-password" required')+\n      field('كلمة المرور الجديدة','dpNewPassword','password','','autocomplete="new-password" minlength="8" required')+\n      field('تأكيد كلمة المرور الجديدة','dpConfirmPassword','password','','autocomplete="new-password" minlength="8" required')+\n      '<div class="full"><button class="btn" type="submit">تحديث كلمة المرور</button><span id="dpPasswordMessage" role="status" aria-live="polite"></span></div></form>')+shell('الملف الشخصي','تعديل بيانات الحساب والموقع المحفوظ وتفضيلات عرض الأسعار',
+    target.innerHTML=shell('تغيير كلمة المرور','أدخل كلمة المرور الحالية للتحقق من هويتك، ثم اختر كلمة مرور جديدة.',
+      '<form id="dashPasswordForm" class="formgrid">'+
+      field('كلمة المرور الحالية','dpCurrentPassword','password','','autocomplete="current-password" required')+
+      field('كلمة المرور الجديدة','dpNewPassword','password','','autocomplete="new-password" minlength="8" required')+
+      field('تأكيد كلمة المرور الجديدة','dpConfirmPassword','password','','autocomplete="new-password" minlength="8" required')+
+      '<div class="full"><button class="btn" type="submit">تحديث كلمة المرور</button><span id="dpPasswordMessage" role="status" aria-live="polite"></span></div></form>')+shell('الملف الشخصي','تعديل بيانات الحساب والموقع المحفوظ وتفضيلات عرض الأسعار',
       '<form id="dashProfile" class="formgrid">'+
       field('الاسم الكامل','dpName','text',p.display_name,'required')+
       field('رقم الهاتف','dpPhone','tel',p.phone)+
