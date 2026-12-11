@@ -974,8 +974,14 @@ async function loadHome(){
  usdSypRate=rate.data?.rate?Number(rate.data.rate):null;
  categories=c.data||[];renderDrawerCategories();allProducts=p.data||[];products=allProducts;allShops=s.data||[];shops=allShops;
  if(highlights.error)console.warn('Homepage highlights:',highlights.error);
- await renderHomepageHighlights(highlights.data||[]);
- renderCategories();await renderCategorySections();await renderShops();await initLocationFilters();await refreshDirectoryByLocation();
+ renderCategories();
+ await Promise.all([
+  renderHomepageHighlights(highlights.data||[]),
+  renderCategorySections(),
+  renderShops(),
+  initLocationFilters()
+ ]);
+ await refreshDirectoryByLocation();
 }
 function categoryGroups(){
  const roots=categories.filter(c=>c.parent_id==null).sort((a,b)=>(a.sort_order||0)-(b.sort_order||0));
