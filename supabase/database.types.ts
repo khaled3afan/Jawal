@@ -193,6 +193,124 @@ export type Database = {
         }
         Relationships: []
       }
+      homepage_product_highlights: {
+        Row: {
+          created_at: string
+          ends_at: string | null
+          featured_order: number
+          is_active: boolean
+          is_featured: boolean
+          is_offer: boolean
+          offer_badge: string
+          offer_order: number
+          product_id: string
+          starts_at: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          ends_at?: string | null
+          featured_order?: number
+          is_active?: boolean
+          is_featured?: boolean
+          is_offer?: boolean
+          offer_badge?: string
+          offer_order?: number
+          product_id: string
+          starts_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          ends_at?: string | null
+          featured_order?: number
+          is_active?: boolean
+          is_featured?: boolean
+          is_offer?: boolean
+          offer_badge?: string
+          offer_order?: number
+          product_id?: string
+          starts_at?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "homepage_product_highlights_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: true
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      merchant_applications: {
+        Row: {
+          address: string | null
+          admin_note: string | null
+          city: string | null
+          contact_phone: string
+          created_at: string
+          description: string | null
+          governorate_id: number | null
+          id: string
+          requested_shop_name: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          address?: string | null
+          admin_note?: string | null
+          city?: string | null
+          contact_phone: string
+          created_at?: string
+          description?: string | null
+          governorate_id?: number | null
+          id?: string
+          requested_shop_name: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          address?: string | null
+          admin_note?: string | null
+          city?: string | null
+          contact_phone?: string
+          created_at?: string
+          description?: string | null
+          governorate_id?: number | null
+          id?: string
+          requested_shop_name?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "merchant_applications_governorate_id_fkey"
+            columns: ["governorate_id"]
+            isOneToOne: false
+            referencedRelation: "governorates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "merchant_applications_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       merchant_trial_claims: {
         Row: {
           claimed_at: string
@@ -263,14 +381,19 @@ export type Database = {
       operator_services: {
         Row: {
           activation_code: string | null
+          activation_message: string | null
+          activation_method: string
+          activation_target: string | null
           created_at: string
           description: string | null
+          duration_tag: string
           id: string
           is_demo: boolean
           is_published: boolean
           operator_id: string
           price_amount: number | null
           price_currency: string | null
+          service_category: string
           service_type: string
           source_url: string | null
           title: string
@@ -281,14 +404,19 @@ export type Database = {
         ComputedFields: never
         Insert: {
           activation_code?: string | null
+          activation_message?: string | null
+          activation_method?: string
+          activation_target?: string | null
           created_at?: string
           description?: string | null
+          duration_tag?: string
           id?: string
           is_demo?: boolean
           is_published?: boolean
           operator_id: string
           price_amount?: number | null
           price_currency?: string | null
+          service_category?: string
           service_type: string
           source_url?: string | null
           title: string
@@ -298,14 +426,19 @@ export type Database = {
         }
         Update: {
           activation_code?: string | null
+          activation_message?: string | null
+          activation_method?: string
+          activation_target?: string | null
           created_at?: string
           description?: string | null
+          duration_tag?: string
           id?: string
           is_demo?: boolean
           is_published?: boolean
           operator_id?: string
           price_amount?: number | null
           price_currency?: string | null
+          service_category?: string
           service_type?: string
           source_url?: string | null
           title?: string
@@ -455,6 +588,45 @@ export type Database = {
           },
         ]
       }
+      product_images: {
+        Row: {
+          alt_text: string | null
+          created_at: string
+          id: string
+          image_url: string
+          product_id: string
+          sort_order: number
+          storage_path: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          alt_text?: string | null
+          created_at?: string
+          id?: string
+          image_url: string
+          product_id: string
+          sort_order?: number
+          storage_path?: string | null
+        }
+        Update: {
+          alt_text?: string | null
+          created_at?: string
+          id?: string
+          image_url?: string
+          product_id?: string
+          sort_order?: number
+          storage_path?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_images_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       product_requests: {
         Row: {
           admin_note: string | null
@@ -519,6 +691,72 @@ export type Database = {
           },
           {
             foreignKeyName: "product_requests_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      product_shop_reviews: {
+        Row: {
+          comment: string | null
+          created_at: string
+          id: string
+          order_id: string
+          order_item_id: string | null
+          product_id: string | null
+          rating: number
+          reviewer_id: string
+          shop_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          comment?: string | null
+          created_at?: string
+          id?: string
+          order_id: string
+          order_item_id?: string | null
+          product_id?: string | null
+          rating: number
+          reviewer_id: string
+          shop_id: string
+        }
+        Update: {
+          comment?: string | null
+          created_at?: string
+          id?: string
+          order_id?: string
+          order_item_id?: string | null
+          product_id?: string | null
+          rating?: number
+          reviewer_id?: string
+          shop_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_shop_reviews_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_shop_reviews_order_item_id_fkey"
+            columns: ["order_item_id"]
+            isOneToOne: false
+            referencedRelation: "order_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_shop_reviews_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_shop_reviews_shop_id_fkey"
             columns: ["shop_id"]
             isOneToOne: false
             referencedRelation: "shops"
@@ -1238,6 +1476,18 @@ export type Database = {
           user_id: string
         }[]
       }
+      admin_review_merchant_application: {
+        Args: {
+          p_action: string
+          p_admin_note?: string
+          p_application_id: string
+        }
+        Returns: {
+          application_id: string
+          application_status: string
+          merchant_user_id: string
+        }[]
+      }
       admin_review_product_request: {
         Args: {
           p_action: string
@@ -1270,6 +1520,20 @@ export type Database = {
       customer_cancel_shop_order: {
         Args: { p_order_id: string }
         Returns: undefined
+      }
+      get_homepage_products: {
+        Args: { p_category_ids: number[]; p_limit?: number }
+        Returns: {
+          brand_name: string
+          category_id: number
+          category_name: string
+          image_url: string
+          min_price_usd: number
+          model: string
+          name: string
+          offers_count: number
+          product_id: string
+        }[]
       }
       get_nearby_offers: {
         Args: {
@@ -1329,6 +1593,14 @@ export type Database = {
           product_id: string
         }[]
       }
+      get_public_product_price_summaries: {
+        Args: { p_product_ids: string[] }
+        Returns: {
+          min_price_usd: number
+          offers_count: number
+          product_id: string
+        }[]
+      }
       get_public_shop_directory: {
         Args: { p_lat?: number; p_lng?: number }
         Returns: {
@@ -1373,6 +1645,17 @@ export type Database = {
           order_code: string
           order_id: string
         }[]
+      }
+      submit_merchant_application: {
+        Args: {
+          p_address?: string
+          p_city?: string
+          p_contact_phone: string
+          p_description?: string
+          p_governorate_id?: number
+          p_shop_name: string
+        }
+        Returns: string
       }
     }
     Enums: {
