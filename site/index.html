@@ -982,7 +982,7 @@ if(githubPagesRoute && githubPagesRoute.startsWith('/')) history.replaceState({j
 const { initDashboard } = await import((APP_BASE || '') + '/dashboards.js');
 const supabase = createClient('https://xcgyliicitfyersrkgza.supabase.co','sb_publishable_SXHHGEXZDqNHqTb84ucwqg_IPCn-GwB');
 const $ = id => document.getElementById(id);
-let session=null, profile=null, categories=[], products=[], allProducts=[], currentCategory=null, authMode='login', shops=[], allShops=[], nearbyLocation=null, homeVisibleCategorySlugs=null, shopRatingStats={};
+let session=null, profile=null, categories=[], products=[], allProducts=[], currentCategory=null, authMode='login', shops=[], allShops=[], nearbyLocation=null, homeVisibleCategorySlugs=null, homeVisibleCategoryIds=null, shopRatingStats={};
 let usdSypRate=null;
 const esc = v => String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money = n => {const value=Number(n);if(n==null||!Number.isFinite(value))return 'السعر غير محدد';if(profile?.preferred_currency==='SYP'&&usdSypRate>0)return Math.round(value*usdSypRate).toLocaleString('en-US')+' ل.س';return value.toLocaleString('en-US',{maximumFractionDigits:2})+' $';};
@@ -1003,7 +1003,7 @@ async function loadHome(){
  ]);
  if(c.error)console.warn(c.error);if(rate.error)console.warn('Exchange rate unavailable:',rate.error);
  usdSypRate=rate.data?.rate?Number(rate.data.rate):null;
- categories=c.data||[];renderDrawerCategories();allProducts=p.data||[];products=allProducts;allShops=s.data||[];shops=allShops;
+ categories=c.data||[];allProducts=p.data||[];products=allProducts;allShops=s.data||[];shops=allShops;
  if(highlights.error)console.warn('Homepage highlights:',highlights.error);
  renderCategories();
  await Promise.all([
@@ -1075,7 +1075,7 @@ async function renderHomepageHighlights(rows){
   ends_at:row.ends_at||null
  }):null).filter(Boolean);
  const enriched=await attachAvailablePrices(base);
- const featured=enriched.filter(p=>p.is_featured).sort((a,b)=>a.featured_order-b.featured_order);
+ const featured=enriched.filter(p=>p.is_featured&&Number(p.offers_count||0)>0).sort((a,b)=>a.featured_order-b.featured_order);
  const offers=enriched.filter(p=>p.is_offer&&Number(p.offers_count||0)>0).sort((a,b)=>a.offer_order-b.offer_order);
  const sections=[];
  if(featured.length){
@@ -1091,27 +1091,30 @@ async function renderHomepageHighlights(rows){
  bindProductCards(container);
 }
 async function renderCategorySections(){
+ const categoryAvailability=await Promise.all(categories.map(async category=>{
+  const {data,error}=await supabase.rpc('get_homepage_products',{p_category_ids:[Number(category.id)],p_limit:1});
+  return {id:Number(category.id),available:!error&&(data||[]).some(item=>Number(item.offers_count||0)>0)};
+ }));
+ homeVisibleCategoryIds=new Set(categoryAvailability.filter(item=>item.available).map(item=>item.id));
+ renderDrawerCategories();
  const groups=categoryGroups();
  const results=await Promise.all(groups.map(async g=>{
-  const [itemsResult,countResult]=await Promise.all([
-   supabase.rpc('get_homepage_products',{p_category_ids:g.ids,p_limit:4}),
-   supabase.from('products').select('id',{count:'exact',head:true}).eq('status','approved').in('category_id',g.ids)
-  ]);
+  const itemsResult=await supabase.rpc('get_homepage_products',{p_category_ids:g.ids,p_limit:12});
   if(itemsResult.error)console.warn('Homepage products:',itemsResult.error);
-  const rows=(itemsResult.data||[]).map(item=>({
+  const rows=(itemsResult.data||[]).filter(item=>Number(item.offers_count||0)>0).map(item=>({
    id:item.product_id,name:item.name,model:item.model,image_url:item.image_url,
    brands:{name:item.brand_name||''},categories:{name_ar:item.category_name||g.title},
    min_price_usd:item.min_price_usd,offers_count:Number(item.offers_count||0)
   }));
-  return {...g,rows,total:Number(countResult.count||0)};
+  return {...g,rows};
  }));
- const visibleResults=results.filter(g=>g.total>0||g.rows.length>0);
+ const visibleResults=results.filter(g=>g.rows.length>0);
  homeVisibleCategorySlugs=new Set(visibleResults.map(g=>g.slug));
  renderCategories();
  const known=new Set(allProducts.map(p=>String(p.id)));
  visibleResults.forEach(g=>g.rows.forEach(p=>{if(!known.has(String(p.id))){allProducts.push(p);known.add(String(p.id));}}));
- $('categorySections').innerHTML=visibleResults.map(g=>'<section class="category-section" id="home-category-'+g.slug+'"><div class="category-section-head"><div><span class="section-eyebrow">تسوق حسب احتياجك</span><h2>'+g.icon+' '+esc(g.title)+'</h2><span class="muted">'+(g.rows.some(p=>p.offers_count>0)?'منتجات عليها عروض من المتاجر':'مختارات من كتالوج جوال سوريا')+'</span></div><button class="btn outline" data-open-category="'+g.slug+'">كل منتجات القسم <span aria-hidden="true">←</span></button></div>'+(g.rows.length?'<div class="grid">'+g.rows.map(productCard).join('')+'</div>':'<div class="empty">ستظهر منتجات هذا القسم عند إضافتها إلى الكتالوج.</div>')+'</section>').join('');
- $('categorySections').classList.remove('hidden');$('productResults').classList.add('hidden');
+ $('categorySections').innerHTML=visibleResults.map(g=>'<section class="category-section" id="home-category-'+g.slug+'"><div class="category-section-head"><div><span class="section-eyebrow">تسوق حسب احتياجك</span><h2>'+g.icon+' '+esc(g.title)+'</h2><span class="muted">منتجات متاحة لدى المتاجر</span></div><button class="btn outline" data-open-category="'+g.slug+'">كل منتجات القسم <span aria-hidden="true">←</span></button></div><div class="grid">'+g.rows.map(productCard).join('')+'</div></section>').join('');
+ $('categorySections').classList.toggle('hidden',!visibleResults.length);$('productResults').classList.add('hidden');
  bindProductCards($('categorySections'));
  $('categorySections').querySelectorAll('[data-open-category]').forEach(b=>b.addEventListener('click',()=>navigate('/category/'+b.dataset.openCategory)));
 }
@@ -1559,10 +1562,13 @@ const sideDrawer=$('sideDrawer'),drawerBackdrop=$('drawerBackdrop'),openSideMenu
 function closeSideMenu(){sideDrawer?.classList.remove('open');sideDrawer?.setAttribute('aria-hidden','true');drawerBackdrop.hidden=true;document.body.classList.remove('drawer-locked');openSideMenu?.setAttribute('aria-expanded','false');}
 function openDrawer(){sideDrawer?.classList.add('open');sideDrawer?.setAttribute('aria-hidden','false');drawerBackdrop.hidden=false;document.body.classList.add('drawer-locked');openSideMenu?.setAttribute('aria-expanded','true');renderDrawerCategories();if(!$('drawerBrands').dataset.loaded)loadDrawerBrands();}
 function renderDrawerCategories(){
- const target=$('drawerCategories');if(!target||!categories.length)return;
- const parents=categories.filter(c=>!c.parent_id),children=categories.filter(c=>c.parent_id);
+ const target=$('drawerCategories');if(!target)return;
+ const available=homeVisibleCategoryIds;
+ const children=categories.filter(c=>c.parent_id&&(!available||available.has(Number(c.id))));
+ const parentIds=new Set(children.map(c=>Number(c.parent_id)));
+ const parents=categories.filter(c=>!c.parent_id&&(!available||available.has(Number(c.id))||parentIds.has(Number(c.id))));
  const ordered=[...parents,...children];
- target.innerHTML=ordered.map(c=>'<a href="'+routeUrl('/category/'+encodeURIComponent(c.slug))+'" data-drawer-route="/category/'+esc(c.slug)+'" style="'+(c.parent_id?'padding-right:25px;':'font-weight:800')+'">'+(c.parent_id?'↳ ':'▸ ')+esc(c.name_ar)+'</a>').join('')||'<span class="drawer-muted">لا توجد تصنيفات حالياً</span>';
+ target.innerHTML=ordered.map(c=>'<a href="'+routeUrl('/category/'+encodeURIComponent(c.slug))+'" data-drawer-route="/category/'+esc(c.slug)+'" style="'+(c.parent_id?'padding-right:25px;':'font-weight:800')+'">'+(c.parent_id?'↳ ':'▸ ')+esc(c.name_ar)+'</a>').join('')||'<span class="drawer-muted">لا توجد تصنيفات لديها منتجات متاحة حالياً</span>';
 }
 async function loadDrawerBrands(){
  const target=$('drawerBrands');if(!target)return;
