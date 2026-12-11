@@ -164,7 +164,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       district.disabled=!governorateId;subdistrict.disabled=true;
       if(!governorateId)return;
       const result=await query(supabase.from('syrian_admin_areas').select('id,name_ar').eq('governorate_id',governorateId).eq('level','district').order('name_ar'));
-      district.innerHTML+ = options(result.data||[],'id','name_ar',selectedId);
+      district.innerHTML+= options(result.data||[],'id','name_ar',selectedId);
       if(selectedId)district.value=String(selectedId);
     }
     async function loadSubdistricts(districtId,selectedId) {
@@ -172,7 +172,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       subdistrict.disabled=!districtId;
       if(!districtId)return;
       const result=await query(supabase.from('syrian_admin_areas').select('id,name_ar').eq('parent_id',districtId).eq('level','subdistrict').order('name_ar'));
-      subdistrict.innerHTML+ = options(result.data||[],'id','name_ar',selectedId);
+      subdistrict.innerHTML+= options(result.data||[],'id','name_ar',selectedId);
       if(selectedId)subdistrict.value=String(selectedId);
     }
     if(p.governorate_id) {
