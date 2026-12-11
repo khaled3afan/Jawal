@@ -580,7 +580,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       note(hasRealRate
         ? 'يمكن إدخال السعر بالدولار أو الليرة. التحويل إلى USD يتم داخل قاعدة البيانات باستخدام سعر الصرف الإداري المعتمد ('+Number(rate.data.rate).toLocaleString('en-US')+' ل.س لكل دولار، '+esc(rate.data.source)+').'
         : 'السعر المخزن بالدولار حصراً. خيار إدخال الليرة معطل حتى تعتمد الإدارة سعر صرف حقيقياً غير تجريبي.',''));
-    target.innerHTML+=shell('عروض متاجري','إدارة الأسعار والتوفر والنشر من جدول واحد، مع البحث وتقسيم النتائج إلى صفحات.',
+    target.insertAdjacentHTML('beforeend',shell('عروض متاجري','إدارة الأسعار والتوفر والنشر من جدول واحد، مع البحث وتقسيم النتائج إلى صفحات.',
       tableToolsMarkup('merchantOffersTools','ابحث باسم المنتج أو النسخة أو المتجر...')+
       (offers.data.length?'<div class="table-scroll"><table class="admin-data-table"><thead><tr><th>المنتج والنسخة</th><th>المتجر</th><th>السعر بالدولار</th><th>التوفر</th><th>النشر</th><th>حفظ</th></tr></thead><tbody>'+offers.data.map(item=>{
         const formId='offerEdit'+item.id;
@@ -680,7 +680,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       btn.disabled=true;const r=await supabase.from('mobile_operators').update({is_active:btn.dataset.active!=='true'}).eq('id',btn.dataset.opToggle);
       if(r.error){alert(r.error.message);btn.disabled=false;return;}renderTab('operators','تم تحديث حالة الشركة.');
     }));
-    target.innerHTML+=shell('إضافة باقة أو خدمة','استخدم معلومات موثوقة وحديثة. النشر يتطلب رابط مصدر وتاريخ تحقق.',
+    target.insertAdjacentHTML('beforeend',shell('إضافة باقة أو خدمة','استخدم معلومات موثوقة وحديثة. النشر يتطلب رابط مصدر وتاريخ تحقق.',
       '<form id="operatorServiceForm" class="formgrid">'+
       '<div><label class="label" for="osOperator">الشركة</label><select class="field" id="osOperator" required>'+options(operators.filter(o=>!o.is_demo),'id','name')+'</select></div>'+
       '<div><label class="label" for="osType">نوع السجل</label><select class="field" id="osType">'+selectOptions(types,'package')+'</select></div>'+
@@ -708,7 +708,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       $('osMsg').innerHTML=note(r.error?.message||'تم حفظ الخدمة.',''+(r.error?'error':'ok'));
       if(!r.error)renderTab('operators','تم حفظ الخدمة.');else btn.disabled=false;
     });
-    target.innerHTML+=shell('الخدمات المسجلة','يمكن نشر الخدمة أو إخفاؤها أو حذفها. لا يمكن نشر السجلات التجريبية.',
+    target.insertAdjacentHTML('beforeend',shell('الخدمات المسجلة','يمكن نشر الخدمة أو إخفاؤها أو حذفها. لا يمكن نشر السجلات التجريبية.',
       tableToolsMarkup('operatorServicesTools','ابحث باسم الخدمة أو الشركة أو الكود...')+
       (services.length?'<div class="table-scroll"><table class="admin-data-table"><thead><tr><th>الخدمة</th><th>الشركة</th><th>النوع</th><th>السعر</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody>'+
       services.map(s=>{
@@ -747,7 +747,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       field('مصدر السعر (مثلاً: تسعير الإدارة)','rateSource','text','','required')+
       '<div><label class="label">تاريخ ووقت اعتماد السعر</label><input class="field" id="rateDate" type="datetime-local" required value="'+new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16)+'"></div>'+
       '<div class="full"><button class="btn" type="submit" id="saveRateButton">اعتماد السعر وتفعيله</button><span id="rateMessage" role="status" aria-live="polite"></span></div></form>');
-    target.innerHTML+=shell('سجل أسعار الصرف','السجلات التجريبية لا تدخل في حساب أسعار التجار.',
+    target.insertAdjacentHTML('beforeend',shell('سجل أسعار الصرف','السجلات التجريبية لا تدخل في حساب أسعار التجار.',
       rates.data.length?'<div class="dash-list">'+rates.data.map(item=>'<div class="dash-row"><div><strong>1 USD = '+Number(item.rate).toLocaleString('en-US')+' SYP</strong><div class="muted">'+esc(item.source)+' · '+dateText(item.captured_at)+'</div></div><span class="tag">'+(item.is_demo?'تجريبي':item.is_active?'نشط':'غير نشط')+'</span></div>').join('')+'</div>':'<div class="empty">لا توجد سجلات لأسعار الصرف.</div>');
     const rateForm=$('rateForm');
     rateForm.addEventListener('submit',async event=>{
@@ -910,13 +910,13 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
         renderCompatibilityTable();
       }));
     };
-    target.innerHTML+=shell('ربط الإكسسوارات بالأجهزة','اختر الهاتف والإكسسوار من القائمتين ثم اضغط «ربط». تظهر العلاقات الجديدة مباشرة في أعلى الجدول.',
+    target.insertAdjacentHTML('beforeend',shell('ربط الإكسسوارات بالأجهزة','اختر الهاتف والإكسسوار من القائمتين ثم اضغط «ربط». تظهر العلاقات الجديدة مباشرة في أعلى الجدول.',
       '<form id="compatibilityForm" class="formgrid"><div><label class="label" for="compatPhone">الهاتف</label><select class="field" id="compatPhone" required><option value="">اختر الهاتف</option>'+options(phones.map(p=>({...p,display_name:p.name+(p.model?' · '+p.model:'')})),'id','display_name')+'</select></div><div><label class="label" for="compatAccessory">الإكسسوار</label><select class="field" id="compatAccessory" required><option value="">اختر الإكسسوار</option>'+options(accessories.map(p=>({...p,display_name:p.name+(p.model?' · '+p.model:'')})),'id','display_name')+'</select></div><div class="full"><button class="btn" type="submit">ربط</button><span id="compatMessage" role="status" aria-live="polite"></span></div></form>'+
       '<div class="table-tools"><input class="field" id="compatibilitySearch" type="search" placeholder="ابحث باسم الهاتف أو الإكسسوار..." aria-label="البحث في علاقات التوافق"><span class="muted" id="compatibilityCount"></span></div>'+
       '<div class="table-scroll"><table class="admin-data-table"><thead><tr><th>اسم الجهاز</th><th>اسم الإكسسوار المرتبط به</th><th>الإجراء</th></tr></thead><tbody id="compatibilityTableBody"></tbody></table></div>'); 
     renderCompatibilityTable();
     $('compatibilitySearch').addEventListener('input',renderCompatibilityTable);
-    target.innerHTML+=shell('المنتجات الحالية','ابحث في الكتالوج، غيّر الحالة، وافتح تفاصيل النسخ عند الحاجة.',
+    target.insertAdjacentHTML('beforeend',shell('المنتجات الحالية','ابحث في الكتالوج، غيّر الحالة، وافتح تفاصيل النسخ عند الحاجة.',
       tableToolsMarkup('adminProductsTools','ابحث باسم المنتج أو الموديل أو العلامة...')+
       (products.data.length?'<div class="table-scroll"><table class="admin-data-table"><thead><tr><th>المنتج</th><th>القسم والعلامة</th><th>المتغيرات</th><th>الحالة</th></tr></thead><tbody>'+products.data.map(p=>{
         const productVariantsRows=variants.data.filter(v=>v.product_id===p.id);
@@ -1400,11 +1400,11 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       const result=await supabase.from('categories').insert({name_ar:name,parent_id:$('ncParent').value?Number($('ncParent').value):null,sort_order:Number($('ncSort').value||0),slug:'category-'+Date.now()});
       $('ncMessage').innerHTML=note(result.error?.message||'تمت إضافة القسم.',''+(result.error?'error':'ok'));if(!result.error)renderTab('categories','تم حفظ التغييرات على الأقسام والعلامات التجارية.');
     });
-    target.innerHTML+=shell('الأقسام الحالية','',
+    target.insertAdjacentHTML('beforeend',shell('الأقسام الحالية','',
       tableToolsMarkup('adminCategoriesTools','ابحث باسم القسم...')+
       (cats.data.length?'<div class="table-scroll"><table class="admin-data-table"><thead><tr><th>اسم القسم</th><th>المعرّف</th><th>القسم الأب</th><th>الترتيب</th></tr></thead><tbody>'+cats.data.map(item=>'<tr data-page-row data-search="'+esc(item.name_ar.toLowerCase())+'"><td><strong>'+esc(item.name_ar)+'</strong></td><td>'+item.id+'</td><td>'+esc(cats.data.find(parent=>String(parent.id)===String(item.parent_id))?.name_ar||'قسم رئيسي')+'</td><td>'+item.sort_order+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">لا توجد أقسام.</div>'));
     bindTableTools(target,'adminCategoriesTools');
-    target.innerHTML+=shell('إضافة علامة تجارية','',
+    target.insertAdjacentHTML('beforeend',shell('إضافة علامة تجارية','',
       '<form id="newBrand" class="formgrid">'+field('اسم العلامة التجارية','nbName','text','','required')+'<div class="full"><button class="btn">إضافة العلامة</button><span id="nbMessage"></span></div></form>');
     $('newBrand').addEventListener('submit',async event=>{
       event.preventDefault();const name=$('nbName').value.trim();
@@ -1412,7 +1412,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       const result=await supabase.from('brands').insert({name,slug});
       $('nbMessage').innerHTML=note(result.error?.message||'تمت إضافة العلامة التجارية.',''+(result.error?'error':'ok'));if(!result.error)renderTab('categories','تم حفظ التغييرات على الأقسام والعلامات التجارية.');
     });
-    target.innerHTML+=shell('العلامات التجارية','',tableToolsMarkup('adminBrandsTools','ابحث باسم العلامة التجارية...')+(brands.data.length?'<div class="table-scroll"><table class="admin-data-table"><thead><tr><th>العلامة التجارية</th><th>المعرّف النصي</th></tr></thead><tbody>'+brands.data.map(item=>'<tr data-page-row data-search="'+esc(item.name.toLowerCase())+'"><td><strong>'+esc(item.name)+'</strong></td><td>'+esc(item.slug)+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">لا توجد علامات تجارية.</div>'));
+    target.insertAdjacentHTML('beforeend',shell('العلامات التجارية','',tableToolsMarkup('adminBrandsTools','ابحث باسم العلامة التجارية...')+(brands.data.length?'<div class="table-scroll"><table class="admin-data-table"><thead><tr><th>العلامة التجارية</th><th>المعرّف النصي</th></tr></thead><tbody>'+brands.data.map(item=>'<tr data-page-row data-search="'+esc(item.name.toLowerCase())+'"><td><strong>'+esc(item.name)+'</strong></td><td>'+esc(item.slug)+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">لا توجد علامات تجارية.</div>'));
     bindTableTools(target,'adminBrandsTools');
   }
 
