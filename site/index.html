@@ -158,6 +158,35 @@
 @media(max-width:650px){.shop-pagination{gap:7px}.shop-pagination #adminShopPageInfo{margin-inline:0;flex:1}.shop-pagination .btn{padding:8px 10px;font-size:11px}}
 
 
+/* Focused search state: keep the search field, remove homepage clutter */
+#homeView.search-active .hero-storefront{min-height:0;margin:0 0 18px;padding:14px 18px;border-radius:15px;background:#fff;color:var(--ink);box-shadow:0 4px 18px rgba(16,43,70,.06);border:1px solid var(--line)}
+#homeView.search-active .hero-storefront .hero-copy{display:block}
+#homeView.search-active .hero-kicker,
+#homeView.search-active .hero-storefront h1,
+#homeView.search-active .hero-intro,
+#homeView.search-active .hero-actions,
+#homeView.search-active .hero-status,
+#homeView.search-active .location-bar,
+#homeView.search-active .sectionhead:not(#productResults .sectionhead),
+#homeView.search-active #categories,
+#homeView.search-active #homepageHighlights,
+#homeView.search-active #categorySections,
+#homeView.search-active #shopsSection,
+#homeView.search-active #shopSortMessage,
+#homeView.search-active #shops{display:none!important}
+#homeView.search-active .hero-storefront .searchrow{max-width:none;margin:0;padding:0;background:transparent;box-shadow:none}
+#homeView.search-active .hero-storefront .searchrow .field{min-height:46px;background:#f7f9fb;border:1px solid #e3e9ee}
+#homeView.search-active .hero-storefront .searchrow .btn{min-height:44px}
+#homeView.search-active #productResults{display:block!important;margin-top:0}
+#homeView.search-active #productResults .sectionhead{margin:8px 0 14px;padding:0 2px}
+@media(max-width:650px){
+ #homeView.search-active .hero-storefront{padding:10px;margin-bottom:14px;border-radius:13px}
+ #homeView.search-active .hero-storefront .searchrow{gap:7px}
+ #homeView.search-active .hero-storefront .searchrow .field{min-width:0;flex:1}
+ #homeView.search-active .hero-storefront .searchrow .btn{flex:0 0 auto;padding-inline:14px}
+ #homeView.search-active #productResults .sectionhead{align-items:center}
+}
+
 /* Modern storefront and navigation */
 .site-header{position:sticky;top:0;z-index:30;background:rgba(12,37,61,.96);backdrop-filter:blur(14px);box-shadow:0 8px 28px #071b2b22}
 .site-header .topin{min-height:76px}
@@ -962,6 +991,7 @@ function show(view){['homeView','shopsView','operatorsView','productDetailView',
 const dashboard = initDashboard({supabase,getSession:()=>session,getProfile:()=>profile,refreshUser,show});
 function nav(){ $('nav').innerHTML = session ? '<button class="btn light" id="accountBtn">حسابي / لوحة التحكم</button>' : '<button class="btn light" id="loginBtn">تسجيل الدخول</button><button class="btn" id="signupBtn">إنشاء حساب</button>'; $('loginBtn')?.addEventListener('click',()=>navigate('/login')); $('signupBtn')?.addEventListener('click',()=>navigate('/register')); $('accountBtn')?.addEventListener('click',()=>navigate('/dashboard')); }
 async function loadHome(){
+ $('homeView').classList.remove('search-active');
  if(!nearbyLocation&&profile?.preferred_latitude!=null&&profile?.preferred_longitude!=null)nearbyLocation={lat:Number(profile.preferred_latitude),lng:Number(profile.preferred_longitude),label:profile.preferred_location_label||'موقعي المحفوظ',source:profile.preferred_location_source||'manual'};
  syncLocationSummary();
  const [c,p,s,rate,highlights] = await Promise.all([
@@ -1670,6 +1700,7 @@ async function doSearch(page=1){
  page=Number.isInteger(page)&&page>0?page:1;
  const term=$('searchInput').value.trim();
  if(!term){await loadHome();return;}
+ $('homeView').classList.add('search-active');
  const safe=term.replace(/[%,()]/g,' ').trim(),pageSize=12,from=(page-1)*pageSize;
  $('categorySections').classList.add('hidden');$('productResults').classList.remove('hidden');$('productsHeading').textContent='نتائج البحث عن «'+term+'»';$('products').innerHTML='<div class="empty">جارٍ البحث في الكتالوج…</div>';
  const brandResult=await supabase.from('brands').select('id').ilike('name','%'+safe+'%').limit(100);
