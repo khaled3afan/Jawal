@@ -632,10 +632,16 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
     });
     productResults.innerHTML='<div class="muted">ابدأ بكتابة اسم المنتج أو الموديل.</div>';
     function refreshVariantOptions(){
+      if(!productSelect.value){
+        variantSelect.innerHTML='<option value="">اختر المنتج أولاً</option>';
+        variantSelect.required=false;variantSelect.disabled=true;
+        variantHint.textContent='اختر منتجاً من نتائج البحث لعرض نسخه المتاحة.';
+        return;
+      }
       const rows=variantsFor(productSelect.value);
       variantSelect.innerHTML=rows.length?'<option value="">اختر النسخة المطلوبة</option>'+rows.map(v=>'<option value="'+v.id+'">'+esc(variantLabel(v))+'</option>').join(''):'<option value="">عرض عام — لا توجد نسخ معرفة</option>';
       variantSelect.required=false;
-      variantSelect.disabled=!productSelect.value||!rows.length;
+      variantSelect.disabled=!rows.length;
       variantHint.textContent=rows.length?'هذا المنتج له '+rows.length+' نسخة. اختر النسخة المطابقة للسعر والمخزون.':'لا توجد نسخ معرفة لهذا المنتج؛ سيحفظ العرض على المنتج العام.';
     }
     productSelect.addEventListener('change',refreshVariantOptions);
