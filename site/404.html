@@ -10,9 +10,11 @@
 <p>جارٍ فتح الصفحة المطلوبة…</p>
 <script>
 (function(){
+  var base=location.hostname.endsWith('github.io')?'/Jawal':'';
   var path=location.pathname;
-  var base=path.indexOf('/Jawal/')===0?'/Jawal':'';
-  var route=path.slice(base.length)+location.search+location.hash;
+  if(base&&(path===base||path===base+'/'))path='/';
+  else if(base&&path.indexOf(base+'/')===0)path=path.slice(base.length);
+  var route=path+location.search+location.hash;
   location.replace(base+'/?p='+encodeURIComponent(route));
 })();
 </script>
