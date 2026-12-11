@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+<defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0b2034"/><stop offset=".58" stop-color="#123e5d"/><stop offset="1" stop-color="#1769aa"/></linearGradient>
+ <linearGradient id="flagShade" x1="0" y1="0" x2="1" y2=".2"><stop stop-color="#fff" stop-opacity=".08"/><stop offset=".45" stop-color="#000" stop-opacity=".12"/><stop offset="1" stop-color="#fff" stop-opacity=".1"/></linearGradient>
+ <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%"><feGaussianBlur in="SourceAlpha" stdDeviation="18"/><feOffset dy="16"/><feComponentTransfer><feFuncA type="linear" slope=".3"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+ <clipPath id="flagClip"><path d="M92 190 Q250 150 440 185 Q525 200 570 175 L570 430 Q370 395 92 445Z"/></clipPath>
+</defs>
+<rect width="1200" height="630" fill="url(#bg)"/>
+<circle cx="130" cy="75" r="260" fill="#fff" opacity=".035"/><circle cx="1060" cy="590" r="310" fill="#fff" opacity=".04"/>
+<path d="M65 168 Q270 110 470 155 Q535 170 600 142 L600 452 Q340 412 65 475Z" fill="#071827" opacity=".35" filter="url(#shadow)"/>
+<g clip-path="url(#flagClip)">
+ <rect x="70" y="150" width="520" height="105" fill="#007a3d"/>
+ <rect x="70" y="255" width="520" height="105" fill="#fff"/>
+ <rect x="70" y="360" width="520" height="105" fill="#000"/>
+ <path d="M70 150 Q250 120 590 160 L590 465 Q310 410 70 465Z" fill="url(#flagShade)"/>
+ <g fill="#ce1126">
+  <path d="M225 278l7 18 19 1-15 12 5 19-16-11-16 11 5-19-15-12 19-1z"/>
+  <path d="M345 278l7 18 19 1-15 12 5 19-16-11-16 11 5-19-15-12 19-1z"/>
+  <path d="M465 278l7 18 19 1-15 12 5 19-16-11-16 11 5-19-15-12 19-1z"/>
+ </g>
+</g>
+<path d="M92 190 Q250 150 440 185 Q525 200 570 175 L570 430 Q370 395 92 445Z" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="2"/>
+<rect x="690" y="135" width="370" height="52" rx="26" fill="#fff" opacity=".1" stroke="#fff" stroke-opacity=".2"/>
+<text x="1025" y="170" text-anchor="end" font-size="25" fill="#dceefa" font-family="Arial,sans-serif">السوق السوري للهواتف</text>
+<text x="1065" y="292" text-anchor="end" font-size="86" font-weight="700" fill="#fff" font-family="Arial,sans-serif">جوال سوريا</text>
+<rect x="850" y="321" width="215" height="7" rx="4" fill="#65c79b"/>
+<text x="1065" y="398" text-anchor="end" font-size="36" font-weight="700" fill="#e7f3fa" font-family="Arial,sans-serif">هواتف وإكسسوارات ومتاجر</text>
+<text x="1065" y="453" text-anchor="end" font-size="28" fill="#dcebf6" font-family="Arial,sans-serif">اكتشف المنتجات وقارن الأسعار</text>
+<text x="1065" y="548" text-anchor="end" font-size="25" fill="#b9dcef" font-family="Arial,sans-serif">www.icotl.com</text>
+</svg>
