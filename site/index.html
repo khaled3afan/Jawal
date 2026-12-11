@@ -1079,7 +1079,7 @@ async function renderHomepageHighlights(rows){
  const offers=enriched.filter(p=>p.is_offer&&Number(p.offers_count||0)>0).sort((a,b)=>a.offer_order-b.offer_order);
  const sections=[];
  if(featured.length){
-  sections.push('<section class="homepage-highlight-block"><div class="homepage-highlight-heading"><div><span class="section-eyebrow">اختيارات فريق جوال سوريا</span><h2>منتجات بارزة</h2><p class="muted">منتجات اخترنا إبرازها لك من الكتالوج.</p></div></div><div class="grid">'+featured.map(p=>productCard({...p,homepage_badge:'اختيار الإدارة',homepage_badge_kind:'featured'})).join('')+'</div></section>');
+  sections.push('<section class="homepage-highlight-block"><div class="homepage-highlight-heading"><div><span class="section-eyebrow">اختيارات فريق جوال سوريا</span><h2>منتجات بارزة</h2><p class="muted">منتجات اخترنا إبرازها من بين المنتجات المتاحة لدى المتاجر.</p></div></div><div class="grid">'+featured.map(p=>productCard({...p,homepage_badge:'اختيار الإدارة',homepage_badge_kind:'featured'})).join('')+'</div></section>');
  }
  if(offers.length){
   sections.push('<section class="homepage-highlight-block homepage-offers-block"><div class="homepage-highlight-heading"><div><span class="section-eyebrow">أسعار متاحة لدى المتاجر النشطة</span><h2>عروض المتاجر</h2><p class="muted">منتجات لها أسعار منشورة حالياً من متاجر باشتراكات فعّالة.</p></div></div><div class="grid">'+offers.map(p=>productCard({...p,homepage_badge:p.offer_badge,homepage_badge_kind:'offer'})).join('')+'</div></section>');
@@ -1136,7 +1136,16 @@ function renderProducts(rows){
 }
 async function openCategoryPage(slug){
  clearListingPagination();
- const group=categoryGroups().find(g=>g.slug===slug);if(!group){navigate('/',true);return;}
+ let group=categoryGroups().find(g=>g.slug===slug);
+ if(group&&homeVisibleCategorySlugs&&!homeVisibleCategorySlugs.has(group.slug))group=null;
+ if(!group){
+  const category=categories.find(item=>item.slug===slug);
+  if(category&&(!homeVisibleCategoryIds||homeVisibleCategoryIds.has(Number(category.id)))){
+   const parent=categories.find(item=>Number(item.id)===Number(category.parent_id));
+   group={rootId:Number(parent?.id||category.id),slug:category.slug,title:category.name_ar,ids:[Number(category.id)],icon:({chargers:'🔌',headphones:'🎧',cases:'🛡️','screen-protectors':'🛡️',cables:'🔗','power-banks':'🔋','smart-watches':'⌚',storage:'💾',holders:'🧲'}[category.slug]||'🛍️')};
+  }
+ }
+ if(!group){navigate('/',true);return;}
  show('homeView');$('categorySections').classList.add('hidden');$('productResults').classList.remove('hidden');
  const params=new URLSearchParams(location.search),page=Math.max(1,Number(params.get('page')||1)),term=(params.get('q')||'').trim(),pageSize=12;
  $('productsHeading').textContent=group.title;$('products').innerHTML='<div class="empty">جارٍ تحميل المنتجات…</div>';
