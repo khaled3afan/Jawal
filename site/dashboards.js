@@ -923,7 +923,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
         const productVariantsRows=variants.data.filter(v=>v.product_id===p.id);
         const productImageRows=(productImages.data||[]).filter(x=>x.product_id===p.id);
         const productSpecs=p.specs&&typeof p.specs==='object'?p.specs:{};
-        const specText=Object.entries(productSpecs).filter(([key])=>!['is_demo','demo_purpose'].includes(key)).map(([key,value])=>key+': '+(typeof value==='object'?JSON.stringify(value):String(value))).join('\\n');
+        const specText=Object.entries(productSpecs).filter(([key])=>!['is_demo','demo_purpose'].includes(key)).map(([key,value])=>key+': '+(typeof value==='object'?JSON.stringify(value):String(value))).join('\n');
         const specCount=Object.keys(productSpecs).filter(key=>!['is_demo','demo_purpose'].includes(key)).length;
         const specEditor='<details class="product-specs-admin"><summary>'+specCount+' مواصفة · تعديل</summary><form class="product-specs-edit" data-product="'+p.id+'"><textarea class="field" name="specs" rows="5" maxlength="6000" placeholder="الشاشة: 6.7 بوصة AMOLED&#10;المعالج: Snapdragon 8 Gen 3">'+esc(specText)+'</textarea><small class="muted">سطر لكل مواصفة. احذف السطر لإزالة المواصفة.</small><button class="btn ghost" type="submit">حفظ المواصفات</button><span class="muted" role="status"></span></form></details>';
         const galleryAdmin='<details class="product-gallery-admin"><summary>'+productImageRows.length+' صور إضافية · إدارة المعرض</summary><div class="variant-list"><input class="field product-gallery-files" data-product="'+p.id+'" type="file" accept="image/jpeg,image/png,image/webp" multiple><button type="button" class="btn ghost upload-product-gallery" data-product="'+p.id+'">رفع الصور المختارة</button><div class="product-gallery-admin-list">'+(productImageRows.map(img=>'<div class="product-gallery-admin-item"><img src="'+esc(img.image_url)+'" alt="'+esc(img.alt_text||p.name)+'"><span>'+esc(img.alt_text||'صورة إضافية')+'</span><button type="button" class="btn danger remove-product-image" data-image="'+img.id+'" data-path="'+esc(img.storage_path||'')+'">حذف</button></div>').join('')||'<small class="muted">لا توجد صور إضافية بعد.</small>')+'</div></div></details>';
@@ -932,7 +932,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
     bindTableTools(target,'adminProductsTools');
     const parseSpecs=raw=>{
       const parsed={};
-      const lines=String(raw||'').split(/\\r?\\n/);
+      const lines=String(raw||'').split(/\r?\n/);
       if(lines.length>30)throw new Error('الحد الأقصى 30 مواصفة للمنتج.');
       lines.forEach((line,index)=>{
         const value=line.trim();if(!value)return;
