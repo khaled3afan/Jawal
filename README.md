@@ -11,7 +11,7 @@
 - بيانات الكتالوج والمتاجر الحالية تجريبية، ولا تمثل أسعار السوق أو عروضاً تجارية مؤكدة.
 
 روابط:
-- الموقع: https://khaled3afan.github.io/Jawal/
+- الموقع: https://www.icotl.com/
 - المستودع: https://github.com/khaled3afan/Jawal
 - حالة المشروع: [PROJECT_STATUS.md](PROJECT_STATUS.md)
 - خارطة الطريق: [docs/ROADMAP.md](docs/ROADMAP.md)
