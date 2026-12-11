@@ -1215,10 +1215,11 @@ async function productDetail(id){
  let p=products.find(x=>String(x.id)===String(id))||allProducts.find(x=>String(x.id)===String(id));
  if(!p){content.innerHTML='<div class="empty">لم يتم العثور على المنتج.</div>';return;}
  if(p.brand_id==null){const meta=await supabase.from('products').select('brand_id').eq('id',id).maybeSingle();if(!meta.error&&meta.data)p={...p,...meta.data};}
- const [variantResult,categoryResult,imageResult]=await Promise.all([
+ const [variantResult,categoryResult,imageResult,specsResult]=await Promise.all([
   supabase.from('product_variants').select('id,label,storage_gb,ram_gb,color').eq('product_id',id).order('label'),
   p.categories?Promise.resolve({data:p.categories}):supabase.from('categories').select('id,name_ar,parent_id,slug').eq('id',p.category_id).maybeSingle(),
-  supabase.from('product_images').select('id,image_url,alt_text,sort_order').eq('product_id',id).order('sort_order').order('created_at')
+  supabase.from('product_images').select('id,image_url,alt_text,sort_order').eq('product_id',id).order('sort_order').order('created_at'),
+  supabase.from('products').select('specs').eq('id',id).maybeSingle()
  ]);
  const variants=variantResult.data||[];
  const variantLabel=v=>[v.label,v.storage_gb?v.storage_gb+'GB':'',v.ram_gb?'RAM '+v.ram_gb+'GB':'',v.color||''].filter(Boolean).join(' · ')||'نسخة عامة';
@@ -1249,6 +1250,8 @@ async function productDetail(id){
  if(p.brands?.name)specs.push(['الشركة',p.brands.name]);
  if(p.model)specs.push(['الموديل',p.model]);
  if(category?.name_ar||p.categories?.name_ar)specs.push(['القسم',category?.name_ar||p.categories?.name_ar]);
+ const technicalSpecs=specsResult.data?.specs&&typeof specsResult.data.specs==='object'?specsResult.data.specs:{};
+ Object.entries(technicalSpecs).filter(([key,value])=>!['is_demo','demo_purpose'].includes(key)&&value!=null&&String(value).trim()!=='').forEach(([key,value])=>specs.push([key,typeof value==='object'?JSON.stringify(value):String(value)]));
  const gallery=(imageResult.data||[]).filter(x=>x.image_url),galleryImages=[...(p.image_url?[{image_url:p.image_url,alt_text:p.name}]:[]),...gallery],firstImage=galleryImages[0]?.image_url||null;
  const image=firstImage?'<img id="productGalleryMain" class="product-detail-image" src="'+esc(firstImage)+'" alt="'+esc(galleryImages[0]?.alt_text||p.name)+'" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'grid\'"><div class="product-detail-image-fallback" style="display:none">📱<span>لا توجد صورة متاحة</span></div>':'<div class="product-detail-image-fallback">📱<span>لا توجد صورة متاحة</span></div>';
  const galleryHtml=galleryImages.length>1?'<div class="product-gallery-thumbs" aria-label="صور المنتج">'+galleryImages.map((img,i)=>'<button type="button" class="product-gallery-thumb '+(i===0?'active':'')+'" data-gallery-index="'+i+'" aria-label="عرض الصورة '+(i+1)+'"><img src="'+esc(img.image_url)+'" alt="'+esc(img.alt_text||p.name)+'" loading="lazy"></button>').join('')+'</div>':'';
