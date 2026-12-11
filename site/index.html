@@ -1146,7 +1146,7 @@ async function openCategoryPage(slug){
   }
  }
  if(!group){navigate('/',true);return;}
- show('homeView');$('categorySections').classList.add('hidden');$('productResults').classList.remove('hidden');
+ show('homeView');$('homeView').classList.add('search-active');$('categorySections').classList.add('hidden');$('productResults').classList.remove('hidden');
  const params=new URLSearchParams(location.search),page=Math.max(1,Number(params.get('page')||1)),term=(params.get('q')||'').trim(),pageSize=12;
  $('productsHeading').textContent=group.title;$('products').innerHTML='<div class="empty">جارٍ تحميل المنتجات…</div>';
  const from=(page-1)*pageSize;
