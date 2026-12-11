@@ -957,13 +957,18 @@ body{min-width:0}
 <div class="authswitch"><button class="tab active" id="authLoginTab">دخول</button><button class="tab" id="authSignupTab">حساب جديد</button></div>
 <form id="authForm" class="formgrid">
 <div class="full hidden" id="nameWrap"><label class="label">الاسم الكامل</label><input class="field" id="authName" autocomplete="name"></div>
-<div class="full"><label class="label">البريد الإلكتروني</label><input class="field" id="authEmail" type="email" required autocomplete="email"></div>
-<div class="full"><label class="label">كلمة المرور</label><input class="field" id="authPassword" type="password" required minlength="6" autocomplete="current-password"></div>
+<div class="full" id="authEmailWrap"><label class="label">البريد الإلكتروني</label><input class="field" id="authEmail" type="email" required autocomplete="email"></div>
+<div class="full" id="authPasswordWrap"><label class="label" id="authPasswordLabel">كلمة المرور</label><input class="field" id="authPassword" type="password" required minlength="6" autocomplete="current-password"></div>
+<div class="full hidden" id="authConfirmWrap"><label class="label">تأكيد كلمة المرور الجديدة</label><input class="field" id="authConfirmPassword" type="password" minlength="8" autocomplete="new-password"></div>
 <div class="full hidden" id="phoneWrap"><label class="label">رقم الهاتف (اختياري)</label><input class="field" id="authPhone" type="tel"></div>
 <div class="full hidden" id="roleWrap"><label class="label">نوع التسجيل</label><select class="field" id="authRole"><option value="customer">مستخدم عادي</option><option value="merchant">تقديم طلب حساب تاجر (يتطلب موافقة الإدارة)</option></select></div>
 <div class="full hidden" id="merchantShopNameWrap"><label class="label">اسم المتجر المقترح</label><input class="field" id="authShopName" maxlength="120" placeholder="مثلاً: متجر الجوالات"></div>
 <div class="full hidden" id="currencyWrap"><label class="label">عملة عرض الأسعار</label><select class="field" id="authCurrency"><option value="USD">الدولار الأمريكي</option><option value="SYP">الليرة السورية</option></select></div>
 <div class="full"><button class="btn" id="authSubmit" type="submit" style="width:100%">تسجيل الدخول</button></div>
+<div class="full" style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap">
+<button type="button" class="btn ghost" id="authForgotBtn" style="padding:6px 10px">نسيت كلمة المرور؟</button>
+<button type="button" class="btn ghost hidden" id="authBackBtn" style="padding:6px 10px">العودة إلى تسجيل الدخول</button>
+</div>
 <div class="full" id="authMessage"></div>
 </form></div></section>
 </main>
@@ -1575,8 +1580,26 @@ async function loadOperatorsPage(){
 
 $('backFromOperatorsBtn')?.addEventListener('click',()=>navigate('/'));
 function updateMerchantSignupFields(){const visible=authMode==='signup'&&$('authRole').value==='merchant';$('merchantShopNameWrap').classList.toggle('hidden',!visible);$('authShopName').required=visible;$('authPhone').required=visible;}
-function openAuth(mode){authMode=mode;show('authView');$('authTitle').textContent=mode==='login'?'تسجيل الدخول':'إنشاء حساب جديد';$('authLoginTab').classList.toggle('active',mode==='login');$('authSignupTab').classList.toggle('active',mode==='signup');['nameWrap','phoneWrap','roleWrap','currencyWrap'].forEach(id=>$(id).classList.toggle('hidden',mode==='login'));$('authSubmit').textContent=mode==='login'?'تسجيل الدخول':'إنشاء الحساب';$('authMessage').innerHTML='';updateMerchantSignupFields();}
+function openAuth(mode){
+ authMode=mode;show('authView');
+ const login=mode==='login',signup=mode==='signup',forgot=mode==='forgot',reset=mode==='reset';
+ $('authTitle').textContent=login?'تسجيل الدخول':signup?'إنشاء حساب جديد':forgot?'استعادة كلمة المرور':'تعيين كلمة مرور جديدة';
+ $('authLoginTab').classList.toggle('active',login);$('authSignupTab').classList.toggle('active',signup);
+ document.querySelector('.authswitch').classList.toggle('hidden',forgot||reset);
+ ['nameWrap','phoneWrap','roleWrap','currencyWrap'].forEach(id=>$(id).classList.toggle('hidden',!signup));
+ $('authEmailWrap').classList.toggle('hidden',reset);$('authEmail').required=!reset;
+ $('authPasswordWrap').classList.toggle('hidden',forgot);$('authPassword').required=!forgot;$('authPassword').minLength=reset?8:6;
+ $('authPasswordLabel').textContent=reset?'كلمة المرور الجديدة':'كلمة المرور';
+ $('authPassword').autocomplete=reset?'new-password':'current-password';
+ $('authConfirmWrap').classList.toggle('hidden',!reset);$('authConfirmPassword').required=reset;
+ $('authForgotBtn').classList.toggle('hidden',!login);$('authBackBtn').classList.toggle('hidden',!(forgot||reset));
+ $('authSubmit').textContent=login?'تسجيل الدخول':signup?'إنشاء الحساب':forgot?'إرسال رابط الاستعادة':'حفظ كلمة المرور الجديدة';
+ $('authMessage').innerHTML='';$('authPassword').value='';$('authConfirmPassword').value='';
+ updateMerchantSignupFields();
+}
 $('authRole').addEventListener('change',updateMerchantSignupFields);
+$('authForgotBtn').addEventListener('click',()=>openAuth('forgot'));
+$('authBackBtn').addEventListener('click',()=>openAuth('login'));
 $('loginBtn')?.addEventListener('click',()=>navigate('/login'));$('signupBtn')?.addEventListener('click',()=>navigate('/register'));$('authLoginTab').addEventListener('click',()=>navigate('/login'));$('authSignupTab').addEventListener('click',()=>navigate('/register'));$('homeLink').addEventListener('click',e=>{e.preventDefault();navigate('/');});
  $('mobileAccountBtn')?.addEventListener('click',()=>navigate('/dashboard'));
  $('mobileBottomNav')?.querySelectorAll('[data-mobile-nav]').forEach(item=>item.addEventListener('click',()=>{
@@ -1625,7 +1648,38 @@ function showInfoPage(page){
 }
 
 
-$('authForm').addEventListener('submit',async e=>{e.preventDefault();const btn=$('authSubmit');btn.disabled=true;btn.textContent='يرجى الانتظار…';$('authMessage').innerHTML='';try{let result;if(authMode==='login'){result=await supabase.auth.signInWithPassword({email:$('authEmail').value.trim(),password:$('authPassword').value});}else{const wantsMerchant=$('authRole').value==='merchant';if(wantsMerchant&&(!$('authShopName').value.trim()||!$('authPhone').value.trim()))throw new Error('أدخل اسم المتجر ورقم الهاتف لإرسال طلب حساب التاجر.');result=await supabase.auth.signUp({email:$('authEmail').value.trim(),password:$('authPassword').value,options:{emailRedirectTo:new URL(routeUrl('/'),location.origin).href,data:{display_name:$('authName').value.trim(),phone:$('authPhone').value.trim(),request_merchant:wantsMerchant,requested_shop_name:wantsMerchant?$('authShopName').value.trim():null,preferred_currency:$('authCurrency').value}}});}if(result.error)throw result.error;if(authMode==='signup'&&!result.data.session){$('authMessage').innerHTML=notice($('authRole').value==='merchant'?'تم إنشاء الحساب وإرسال طلب التاجر للمراجعة. تحقق من بريدك الإلكتروني لتأكيد التسجيل، وستبقى صلاحياتك كمستخدم حتى موافقة الإدارة.':'تم إنشاء الحساب. تحقق من بريدك الإلكتروني لتأكيد التسجيل، ثم سجّل الدخول.','ok');}else{session=result.data.session;await refreshUser();if(session){const destination=pendingRoute||'/dashboard';pendingRoute=null;navigate(destination,true);}else{show('homeView');nav();}}}catch(err){$('authMessage').innerHTML=notice(err.message||'تعذر إتمام العملية','error');}finally{btn.disabled=false;btn.textContent=authMode==='login'?'تسجيل الدخول':'إنشاء الحساب';}});
+$('authForm').addEventListener('submit',async e=>{
+ e.preventDefault();const btn=$('authSubmit');btn.disabled=true;btn.textContent='يرجى الانتظار…';$('authMessage').innerHTML='';
+ try{
+  const email=$('authEmail').value.trim();let result;
+  if(authMode==='forgot'){
+   result=await supabase.auth.resetPasswordForEmail(email,{redirectTo:new URL(routeUrl('/'),location.origin).href});
+   if(result.error)throw result.error;
+   $('authMessage').innerHTML=notice('إذا كان هذا البريد مرتبطاً بحساب، فسنرسل إليه رابط إعادة تعيين كلمة المرور. تحقق من صندوق الوارد والبريد غير المرغوب فيه.','ok');
+  }else if(authMode==='reset'){
+   const password=$('authPassword').value,confirm=$('authConfirmPassword').value;
+   if(password.length<8)throw new Error('يجب أن تتكون كلمة المرور من 8 أحرف على الأقل.');
+   if(password!==confirm)throw new Error('تأكيد كلمة المرور غير مطابق.');
+   result=await supabase.auth.updateUser({password});
+   if(result.error)throw result.error;
+   await supabase.auth.signOut();session=null;profile=null;nav();openAuth('login');
+   $('authMessage').innerHTML=notice('تم تعيين كلمة المرور الجديدة بنجاح. يمكنك تسجيل الدخول الآن.','ok');
+  }else if(authMode==='login'){
+   result=await supabase.auth.signInWithPassword({email,password:$('authPassword').value});
+   if(result.error)throw result.error;
+   session=result.data.session;await refreshUser();
+   if(session){const destination=pendingRoute||'/dashboard';pendingRoute=null;navigate(destination,true);}else{show('homeView');nav();}
+  }else{
+   const wantsMerchant=$('authRole').value==='merchant';
+   if(wantsMerchant&&(!$('authShopName').value.trim()||!$('authPhone').value.trim()))throw new Error('أدخل اسم المتجر ورقم الهاتف لإرسال طلب حساب التاجر.');
+   result=await supabase.auth.signUp({email,password:$('authPassword').value,options:{emailRedirectTo:new URL(routeUrl('/'),location.origin).href,data:{display_name:$('authName').value.trim(),phone:$('authPhone').value.trim(),request_merchant:wantsMerchant,requested_shop_name:wantsMerchant?$('authShopName').value.trim():null,preferred_currency:$('authCurrency').value}}});
+   if(result.error)throw result.error;
+   if(!result.data.session){$('authMessage').innerHTML=notice(wantsMerchant?'تم إنشاء الحساب وإرسال طلب التاجر للمراجعة. تحقق من بريدك الإلكتروني لتأكيد التسجيل، وستبقى صلاحياتك كمستخدم حتى موافقة الإدارة.':'تم إنشاء الحساب. تحقق من بريدك الإلكتروني لتأكيد التسجيل، ثم سجّل الدخول.','ok');}
+   else{session=result.data.session;await refreshUser();if(session){const destination=pendingRoute||'/dashboard';pendingRoute=null;navigate(destination,true);}else{show('homeView');nav();}}
+  }
+ }catch(err){$('authMessage').innerHTML=notice(err.message||'تعذر إتمام العملية','error');}
+ finally{btn.disabled=false;if(authMode==='login')btn.textContent='تسجيل الدخول';else if(authMode==='signup')btn.textContent='إنشاء الحساب';else if(authMode==='forgot')btn.textContent='إرسال رابط الاستعادة';else if(authMode==='reset')btn.textContent='حفظ كلمة المرور الجديدة';}
+});
 async function refreshUser(){const {data:{session:s}}=await supabase.auth.getSession();session=s;if(!session){profile=null;return;}const r=await supabase.from('profiles').select('*').eq('id',session.user.id).maybeSingle();profile=r.data||{id:session.user.id,display_name:session.user.email};if(profile?.preferred_latitude!=null&&profile?.preferred_longitude!=null){nearbyLocation={lat:Number(profile.preferred_latitude),lng:Number(profile.preferred_longitude),label:profile.preferred_location_label||'موقعي المحفوظ',source:profile.preferred_location_source||'saved'};}}
 function openAccount(){if(!session){pendingRoute='/dashboard';openAuth('login');return;}if(dashboard){dashboard.open();return;}show('accountView');}
 $('logoutBtn').addEventListener('click',async()=>{await supabase.auth.signOut();session=null;profile=null;nav();navigate('/');});
@@ -1749,7 +1803,7 @@ async function doSearch(page=1){
  $('products').insertAdjacentHTML('afterend',listingPaginationHtml(page,pages,total));
  bindProductCards($('products'));bindListingPagination($('productResults'),next=>doSearch(next));
 }
-supabase.auth.onAuthStateChange((_event,s)=>{session=s;nav();});
+supabase.auth.onAuthStateChange((event,s)=>{session=s;nav();if(event==='PASSWORD_RECOVERY')openAuth('reset');});
 let pendingRoute=null;
 function routePath(){let path=decodeURIComponent(location.pathname);if(APP_BASE&&path.startsWith(APP_BASE))path=path.slice(APP_BASE.length);path=path.replace(/\/+$/,'');return path||'/';}
 function routeUrl(path){return (APP_BASE||'')+(path.startsWith('/')?path:'/'+path);}
