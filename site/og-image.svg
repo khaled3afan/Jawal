@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+<defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#102b46"/><stop offset="1" stop-color="#1769aa"/></linearGradient>
+ <linearGradient id="screen" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f8fcff"/><stop offset="1" stop-color="#dcecf6"/></linearGradient>
+</defs>
+<rect width="1200" height="630" fill="url(#bg)"/>
+<circle cx="1110" cy="60" r="260" fill="#fff" opacity=".06"/><circle cx="860" cy="620" r="230" fill="#fff" opacity=".05"/>
+<rect x="135" y="78" width="350" height="474" rx="48" fill="#f5faff" stroke="#b9d7e9" stroke-width="7"/>
+<rect x="158" y="117" width="304" height="393" rx="28" fill="url(#screen)"/>
+<rect x="270" y="93" width="80" height="9" rx="5" fill="#8199aa"/>
+<rect x="182" y="145" width="256" height="72" rx="17" fill="#102b46"/>
+<rect x="201" y="163" width="43" height="37" rx="9" fill="#fff"/>
+<text x="222" y="191" text-anchor="middle" font-size="25" font-weight="700" fill="#102b46" font-family="Arial,sans-serif">ج</text>
+<g fill="#fff">
+ <rect x="185" y="240" width="116" height="111" rx="14"/><rect x="319" y="240" width="116" height="111" rx="14"/>
+ <rect x="185" y="370" width="116" height="111" rx="14"/><rect x="319" y="370" width="116" height="111" rx="14"/>
+</g>
+<g stroke-width="10" stroke-linecap="round">
+ <rect x="224" y="255" width="39" height="65" rx="8" fill="#e9f5fb" stroke="#1769aa"/>
+ <rect x="358" y="255" width="39" height="65" rx="8" fill="#e9f5fb" stroke="#16845b"/>
+ <rect x="224" y="385" width="39" height="65" rx="8" fill="#e9f5fb" stroke="#16845b"/>
+ <rect x="358" y="385" width="39" height="65" rx="8" fill="#e9f5fb" stroke="#1769aa"/>
+</g>
+<rect x="262" y="526" width="96" height="8" rx="4" fill="#8199aa"/>
+<rect x="685" y="113" width="390" height="52" rx="26" fill="#fff" opacity=".12" stroke="#fff" stroke-opacity=".3"/>
+<text x="1040" y="148" text-anchor="end" font-size="27" fill="#dceefa" font-family="Arial,sans-serif">السوق السوري للهواتف</text>
+<text x="1080" y="276" text-anchor="end" font-size="82" font-weight="700" fill="#fff" font-family="Arial,sans-serif">جوال سوريا</text>
+<rect x="825" y="302" width="255" height="8" rx="4" fill="#67c4eb"/>
+<text x="1080" y="380" text-anchor="end" font-size="39" font-weight="700" fill="#e7f3fa" font-family="Arial,sans-serif">سوق الهواتف والمتاجر السورية</text>
+<text x="1080" y="444" text-anchor="end" font-size="29" fill="#dcebf6" font-family="Arial,sans-serif">اكتشف الهواتف والإكسسوارات</text>
+<text x="1080" y="490" text-anchor="end" font-size="29" fill="#dcebf6" font-family="Arial,sans-serif">وقارن عروض المتاجر قبل أن تقرر</text>
+<text x="1080" y="568" text-anchor="end" font-size="25" fill="#b9dcef" font-family="Arial,sans-serif">www.icotl.com</text>
+</svg>
