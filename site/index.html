@@ -1261,12 +1261,13 @@ async function productDetail(id){
  show('productDetailView');
  let p=products.find(x=>String(x.id)===String(id))||allProducts.find(x=>String(x.id)===String(id));
  if(!p){content.innerHTML='<div class="empty">لم يتم العثور على المنتج.</div>';return;}
- if(p.brand_id==null){const meta=await supabase.from('products').select('brand_id').eq('id',id).maybeSingle();if(!meta.error&&meta.data)p={...p,...meta.data};}
+ const productMetaResult=await supabase.from('products').select('brand_id,description,specs').eq('id',id).maybeSingle();
+ if(!productMetaResult.error&&productMetaResult.data)p={...p,...productMetaResult.data};
  const [variantResult,categoryResult,imageResult,specsResult]=await Promise.all([
   supabase.from('product_variants').select('id,label,storage_gb,ram_gb,color').eq('product_id',id).order('label'),
   p.categories?Promise.resolve({data:p.categories}):supabase.from('categories').select('id,name_ar,parent_id,slug').eq('id',p.category_id).maybeSingle(),
   supabase.from('product_images').select('id,image_url,alt_text,sort_order').eq('product_id',id).order('sort_order').order('created_at'),
-  supabase.from('products').select('specs').eq('id',id).maybeSingle()
+  Promise.resolve({data:{specs:p.specs||{}},error:null})
  ]);
  const variants=variantResult.data||[];
  const variantLabel=v=>[v.label,v.storage_gb?v.storage_gb+'GB':'',v.ram_gb?'RAM '+v.ram_gb+'GB':'',v.color||''].filter(Boolean).join(' · ')||'نسخة عامة';
@@ -1315,7 +1316,7 @@ async function productDetail(id){
  '<div id="offerSummary" class="offer-summary" aria-live="polite"></div>'+
  '<div id="nearbyOffersMessage" class="muted" role="status" aria-live="polite">جارٍ تحميل عروض المتاجر…</div><div id="nearbyOffersResults" class="offer-results"></div></section>'+
  compatibilityHtml+
- '<section class="detail-section"><div class="sectionhead"><div><h2>معلومات المنتج</h2><div class="muted">تفاصيل الكتالوج</div></div></div><p class="product-long-description">'+esc(p.description||'لا توجد معلومات إضافية مسجلة لهذا المنتج.')+'</p></section>'+
+ '<section class="detail-section"><div class="sectionhead"><div><h2>معلومات المنتج</h2><div class="muted">تفاصيل الكتالوج</div></div></div>'+(Object.entries(technicalSpecs).filter(([key,value])=>!['is_demo','demo_purpose'].includes(key)&&value!=null&&String(value).trim()!=='').length?'<div class="product-spec-grid">'+Object.entries(technicalSpecs).filter(([key,value])=>!['is_demo','demo_purpose'].includes(key)&&value!=null&&String(value).trim()!=='').map(([key,value])=>'<div class="product-spec"><small>'+esc(key)+'</small><strong>'+esc(typeof value==='object'?JSON.stringify(value):String(value))+'</strong></div>').join('')+'</div>':'<p class="product-long-description">لا توجد معلومات إضافية مسجلة لهذا المنتج.</p>')+'</section>'+
  '<p class="muted product-currency-note">'+(profile?.preferred_currency==='SYP'?(usdSypRate>0?'الأسعار معروضة بالليرة السورية وفق سعر الصرف الإداري المعتمد.':'لا يوجد سعر صرف إداري فعّال؛ الأسعار بالدولار الأمريكي.'):'الأسعار معروضة بالدولار الأمريكي.')+'</p>';
  bindProductCards(content);
  $('backFromProductBtn').onclick=()=>history.length>1?history.back():navigate('/');
