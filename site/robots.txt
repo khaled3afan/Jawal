@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+Disallow: /?p=
+Sitemap: https://www.icotl.com/sitemap.xml
