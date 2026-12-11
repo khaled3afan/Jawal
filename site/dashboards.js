@@ -193,10 +193,16 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
   }
 
   async function customerOrders(target) {
-    const result=await query(supabase.from('orders').select('id,order_code,status,customer_name,customer_phone,customer_note,merchant_note,total_usd,created_at,updated_at,shop_id,shops(name,address,city,area),order_items(id,product_id,product_name,variant_label,quantity,unit_price_usd,line_total_usd)').eq('buyer_id',session().user.id).order('created_at',{ascending:false}).limit(100));
+    const result=await query(supabase.from('orders').select('id,order_code,status,customer_name,customer_phone,customer_note,merchant_note,total_usd,created_at,updated_at,status_updated_at,shop_id,shops(name,address,city,area),order_items(id,product_id,product_name,variant_label,quantity,unit_price_usd,line_total_usd)').eq('buyer_id',session().user.id).order('created_at',{ascending:false}).limit(100));
     const orders=result.data||[],ids=orders.map(x=>x.id);
     const reviewResult=ids.length?await query(supabase.from('product_shop_reviews').select('order_id,order_item_id,product_id,rating').in('order_id',ids)):{data:[]};
     const reviewRows=reviewResult.data||[];
+    const orderProgressHtml=order=>{
+      const steps=[['pending','تم إرسال الطلب'],['accepted','قبله المتجر'],['preparing','قيد التجهيز'],['ready','جاهز للاستلام'],['completed','مكتمل']];
+      if(['rejected','cancelled'].includes(order.status))return '<div class="order-progress"><span class="order-progress-step done">'+orderStatusText(order.status)+'</span></div>';
+      const current=steps.findIndex(step=>step[0]===order.status);
+      return '<div class="order-progress">'+steps.map((step,index)=>'<span class="order-progress-step '+(index<=current?'done':'')+'">'+(index<=current?'✓ ':'')+step[1]+'</span>').join('')+'</div><div class="order-update-time">آخر تحديث للحالة: '+new Date(order.status_updated_at||order.updated_at||order.created_at).toLocaleString('ar-SY')+'</div>';
+    };
     const ratingOptions='<option value="">التقييم</option><option value="5">★★★★★ ممتاز</option><option value="4">★★★★ جيد جداً</option><option value="3">★★★ جيد</option><option value="2">★★ مقبول</option><option value="1">★ ضعيف</option>';
     const reviewForm=(order,item,kind)=>{
       const existing=reviewRows.find(r=>r.order_id===order.id&&(kind==='shop'?r.product_id===null&&r.order_item_id===null:r.order_item_id===item.id));
@@ -207,7 +213,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
     const cards=orders.map(order=>{
       const items=(order.order_items||[]).map(item=>'<div class="muted">'+esc(item.product_name)+(item.variant_label?' · '+esc(item.variant_label):'')+' — '+Number(item.quantity)+' × '+money(item.unit_price_usd)+'</div>').join('');
       const reviewPanel=order.status==='completed'?'<div class="purchase-reviews"><strong>شارك تجربتك — التقييم متاح بعد اكتمال الطلب</strong>'+reviewForm(order,null,'shop')+(order.order_items||[]).filter(item=>item.product_id).map(item=>reviewForm(order,item,'product')).join('')+'</div>':'';
-      return '<article class="dash-row" style="align-items:flex-start"><div style="flex:1;min-width:0"><strong>'+esc(order.order_code)+' · '+esc(order.shops?.name||'متجر')+'</strong><div class="muted">'+dateText(order.created_at)+' · '+esc(order.shops?.address||[order.shops?.city,order.shops?.area].filter(Boolean).join('، ')||'')+'</div>'+items+'<p>الإجمالي المسجل: <strong>'+money(order.total_usd)+'</strong></p>'+(order.customer_note?'<p class="muted">ملاحظتك: '+esc(order.customer_note)+'</p>':'')+(order.merchant_note?'<p class="muted">رد المتجر: '+esc(order.merchant_note)+'</p>':'')+(order.status==='pending'?'<button class="btn danger" data-cancel-order="'+order.id+'">إلغاء الطلب</button>':'')+reviewPanel+'</div><span class="tag">'+orderStatusText(order.status)+'</span></article>';
+      return '<article class="dash-row" style="align-items:flex-start"><div style="flex:1;min-width:0"><strong>'+esc(order.order_code)+' · '+esc(order.shops?.name||'متجر')+'</strong><div class="muted">'+dateText(order.created_at)+' · '+esc(order.shops?.address||[order.shops?.city,order.shops?.area].filter(Boolean).join('، ')||'')+'</div>'+orderProgressHtml(order)+items+'<p>الإجمالي المسجل: <strong>'+money(order.total_usd)+'</strong></p>'+(order.customer_note?'<p class="muted">ملاحظتك: '+esc(order.customer_note)+'</p>':'')+(order.merchant_note?'<p class="muted">رد المتجر: '+esc(order.merchant_note)+'</p>':'')+(order.status==='pending'?'<button class="btn danger" data-cancel-order="'+order.id+'">إلغاء الطلب</button>':'')+reviewPanel+'</div><span class="tag">'+orderStatusText(order.status)+'</span></article>';
     }).join('');
     target.innerHTML=shell('طلباتي من المتاجر','تظهر هنا الطلبات التي أرسلتها إلى المتاجر وحالتها الحالية.',
       cards?'<div class="dash-list">'+cards+'</div>':'<div class="empty">لم ترسل أي طلب إلى متجر حتى الآن. افتح تفاصيل منتج ثم اختر «اطلب من المتجر».</div>');
@@ -294,7 +300,13 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
   }
 
   async function merchantOrders(target) {
-    const result=await query(supabase.from('orders').select('id,order_code,status,customer_name,customer_phone,customer_note,merchant_note,total_usd,created_at,shops(name),order_items(product_name,variant_label,quantity,unit_price_usd,line_total_usd)').eq('seller_id',session().user.id).order('created_at',{ascending:false}).limit(100));
+    const result=await query(supabase.from('orders').select('id,order_code,status,customer_name,customer_phone,customer_note,merchant_note,total_usd,created_at,status_updated_at,shops(name),order_items(product_name,variant_label,quantity,unit_price_usd,line_total_usd)').eq('seller_id',session().user.id).order('created_at',{ascending:false}).limit(100));
+    const orderProgressHtml=order=>{
+      const steps=[['pending','تم إرسال الطلب'],['accepted','تم القبول'],['preparing','قيد التجهيز'],['ready','جاهز للاستلام'],['completed','مكتمل']];
+      if(['rejected','cancelled'].includes(order.status))return '<div class="order-progress"><span class="order-progress-step done">'+orderStatusText(order.status)+'</span></div>';
+      const current=steps.findIndex(step=>step[0]===order.status);
+      return '<div class="order-progress">'+steps.map((step,index)=>'<span class="order-progress-step '+(index<=current?'done':'')+'">'+(index<=current?'✓ ':'')+step[1]+'</span>').join('')+'</div><div class="order-update-time">آخر تحديث: '+new Date(order.status_updated_at||order.created_at).toLocaleString('ar-SY')+'</div>';
+    };
     const cards=result.data.map(order=>{
       const items=(order.order_items||[]).map(item=>'<div class="muted">'+esc(item.product_name)+(item.variant_label?' · '+esc(item.variant_label):'')+' — '+Number(item.quantity)+' × '+money(item.unit_price_usd)+'</div>').join('');
       const actions=order.status==='pending'
@@ -303,7 +315,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
         : order.status==='preparing' ? '<button class="btn" data-order-status="ready" data-order-id="'+order.id+'">جاهز للاستلام</button>'
         : order.status==='ready' ? '<button class="btn" data-order-status="completed" data-order-id="'+order.id+'">إتمام الطلب</button>' : '';
       const merchantNoteField=actions?'<label class="label" for="merchant-note-'+order.id+'">تحديث للعميل (اختياري)</label><textarea class="field" id="merchant-note-'+order.id+'" data-merchant-note="'+order.id+'" rows="2" maxlength="1000" placeholder="اكتب توضيحاً عن التوفر أو موعد التجهيز أو الاستلام"></textarea><small class="muted">إضافة ملاحظة جديدة تستبدل الملاحظة السابقة.</small>':'';
-      return '<article class="dash-row" style="align-items:flex-start"><div style="flex:1;min-width:0"><strong>'+esc(order.order_code)+' · '+esc(order.shops?.name||'متجرك')+'</strong><div class="muted">'+dateText(order.created_at)+'</div><p>العميل: '+esc(order.customer_name)+' · <a href="tel:'+esc(order.customer_phone)+'">'+esc(order.customer_phone)+'</a></p>'+items+'<p>الإجمالي: <strong>'+money(order.total_usd)+'</strong></p>'+(order.customer_note?'<p class="muted">ملاحظة العميل: '+esc(order.customer_note)+'</p>':'')+(order.merchant_note?'<p class="muted">ملاحظتك السابقة: '+esc(order.merchant_note)+'</p>':'')+merchantNoteField+'<div class="dash-actions">'+actions+'</div></div><span class="tag">'+orderStatusText(order.status)+'</span></article>';
+      return '<article class="dash-row" style="align-items:flex-start"><div style="flex:1;min-width:0"><strong>'+esc(order.order_code)+' · '+esc(order.shops?.name||'متجرك')+'</strong><div class="muted">'+dateText(order.created_at)+'</div>'+orderProgressHtml(order)+'<p>العميل: '+esc(order.customer_name)+' · <a href="tel:'+esc(order.customer_phone)+'">'+esc(order.customer_phone)+'</a></p>'+items+'<p>الإجمالي: <strong>'+money(order.total_usd)+'</strong></p>'+(order.customer_note?'<p class="muted">ملاحظة العميل: '+esc(order.customer_note)+'</p>':'')+(order.merchant_note?'<p class="muted">ملاحظتك السابقة: '+esc(order.merchant_note)+'</p>':'')+merchantNoteField+'<div class="dash-actions">'+actions+'</div></div><span class="tag">'+orderStatusText(order.status)+'</span></article>';
     }).join('');
     target.innerHTML=shell('طلبات العملاء','حدّث حالة الطلب بالتتابع حتى يعرف العميل ما يجري. التواصل والاستلام يتمان خارج الموقع.',
       cards?'<div class="dash-list">'+cards+'</div>':'<div class="empty">لا توجد طلبات عملاء حتى الآن.</div>');
