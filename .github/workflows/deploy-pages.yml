@@ -53,10 +53,10 @@ jobs:
           <body>
           <script>
           (function () {
-            var base = '/Jawal';
+            var base = location.hostname.endsWith('github.io') ? '/Jawal' : '';
             var path = location.pathname;
-            if (path === base || path === base + '/') path = '/';
-            else if (path.indexOf(base + '/') === 0) path = path.slice(base.length);
+            if (base && (path === base || path === base + '/')) path = '/';
+            else if (base && path.indexOf(base + '/') === 0) path = path.slice(base.length);
             location.replace(base + '/?p=' + encodeURIComponent(path + location.search) + location.hash);
           })();
           </script>
