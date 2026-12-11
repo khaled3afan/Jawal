@@ -56,6 +56,7 @@
 ### قراءات مباشرة عبر RLS
 
 - `categories`, `brands`, `products`, `product_variants`, `accessory_compatibility`
+- `products.specs` حقل JSONB للمواصفات الفنية على شكل كائن مفتاح/قيمة؛ القيم المعروضة نصوص، ولا ينبغي افتراض أن كل منتج يملك مواصفات مكتملة.
 - `product_images`
 - `mobile_operators`, `operator_services`
 - `product_shop_reviews` للتقييمات المنشورة
