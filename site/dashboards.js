@@ -849,7 +849,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
     const [cats,brands,products,compatibility]=await Promise.all([
       query(supabase.from('categories').select('id,parent_id,name_ar,slug').order('sort_order')),
       query(supabase.from('brands').select('id,name').order('name')),
-      query(supabase.from('products').select('id,name,model,status,created_at,category_id,categories(name_ar),brands(name)').order('created_at',{ascending:false}).limit(500)),
+      query(supabase.from('products').select('id,name,model,status,created_at,category_id,specs,categories(name_ar),brands(name)').order('created_at',{ascending:false}).limit(500)),
       query(supabase.from('accessory_compatibility').select('accessory_id,phone_id'))
     ]);
     const variants=products.data.length
@@ -875,6 +875,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       '<div class="full"><label class="label" for="apImageFile">الصورة الرئيسية (JPG / PNG / WebP، حتى 5MB)</label><input class="field" id="apImageFile" type="file" accept="image/jpeg,image/png,image/webp"></div>'+
       '<div class="full"><label class="label" for="apGalleryFiles">صور إضافية للمعرض (يمكن اختيار عدة صور، كل صورة حتى 5MB)</label><input class="field" id="apGalleryFiles" type="file" accept="image/jpeg,image/png,image/webp" multiple></div>'+
       '<div class="full"><label class="label">الوصف</label><textarea class="field" id="apDescription" rows="2"></textarea></div>'+
+      '<div class="full"><label class="label" for="apSpecs">المواصفات الفنية (كل سطر: الخاصية: القيمة)</label><textarea class="field" id="apSpecs" rows="5" placeholder="الشاشة: 6.7 بوصة AMOLED&#10;المعالج: Snapdragon 8 Gen 3&#10;البطارية: 5000 mAh"></textarea><small class="muted">أدخل المواصفات المتوفرة لديك فقط، ولا تضع قيماً تخمينية.</small></div>'+
       '<div class="full"><button class="btn">إضافة المنتج واعتماده</button><span id="apMessage"></span></div></form>');
     const rootFor=product=>{const c=(cats.data||[]).find(x=>String(x.id)===String(product.category_id));return c?.parent_id?(cats.data||[]).find(x=>String(x.id)===String(c.parent_id)):c;};
     const phones=products.data.filter(p=>rootFor(p)?.slug==='phones');
@@ -918,13 +919,48 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
     $('compatibilitySearch').addEventListener('input',renderCompatibilityTable);
     target.insertAdjacentHTML('beforeend',shell('المنتجات الحالية','ابحث في الكتالوج، غيّر الحالة، وافتح تفاصيل النسخ عند الحاجة.',
       tableToolsMarkup('adminProductsTools','ابحث باسم المنتج أو الموديل أو العلامة...')+
-      (products.data.length?'<div class="table-scroll"><table class="admin-data-table"><thead><tr><th>المنتج</th><th>القسم والعلامة</th><th>المتغيرات</th><th>الحالة</th></tr></thead><tbody>'+products.data.map(p=>{
+      (products.data.length?'<div class="table-scroll"><table class="admin-data-table"><thead><tr><th>المنتج</th><th>القسم والعلامة</th><th>المواصفات</th><th>المتغيرات</th><th>الحالة</th></tr></thead><tbody>'+products.data.map(p=>{
         const productVariantsRows=variants.data.filter(v=>v.product_id===p.id);
         const productImageRows=(productImages.data||[]).filter(x=>x.product_id===p.id);
+        const productSpecs=p.specs&&typeof p.specs==='object'?p.specs:{};
+        const specText=Object.entries(productSpecs).filter(([key])=>!['is_demo','demo_purpose'].includes(key)).map(([key,value])=>key+': '+(typeof value==='object'?JSON.stringify(value):String(value))).join('\\n');
+        const specCount=Object.keys(productSpecs).filter(key=>!['is_demo','demo_purpose'].includes(key)).length;
+        const specEditor='<details class="product-specs-admin"><summary>'+specCount+' مواصفة · تعديل</summary><form class="product-specs-edit" data-product="'+p.id+'"><textarea class="field" name="specs" rows="5" maxlength="6000" placeholder="الشاشة: 6.7 بوصة AMOLED&#10;المعالج: Snapdragon 8 Gen 3">'+esc(specText)+'</textarea><small class="muted">سطر لكل مواصفة. احذف السطر لإزالة المواصفة.</small><button class="btn ghost" type="submit">حفظ المواصفات</button><span class="muted" role="status"></span></form></details>';
         const galleryAdmin='<details class="product-gallery-admin"><summary>'+productImageRows.length+' صور إضافية · إدارة المعرض</summary><div class="variant-list"><input class="field product-gallery-files" data-product="'+p.id+'" type="file" accept="image/jpeg,image/png,image/webp" multiple><button type="button" class="btn ghost upload-product-gallery" data-product="'+p.id+'">رفع الصور المختارة</button><div class="product-gallery-admin-list">'+(productImageRows.map(img=>'<div class="product-gallery-admin-item"><img src="'+esc(img.image_url)+'" alt="'+esc(img.alt_text||p.name)+'"><span>'+esc(img.alt_text||'صورة إضافية')+'</span><button type="button" class="btn danger remove-product-image" data-image="'+img.id+'" data-path="'+esc(img.storage_path||'')+'">حذف</button></div>').join('')||'<small class="muted">لا توجد صور إضافية بعد.</small>')+'</div></div></details>';
-        return '<tr data-page-row data-search="'+esc([p.name,p.model,p.categories?.name_ar,p.brands?.name].filter(Boolean).join(' ').toLowerCase())+'"><td><strong>'+esc(p.name)+'</strong><div class="muted">'+esc(p.model||'—')+'</div></td><td>'+esc(p.categories?.name_ar||'—')+'<div class="muted">'+esc(p.brands?.name||'')+'</div></td><td><details><summary>'+productVariantsRows.length+' نسخة · إدارة النسخ</summary><div class="variant-list">'+(variantCards(p.id)||'<div class="muted">لا توجد متغيرات مسجلة.</div>')+'<form class="variant-new" data-product="'+p.id+'"><div class="variant-fields"><input class="field" name="label" aria-label="اسم النسخة الجديدة" placeholder="مثلاً: 8GB / 128GB" required maxlength="120"><input class="field" name="storage_gb" type="number" min="1" step="1" placeholder="التخزين GB"><input class="field" name="ram_gb" type="number" min="1" step="1" placeholder="RAM GB"><input class="field" name="color" placeholder="اللون"><button class="btn">إضافة متغير</button></div></form></div></details>'+galleryAdmin+'</td><td><select class="field product-status" data-product="'+p.id+'" style="min-width:115px"><option value="approved" '+(p.status==='approved'?'selected':'')+'>معتمد</option><option value="pending" '+(p.status==='pending'?'selected':'')+'>معلق</option><option value="rejected" '+(p.status==='rejected'?'selected':'')+'>مرفوض</option></select></td></tr>';
+        return '<tr data-page-row data-search="'+esc([p.name,p.model,p.categories?.name_ar,p.brands?.name,Object.keys(productSpecs).join(' ')].filter(Boolean).join(' ').toLowerCase())+'"><td><strong>'+esc(p.name)+'</strong><div class="muted">'+esc(p.model||'—')+'</div></td><td>'+esc(p.categories?.name_ar||'—')+'<div class="muted">'+esc(p.brands?.name||'')+'</div></td><td>'+specEditor+'</td><td><details><summary>'+productVariantsRows.length+' نسخة · إدارة النسخ</summary><div class="variant-list">'+(variantCards(p.id)||'<div class="muted">لا توجد متغيرات مسجلة.</div>')+'<form class="variant-new" data-product="'+p.id+'"><div class="variant-fields"><input class="field" name="label" aria-label="اسم النسخة الجديدة" placeholder="مثلاً: 8GB / 128GB" required maxlength="120"><input class="field" name="storage_gb" type="number" min="1" step="1" placeholder="التخزين GB"><input class="field" name="ram_gb" type="number" min="1" step="1" placeholder="RAM GB"><input class="field" name="color" placeholder="اللون"><button class="btn">إضافة متغير</button></div></form></div></details>'+galleryAdmin+'</td><td><select class="field product-status" data-product="'+p.id+'" style="min-width:115px"><option value="approved" '+(p.status==='approved'?'selected':'')+'>معتمد</option><option value="pending" '+(p.status==='pending'?'selected':'')+'>معلق</option><option value="rejected" '+(p.status==='rejected'?'selected':'')+'>مرفوض</option></select></td></tr>';
       }).join('')+'</tbody></table></div>':'<div class="empty">الكتالوج فارغ.</div>')));
     bindTableTools(target,'adminProductsTools');
+    const parseSpecs=raw=>{
+      const parsed={};
+      const lines=String(raw||'').split(/\\r?\\n/);
+      if(lines.length>30)throw new Error('الحد الأقصى 30 مواصفة للمنتج.');
+      lines.forEach((line,index)=>{
+        const value=line.trim();if(!value)return;
+        const separator=value.indexOf(':');
+        if(separator<1)throw new Error('السطر '+(index+1)+' يجب أن يكون بصيغة الخاصية: القيمة.');
+        const key=value.slice(0,separator).trim(),specValue=value.slice(separator+1).trim();
+        if(!key||!specValue)throw new Error('أكمل اسم المواصفة وقيمتها في السطر '+(index+1)+'.');
+        if(key.length>60||specValue.length>240)throw new Error('اسم أو قيمة المواصفة أطول من الحد المسموح.');
+        if(Object.prototype.hasOwnProperty.call(parsed,key))throw new Error('المواصفة «'+key+'» مكررة.');
+        parsed[key]=specValue;
+      });
+      return parsed;
+    };
+    target.querySelectorAll('.product-specs-edit').forEach(form=>form.addEventListener('submit',async event=>{
+      event.preventDefault();
+      const button=form.querySelector('button[type="submit"]'),message=form.querySelector('[role="status"]');
+      const product=products.data.find(item=>item.id===form.dataset.product);
+      if(!product){message.textContent='تعذر العثور على المنتج.';return;}
+      let parsed;
+      try{parsed=parseSpecs(form.elements.specs.value);}catch(error){message.textContent=error.message;return;}
+      const metadata=Object.fromEntries(Object.entries(product.specs||{}).filter(([key])=>['is_demo','demo_purpose'].includes(key)));
+      button.disabled=true;message.textContent='جارٍ حفظ المواصفات…';
+      const saved=await supabase.from('products').update({specs:{...metadata,...parsed}}).eq('id',product.id);
+      if(saved.error){message.textContent=saved.error.message;button.disabled=false;return;}
+      product.specs={...metadata,...parsed};
+      form.querySelector('summary').textContent=Object.keys(parsed).length+' مواصفة · تعديل';
+      message.textContent='تم حفظ المواصفات.';button.disabled=false;
+    }));
     const optimizeProductImage=async file=>{
       if(!['image/jpeg','image/png','image/webp'].includes(file.type))throw new Error('الصورة يجب أن تكون JPG أو PNG أو WebP.');
       if(file.size>20*1024*1024)throw new Error('حجم الصورة الأصلية يتجاوز 20MB.');
@@ -981,6 +1017,8 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
     $('adminProductForm').addEventListener('submit',async event=>{
       event.preventDefault();const button=event.submitter;button.disabled=true;
       const name=$('apName').value.trim(),model=$('apModel').value.trim(),file=$('apImageFile').files[0],galleryFiles=$('apGalleryFiles').files;
+      let productSpecs;
+      try{productSpecs=parseSpecs($('apSpecs').value);}catch(error){$('apMessage').innerHTML=note(error.message,'error');button.disabled=false;return;}
       const duplicate=await supabase.from('products').select('id,name,model').ilike('name',name).limit(100);
       if(duplicate.error){$('apMessage').innerHTML=note(duplicate.error.message,'error');button.disabled=false;return;}
       const normalized=x=>String(x||'').trim().toLocaleLowerCase();
@@ -996,7 +1034,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
         if(uploaded.error){$('apMessage').innerHTML=note('تعذر رفع الصورة: '+uploaded.error.message,'error');button.disabled=false;return;}
         imageUrl=supabase.storage.from('product-images').getPublicUrl(uploadedPath).data.publicUrl;
       }
-      const result=await supabase.from('products').insert({name,category_id:Number($('apCategory').value),brand_id:$('apBrand').value?Number($('apBrand').value):null,model:model||null,image_url:imageUrl,description:$('apDescription').value.trim()||null,status:'approved',created_by:session().user.id}).select('id').single();
+      const result=await supabase.from('products').insert({name,category_id:Number($('apCategory').value),brand_id:$('apBrand').value?Number($('apBrand').value):null,model:model||null,image_url:imageUrl,description:$('apDescription').value.trim()||null,specs:productSpecs,status:'approved',created_by:session().user.id}).select('id').single();
       if(result.error&&uploadedPath)await supabase.storage.from('product-images').remove([uploadedPath]);
       if(!result.error&&galleryFiles.length){try{await uploadGallery(result.data.id,galleryFiles);}catch(error){$('apMessage').innerHTML=note('تم إنشاء المنتج، لكن تعذر رفع بعض صور المعرض: '+error.message,'error');button.disabled=false;renderTab('products','تم إنشاء المنتج مع ملاحظة حول الصور.');return;}}
       $('apMessage').innerHTML=note(result.error?.message||'تمت إضافة المنتج إلى الكتالوج ومعرض صوره.',''+(result.error?'error':'ok'));button.disabled=false;
