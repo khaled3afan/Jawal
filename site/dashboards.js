@@ -588,29 +588,24 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
   }
 
   async function merchantOffers(target) {
-    const [shops,products,variants,offers,rate]=await Promise.all([
+    const [shops,products,variants,offers]=await Promise.all([
       query(supabase.from('shops').select('id,name').eq('owner_id',session().user.id).order('name')),
       query(supabase.from('products').select('id,name,model').eq('status','approved').order('name').limit(500)),
       query(supabase.from('product_variants').select('id,product_id,label,storage_gb,ram_gb,color').order('label').limit(2000)),
-      query(supabase.from('shop_products').select('id,shop_id,product_id,variant_id,price,availability,condition,note,is_active,shops!inner(owner_id,name),products(name,model),product_variants(label)').eq('shops.owner_id',session().user.id).order('created_at',{ascending:false}).limit(200)),
-      query(supabase.from('exchange_rates').select('rate,source,captured_at').eq('base_currency','USD').eq('quote_currency','SYP').eq('is_active',true).eq('is_demo',false).order('captured_at',{ascending:false}).limit(1).maybeSingle())
+      query(supabase.from('shop_products').select('id,shop_id,product_id,variant_id,price,availability,condition,note,is_active,shops!inner(owner_id,name),products(name,model),product_variants(label)').eq('shops.owner_id',session().user.id).order('created_at',{ascending:false}).limit(200))
     ]);
-    const hasRealRate=Number(rate.data?.rate)>0&&!!rate.data?.source&&!!rate.data?.captured_at;
     const productVariants=variants.data||[];
     const variantsFor=productId=>productVariants.filter(v=>String(v.product_id)===String(productId));
     const variantLabel=v=>[v.label,v.storage_gb?v.storage_gb+'GB':'',v.ram_gb?'RAM '+v.ram_gb+'GB':'',v.color||''].filter(Boolean).join(' · ');
     target.innerHTML=shell('إضافة عرض جديد','اختر المنتج ثم النسخة المطابقة تماماً لما يتوفر لديك. إذا كان المنتج بلا متغيرات، يمكنك نشر عرض عام.', 
       (shops.data.length?'':'<div class="notice">أنشئ متجراً أولاً قبل إضافة العروض.</div>')+
-      '<form id="newOffer" class="formgrid"><div><label class="label">المتجر</label><select class="field" id="moShop" required>'+options(shops.data||[],'id','name')+'</select></div><div><label class="label">المنتج المعتمد</label><select class="field" id="moProduct" required><option value="">اختر المنتج</option>'+products.data.map(p=>'<option value="'+p.id+'">'+esc(p.name+' '+(p.model||''))+'</option>').join('')+'</select></div>'+
+      '<form id="newOffer" class="formgrid"><div><label class="label">المتجر</label><select class="field" id="moShop" required>'+options(shops.data||[],'id','name')+'</select></div><div class="full merchant-product-picker"><label class="label" for="moProductSearch">ابحث عن المنتج المعتمد</label><input class="field" id="moProductSearch" type="search" autocomplete="off" placeholder="اكتب اسم المنتج أو الموديل..." aria-controls="moProductResults"><input id="moProduct" type="hidden"><div id="moProductResults" class="merchant-product-results" role="listbox"></div><div id="moProductSelected" class="muted" aria-live="polite">لم يتم اختيار منتج بعد.</div></div>'+
       '<div id="moVariantWrap"><label class="label" for="moVariant">النسخة / المتغير</label><select class="field" id="moVariant"><option value="">اختر المنتج أولاً</option></select><small class="muted" id="moVariantHint">اختر المنتج لعرض نسخه المتاحة.</small></div>'+
-      '<div><label class="label" for="moPrice" id="moPriceLabel">السعر بالدولار USD</label><input class="field" id="moPrice" type="number" min="0.01" step="0.01" required></div>'+
-      '<div><label class="label" for="moCurrency">عملة إدخال السعر</label><select class="field" id="moCurrency"><option value="USD">الدولار الأمريكي USD</option><option value="SYP" '+(hasRealRate?'':'disabled')+'>الليرة السورية SYP</option></select></div>'+
+      '<div><label class="label" for="moPrice">السعر بالدولار الأمريكي USD</label><input class="field" id="moPrice" type="number" min="0.01" step="0.01" required></div>'+
       '<div><label class="label">التوفر</label><select class="field" id="moAvailability"><option value="in_stock">متوفر</option><option value="low_stock">كمية محدودة</option><option value="out_of_stock">غير متوفر</option></select></div>'+
       '<div><label class="label">حالة المنتج</label><select class="field" id="moCondition"><option value="new">جديد</option><option value="used">مستعمل</option><option value="refurbished">مجدد</option></select></div>'+
       field('ملاحظة','moNote')+'<div class="full"><button class="btn" type="submit" '+(!shops.data.length?'disabled':'')+'>حفظ العرض</button><span id="moMessage"></span></div></form>'+
-      note(hasRealRate
-        ? 'يمكن إدخال السعر بالدولار أو الليرة. التحويل إلى USD يتم داخل قاعدة البيانات باستخدام سعر الصرف الإداري المعتمد ('+Number(rate.data.rate).toLocaleString('en-US')+' ل.س لكل دولار، '+esc(rate.data.source)+').'
-        : 'السعر المخزن بالدولار حصراً. خيار إدخال الليرة معطل حتى تعتمد الإدارة سعر صرف حقيقياً غير تجريبي.',''));
+      note('أدخل السعر بالدولار الأمريكي فقط. يُحفظ السعر بالدولار، ويُحوّل تلقائياً عند عرضه للعميل الذي اختار الليرة السورية وفق سعر الصرف الإداري المعتمد.',''));
     target.insertAdjacentHTML('beforeend',shell('عروض متاجري','إدارة الأسعار والتوفر والنشر من جدول واحد، مع البحث وتقسيم النتائج إلى صفحات.',
       tableToolsMarkup('merchantOffersTools','ابحث باسم المنتج أو النسخة أو المتجر...')+
       (offers.data.length?'<div class="table-scroll"><table class="admin-data-table"><thead><tr><th>المنتج والنسخة</th><th>المتجر</th><th>السعر بالدولار</th><th>التوفر</th><th>النشر</th><th>حفظ</th></tr></thead><tbody>'+offers.data.map(item=>{
@@ -618,8 +613,24 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
         return '<tr data-page-row data-search="'+esc([item.products?.name,item.products?.model,item.shops?.name,item.product_variants?.label,item.condition].filter(Boolean).join(' ').toLowerCase())+'"><td><strong>'+esc(item.products?.name||'منتج')+' '+esc(item.products?.model||'')+'</strong><div class="muted">'+esc(item.product_variants?.label||'نسخة عامة / غير محددة')+' · '+statusText(item.condition)+'</div><form class="offer-edit" id="'+formId+'" data-offer="'+item.id+'"></form></td><td>'+esc(item.shops?.name||'')+'</td><td><input class="field" form="'+formId+'" id="op'+item.id+'" type="number" min="0.01" step="0.01" value="'+esc(item.price)+'" required style="min-width:105px"></td><td><select class="field" form="'+formId+'" id="oa'+item.id+'"><option value="in_stock" '+(item.availability==='in_stock'?'selected':'')+'>متوفر</option><option value="low_stock" '+(item.availability==='low_stock'?'selected':'')+'>كمية محدودة</option><option value="out_of_stock" '+(item.availability==='out_of_stock'?'selected':'')+'>غير متوفر</option></select></td><td><select class="field" form="'+formId+'" id="oi'+item.id+'"><option value="true" '+(item.is_active?'selected':'')+'>منشور</option><option value="false" '+(!item.is_active?'selected':'')+'>متوقف</option></select></td><td><button class="btn ghost" type="submit" form="'+formId+'">حفظ</button></td></tr>';
       }).join('')+'</tbody></table></div>':'<div class="empty">لا توجد عروض مسجلة حتى الآن.</div>')));
     bindTableTools(target,'merchantOffersTools');
-    const productSelect=$('moProduct'),variantSelect=$('moVariant'),variantHint=$('moVariantHint');
-    $('moCurrency').addEventListener('change',()=>{$('moPriceLabel').textContent=$('moCurrency').value==='SYP'?'السعر بالليرة السورية SYP':'السعر بالدولار USD';});
+    const productSelect=$('moProduct'),productSearch=$('moProductSearch'),productResults=$('moProductResults'),variantSelect=$('moVariant'),variantHint=$('moVariantHint');
+    const renderProductMatches=()=>{
+      const term=productSearch.value.trim().toLocaleLowerCase('ar');
+      productSelect.value='';
+      refreshVariantOptions();
+      if(!term){productResults.innerHTML='<div class="muted">ابدأ بكتابة اسم المنتج أو الموديل.</div>';return;}
+      const matches=products.data.filter(p=>(p.name+' '+(p.model||'')).toLocaleLowerCase('ar').includes(term)).slice(0,10);
+      productResults.innerHTML=matches.length?matches.map(p=>'<button type="button" class="merchant-product-result" role="option" data-product-id="'+p.id+'"><strong>'+esc(p.name)+'</strong><small>'+esc(p.model||'بدون موديل')+'</small></button>').join(''):'<div class="muted">لا توجد منتجات مطابقة.</div>';
+    };
+    productSearch.addEventListener('input',renderProductMatches);
+    productResults.addEventListener('click',event=>{
+      const choice=event.target.closest('[data-product-id]');if(!choice)return;
+      const product=products.data.find(p=>String(p.id)===String(choice.dataset.productId));if(!product)return;
+      productSelect.value=product.id;productSearch.value=product.name+(product.model?' · '+product.model:'');
+      productResults.innerHTML='';$('moProductSelected').textContent='المنتج المختار: '+product.name+(product.model?' · '+product.model:'');
+      refreshVariantOptions();
+    });
+    productResults.innerHTML='<div class="muted">ابدأ بكتابة اسم المنتج أو الموديل.</div>';
     function refreshVariantOptions(){
       const rows=variantsFor(productSelect.value);
       variantSelect.innerHTML=rows.length?'<option value="">اختر النسخة المطلوبة</option>'+rows.map(v=>'<option value="'+v.id+'">'+esc(variantLabel(v))+'</option>').join(''):'<option value="">عرض عام — لا توجد نسخ معرفة</option>';
@@ -636,15 +647,14 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       const selectedProduct=productSelect.value,selectedShop=$('moShop').value,rows=variantsFor(selectedProduct);
       if(!selectedShop||!selectedProduct){message.innerHTML=note('اختر المتجر والمنتج أولاً.','error');return;}
       if(rows.length&&!variantSelect.value){message.innerHTML=note('هذا المنتج له نسخ متعددة. اختر النسخة المطابقة قبل الحفظ.','error');variantSelect.focus();return;}
-      const enteredPrice=Number($('moPrice').value),enteredCurrency=$('moCurrency').value;
-      if(!Number.isFinite(enteredPrice)||enteredPrice<=0){message.innerHTML=note('أدخل سعراً أكبر من الصفر.','error');$('moPrice').focus();return;}
-      if(enteredCurrency==='SYP'&&!hasRealRate){message.innerHTML=note('لا يوجد سعر صرف حقيقي نشط. اختر الدولار أو انتظر اعتماد سعر الصرف من الإدارة.','error');return;}
+      const enteredPrice=Number($('moPrice').value);
+      if(!Number.isFinite(enteredPrice)||enteredPrice<=0){message.innerHTML=note('أدخل سعراً بالدولار أكبر من الصفر.','error');$('moPrice').focus();return;}
       const selectedVariant=variantSelect.value||null,selectedCondition=$('moCondition').value;
       const duplicate=offers.data.some(item=>item.shop_id===selectedShop&&item.product_id===selectedProduct&&(item.variant_id||null)===selectedVariant&&item.condition===selectedCondition);
       if(duplicate){message.innerHTML=note('هذا المنتج بهذه النسخة والحالة مضاف إلى المتجر بالفعل. يمكنك تعديل سعره أو توفره من قائمة عروض متاجري أدناه.','error');return;}
       button.disabled=true;button.textContent='جارٍ حفظ العرض…';message.innerHTML='';
       try {
-        const result=await supabase.from('shop_products').insert({shop_id:selectedShop,product_id:selectedProduct,variant_id:selectedVariant,price:enteredPrice,currency:'USD',entered_price:enteredPrice,entered_currency:enteredCurrency,condition:selectedCondition,availability:$('moAvailability').value,note:$('moNote').value.trim()||null,is_active:true});
+        const result=await supabase.from('shop_products').insert({shop_id:selectedShop,product_id:selectedProduct,variant_id:selectedVariant,price:enteredPrice,currency:'USD',entered_price:enteredPrice,entered_currency:'USD',condition:selectedCondition,availability:$('moAvailability').value,note:$('moNote').value.trim()||null,is_active:true});
         if(result.error)throw result.error;
         renderTab('offers','تمت إضافة المنتج إلى المتجر بنجاح.');
       } catch(error) {
@@ -901,6 +911,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
     target.innerHTML=shell('إضافة منتج إلى الكتالوج','المنتجات التي تنشئها الإدارة تعتمد مباشرة. أضف المتغيرات مثل اللون والذاكرة وسعة التخزين لتوحيد عروض التجار.',
       '<form id="adminProductForm" class="formgrid">'+field('اسم المنتج','apName','text','','required')+
       '<div><label class="label">القسم</label><select class="field" id="apCategory" required><option value="">اختر القسم</option>'+options(cats.data||[],'id','name_ar')+'</select></div>'+
+      '<div class="full" id="apPhoneVariantWrap" hidden><h4>النسخة الأولى للهاتف (إلزامية)</h4><p class="muted">يجب تعريف نسخة واحدة على الأقل للهاتف قبل اعتماده، مثل 8GB / 256GB أو اللون المتوفر.</p><div class="formgrid">'+field('اسم النسخة','apVariantLabel','text','','maxlength="120"')+field('التخزين GB','apVariantStorage','number','','min="1" step="1"')+field('RAM GB','apVariantRam','number','','min="1" step="1"')+field('اللون','apVariantColor')+'</div></div>'+
       '<div><label class="label">العلامة التجارية</label><select class="field" id="apBrand"><option value="">بدون علامة</option>'+options(brands.data||[],'id','name')+'</select></div>'+
       field('الموديل','apModel')+field('رابط صورة المنتج (اختياري)','apImage','url')+
       '<div class="full"><label class="label" for="apImageFile">الصورة الرئيسية (JPG / PNG / WebP، حتى 5MB)</label><input class="field" id="apImageFile" type="file" accept="image/jpeg,image/png,image/webp"></div>'+
@@ -909,6 +920,10 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       '<div class="full"><label class="label" for="apSpecs">المواصفات الفنية (كل سطر: الخاصية: القيمة)</label><textarea class="field" id="apSpecs" rows="5" placeholder="الشاشة: 6.7 بوصة AMOLED&#10;المعالج: Snapdragon 8 Gen 3&#10;البطارية: 5000 mAh"></textarea><small class="muted">أدخل المواصفات المتوفرة لديك فقط، ولا تضع قيماً تخمينية.</small></div>'+
       '<div class="full"><button class="btn">إضافة المنتج واعتماده</button><span id="apMessage"></span></div></form>');
     const rootFor=product=>{const c=(cats.data||[]).find(x=>String(x.id)===String(product.category_id));return c?.parent_id?(cats.data||[]).find(x=>String(x.id)===String(c.parent_id)):c;};
+    const categorySelect=$('apCategory'),phoneVariantWrap=$('apPhoneVariantWrap'),variantLabelInput=$('apVariantLabel');
+    const selectedRootCategory=()=>{const c=cats.data.find(x=>String(x.id)===String(categorySelect.value));return c?.parent_id?cats.data.find(x=>String(x.id)===String(c.parent_id)):c;};
+    const updatePhoneVariantRequirement=()=>{const required=selectedRootCategory()?.slug==='phones';phoneVariantWrap.hidden=!required;variantLabelInput.required=required;};
+    categorySelect.addEventListener('change',updatePhoneVariantRequirement);updatePhoneVariantRequirement();
     const phones=products.data.filter(p=>rootFor(p)?.slug==='phones');
     const accessories=products.data.filter(p=>rootFor(p)?.slug==='accessories');
     let relations=(compatibility.data||[]).slice().sort((a,b)=>{
@@ -1066,6 +1081,12 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       const name=$('apName').value.trim(),model=$('apModel').value.trim(),file=$('apImageFile').files[0],galleryFiles=$('apGalleryFiles').files;
       let productSpecs;
       try{productSpecs=parseSpecs($('apSpecs').value);}catch(error){$('apMessage').innerHTML=note(error.message,'error');button.disabled=false;return;}
+      const isPhone=selectedRootCategory()?.slug==='phones';
+      const variantLabel=$('apVariantLabel').value.trim();
+      if(isPhone&&!variantLabel){$('apMessage').innerHTML=note('لا يمكن اعتماد هاتف دون إضافة نسخة واحدة على الأقل وكتابة اسمها.','error');$('apVariantLabel').focus();button.disabled=false;return;}
+      const variantStorage=$('apVariantStorage').value?Number($('apVariantStorage').value):null;
+      const variantRam=$('apVariantRam').value?Number($('apVariantRam').value):null;
+      if((variantStorage!==null&&(!Number.isInteger(variantStorage)||variantStorage<=0))||(variantRam!==null&&(!Number.isInteger(variantRam)||variantRam<=0))){$('apMessage').innerHTML=note('أدخل سعة تخزين وRAM كأعداد صحيحة موجبة.','error');button.disabled=false;return;}
       const duplicate=await supabase.from('products').select('id,name,model').ilike('name',name).limit(100);
       if(duplicate.error){$('apMessage').innerHTML=note(duplicate.error.message,'error');button.disabled=false;return;}
       const normalized=x=>String(x||'').trim().toLocaleLowerCase();
@@ -1083,6 +1104,14 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       }
       const result=await supabase.from('products').insert({name,category_id:Number($('apCategory').value),brand_id:$('apBrand').value?Number($('apBrand').value):null,model:model||null,image_url:imageUrl,description:$('apDescription').value.trim()||null,specs:productSpecs,status:'approved',created_by:session().user.id}).select('id').single();
       if(result.error&&uploadedPath)await supabase.storage.from('product-images').remove([uploadedPath]);
+      if(!result.error&&isPhone){
+        const variantSaved=await supabase.from('product_variants').insert({product_id:result.data.id,label:variantLabel,storage_gb:variantStorage,ram_gb:variantRam,color:$('apVariantColor').value.trim()||null});
+        if(variantSaved.error){
+          await supabase.from('products').delete().eq('id',result.data.id);
+          if(uploadedPath)await supabase.storage.from('product-images').remove([uploadedPath]);
+          $('apMessage').innerHTML=note('تعذر حفظ النسخة الأولى؛ لم يتم اعتماد المنتج. '+variantSaved.error.message,'error');button.disabled=false;return;
+        }
+      }
       if(!result.error&&galleryFiles.length){try{await uploadGallery(result.data.id,galleryFiles);}catch(error){$('apMessage').innerHTML=note('تم إنشاء المنتج، لكن تعذر رفع بعض صور المعرض: '+error.message,'error');button.disabled=false;renderTab('products','تم إنشاء المنتج مع ملاحظة حول الصور.');return;}}
       $('apMessage').innerHTML=note(result.error?.message||'تمت إضافة المنتج إلى الكتالوج ومعرض صوره.',''+(result.error?'error':'ok'));button.disabled=false;
       if(!result.error)renderTab('products','تم حفظ التغييرات على الكتالوج والتوافق.');
