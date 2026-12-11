@@ -44,7 +44,7 @@
 - الاسم: جوال سوريا
 - Repository: https://github.com/khaled3afan/Jawal
 - الفرع الرئيسي: `main`
-- الموقع: https://khaled3afan.github.io/Jawal/
+- الموقع: https://www.icotl.com/
 - الاستضافة المعتمدة: GitHub Pages عبر GitHub Actions.
 - واجهة الويب: HTML / CSS / JavaScript Modules، وليست React أو Vite.
 - الصفحة الرئيسية: `site/index.html`
