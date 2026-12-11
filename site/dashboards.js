@@ -139,20 +139,102 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
   }
 
   async function profilePanel(target) {
-    const [govResult] = await Promise.all([query(supabase.from('governorates').select('id,name_ar').order('name_ar'))]);
+    const [govResult] = await Promise.all([
+      query(supabase.from('governorates').select('id,name_ar').order('id'))
+    ]);
     const p=profile()||{};
-    target.innerHTML=shell('الملف الشخصي','تعديل بيانات الحساب وتفضيلات عرض الأسعار',
-      '<form id="dashProfile" class="formgrid">'+field('الاسم الكامل','dpName','text',p.display_name,'required')+field('رقم الهاتف','dpPhone','tel',p.phone)+
-      '<div><label class="label">المحافظة</label><select class="field" id="dpGov"><option value="">غير محددة</option>'+options(govResult.data||[],'id','name_ar',p.governorate_id)+'</select></div>'+
+    const savedLocation=p.preferred_location_label||'لا يوجد موقع محفوظ حالياً';
+    target.innerHTML=shell('الملف الشخصي','تعديل بيانات الحساب والموقع المحفوظ وتفضيلات عرض الأسعار',
+      '<form id="dashProfile" class="formgrid">'+
+      field('الاسم الكامل','dpName','text',p.display_name,'required')+
+      field('رقم الهاتف','dpPhone','tel',p.phone)+
+      '<div class="full"><div class="dash-heading"><div><strong>موقعك المحفوظ</strong><div class="muted" id="dpLocationSummary">'+esc(savedLocation)+(p.preferred_location_source==='gps'?' · محدد عبر GPS':p.preferred_area_id?' · محدد من القوائم':'')+'</div></div><button class="btn ghost" type="button" id="dpUseGps">◎ تحديد موقعي الحالي</button></div>'+
+      '<div class="formgrid">'+
+      '<div><label class="label" for="dpGov">المحافظة</label><select class="field" id="dpGov"><option value="">اختر المحافظة</option>'+options(govResult.data||[],'id','name_ar',p.governorate_id)+'</select></div>'+
+      '<div><label class="label" for="dpDistrict">المنطقة / المدينة</label><select class="field" id="dpDistrict" disabled><option value="">اختر المنطقة/المدينة</option></select></div>'+
+      '<div><label class="label" for="dpSubdistrict">الناحية / البلدة</label><select class="field" id="dpSubdistrict" disabled><option value="">اختر الناحية/البلدة (اختياري)</option></select></div>'+
+      '</div><div class="muted" id="dpLocationMessage" role="status" style="margin-top:8px">اختر المحافظة والمنطقة، ويمكنك تحديد الناحية أو البلدة إن توفرت.</div></div>'+
       '<div><label class="label">عملة عرض الأسعار</label><select class="field" id="dpCurrency"><option value="USD" '+(p.preferred_currency!=='SYP'?'selected':'')+'>الدولار الأمريكي</option><option value="SYP" '+(p.preferred_currency==='SYP'?'selected':'')+'>الليرة السورية</option></select></div>'+
-      '<div class="full"><button class="btn">حفظ التغييرات</button><span id="dpMessage"></span></div></form>');
+      '<div class="full"><button class="btn" type="submit">حفظ التغييرات</button><span id="dpMessage" role="status" aria-live="polite"></span></div></form>');
+
+    const gov=$('dpGov'),district=$('dpDistrict'),subdistrict=$('dpSubdistrict'),locationMessage=$('dpLocationMessage');
+    async function loadDistricts(governorateId,selectedId) {
+      district.innerHTML='<option value="">اختر المنطقة/المدينة</option>';
+      subdistrict.innerHTML='<option value="">اختر الناحية/البلدة (اختياري)</option>';
+      district.disabled=!governorateId;subdistrict.disabled=true;
+      if(!governorateId)return;
+      const result=await query(supabase.from('syrian_admin_areas').select('id,name_ar').eq('governorate_id',governorateId).eq('level','district').order('name_ar'));
+      district.innerHTML+ = options(result.data||[],'id','name_ar',selectedId);
+      if(selectedId)district.value=String(selectedId);
+    }
+    async function loadSubdistricts(districtId,selectedId) {
+      subdistrict.innerHTML='<option value="">اختر الناحية/البلدة (اختياري)</option>';
+      subdistrict.disabled=!districtId;
+      if(!districtId)return;
+      const result=await query(supabase.from('syrian_admin_areas').select('id,name_ar').eq('parent_id',districtId).eq('level','subdistrict').order('name_ar'));
+      subdistrict.innerHTML+ = options(result.data||[],'id','name_ar',selectedId);
+      if(selectedId)subdistrict.value=String(selectedId);
+    }
+    if(p.governorate_id) {
+      let selectedDistrict=null,selectedSubdistrict=null;
+      if(p.preferred_area_id) {
+        const areaResult=await query(supabase.from('syrian_admin_areas').select('id,parent_id,level').eq('id',p.preferred_area_id).maybeSingle());
+        const area=areaResult.data;
+        if(area){selectedDistrict=area.level==='district'?area.id:area.parent_id;selectedSubdistrict=area.level==='subdistrict'?area.id:null;}
+      }
+      await loadDistricts(p.governorate_id,selectedDistrict);
+      if(selectedDistrict)await loadSubdistricts(selectedDistrict,selectedSubdistrict);
+    }
+    gov.addEventListener('change',async()=>{
+      try{await loadDistricts(gov.value);locationMessage.textContent=gov.value?'اختر المنطقة/المدينة ثم الناحية إن وجدت.':'لم يتم تغيير الموقع المحفوظ بعد.';}
+      catch(error){locationMessage.textContent=error.message||'تعذر تحميل المناطق.';}
+    });
+    district.addEventListener('change',async()=>{
+      try{await loadSubdistricts(district.value);locationMessage.textContent=district.value?'يمكنك اختيار ناحية أو بلدة، أو تركها فارغة.':'';}
+      catch(error){locationMessage.textContent=error.message||'تعذر تحميل النواحي.';}
+    });
+
+    $('dpUseGps').addEventListener('click',async()=>{
+      const button=$('dpUseGps');button.disabled=true;locationMessage.textContent='جارٍ تحديد موقعك الحالي…';
+      try{
+        if(!navigator.geolocation)throw new Error('المتصفح لا يدعم تحديد الموقع.');
+        const position=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,error=>{
+          const messages={1:'لم تسمح بالوصول إلى الموقع. فعّل إذن الموقع ثم أعد المحاولة.',2:'تعذر تحديد موقعك حالياً. تحقق من GPS واتصال الجهاز.',3:'استغرق تحديد الموقع وقتاً طويلاً. أعد المحاولة.'};
+          reject(new Error(messages[error.code]||'تعذر تحديد موقعك.'));
+        },{enableHighAccuracy:false,timeout:15000,maximumAge:120000}));
+        const lat=Number(position.coords.latitude),lng=Number(position.coords.longitude);
+        const saved=await supabase.from('profiles').update({
+          preferred_latitude:lat,preferred_longitude:lng,preferred_location_label:'موقعي الحالي',
+          preferred_location_source:'gps',preferred_area_id:null,governorate_id:null
+        }).eq('id',session().user.id);
+        if(saved.error)throw saved.error;
+        await refreshUser();
+        renderTab('profile','تم حفظ موقعك الحالي في الملف الشخصي.');
+      }catch(error){locationMessage.textContent=error.message||'تعذر حفظ الموقع الحالي.';button.disabled=false;}
+    });
+
     $('dashProfile').addEventListener('submit',async event=>{
       event.preventDefault();
-      const button=event.submitter; button.disabled=true;
-      const result=await supabase.from('profiles').update({display_name:$('dpName').value.trim(),phone:$('dpPhone').value.trim(),governorate_id:$('dpGov').value?Number($('dpGov').value):null,preferred_currency:$('dpCurrency').value}).eq('id',session().user.id);
-      $('dpMessage').innerHTML=note(result.error?.message||'تم حفظ بيانات الحساب.',''+(result.error?'error':'ok'));
+      const button=event.submitter;button.disabled=true;
+      const patch={display_name:$('dpName').value.trim(),phone:$('dpPhone').value.trim(),preferred_currency:$('dpCurrency').value};
+      if(gov.value){
+        if(!district.value){$('dpMessage').innerHTML=note('اختر المنطقة/المدينة لإكمال تحديد الموقع.','error');button.disabled=false;return;}
+        const areaId=subdistrict.value||district.value;
+        const areaResult=await supabase.from('syrian_admin_areas').select('id,name_ar,latitude,longitude').eq('id',areaId).single();
+        if(areaResult.error||!areaResult.data){$('dpMessage').innerHTML=note('تعذر قراءة إحداثيات المنطقة المحددة.','error');button.disabled=false;return;}
+        const govName=gov.selectedOptions[0].textContent,districtName=district.selectedOptions[0].textContent;
+        const label=[govName,districtName,subdistrict.value?subdistrict.selectedOptions[0].textContent:null].filter(Boolean).join('، ');
+        patch.governorate_id=Number(gov.value);
+        patch.preferred_area_id=areaId;
+        patch.preferred_latitude=Number(areaResult.data.latitude);
+        patch.preferred_longitude=Number(areaResult.data.longitude);
+        patch.preferred_location_label=label;
+        patch.preferred_location_source='manual';
+      }
+      const result=await supabase.from('profiles').update(patch).eq('id',session().user.id);
+      $('dpMessage').innerHTML=note(result.error?.message||'تم حفظ بيانات الحساب والموقع.',''+(result.error?'error':'ok'));
       button.disabled=false;
-      if(!result.error) await refreshUser();
+      if(!result.error)await refreshUser();
     });
   }
 
