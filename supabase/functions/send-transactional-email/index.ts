@@ -93,7 +93,7 @@ Deno.serve(async (req) => {
   if (row.attempts >= 5) return Response.json({ ok: false, exhausted: true }, { status: 409 });
 
   const { data: claimed, error: claimError } = await supabase.from("email_outbox")
-    .update({ status: "sending", attempts: row.attempts + 1, last_error: null })
+    .update({ status: "sending", attempts: row.attempts + 1, last_attempt_at: new Date().toISOString(), last_error: null })
     .eq("id", row.id)
     .eq("status", row.status)
     .select("id")
@@ -114,11 +114,11 @@ Deno.serve(async (req) => {
     });
     const result = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(result?.message || `Resend HTTP ${response.status}`);
-    await supabase.from("email_outbox").update({ status: "sent", sent_at: new Date().toISOString(), resend_id: result.id ?? null, last_error: null }).eq("id", row.id);
+    await supabase.from("email_outbox").update({ status: "sent", sent_at: new Date().toISOString(), resend_id: result.id ?? null, next_attempt_at: null, last_error: null }).eq("id", row.id);
     return Response.json({ ok: true, id: result.id });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    await supabase.from("email_outbox").update({ status: "failed", last_error: message.slice(0, 1000) }).eq("id", row.id);
+    await supabase.from("email_outbox").update({ status: "failed", next_attempt_at: new Date(Date.now() + Math.min(16, 2 ** (row.attempts + 1)) * 60_000).toISOString(), last_error: message.slice(0, 1000) }).eq("id", row.id);
     return Response.json({ error: message }, { status: 502 });
   }
 });
