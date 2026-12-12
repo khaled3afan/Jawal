@@ -89,8 +89,18 @@ Deno.serve(async (req) => {
     .eq("id", webhook.record.id).maybeSingle();
   if (readError || !row) return Response.json({ error: readError?.message ?? "Queue row not found" }, { status: 404 });
   if (row.status === "sent") return Response.json({ ok: true, duplicate: true });
+  if (row.status === "sending") return Response.json({ ok: true, processing: true }, { status: 202 });
+  if (row.attempts >= 5) return Response.json({ ok: false, exhausted: true }, { status: 409 });
 
-  await supabase.from("email_outbox").update({ status: "sending", attempts: row.attempts + 1, last_error: null }).eq("id", row.id);
+  const { data: claimed, error: claimError } = await supabase.from("email_outbox")
+    .update({ status: "sending", attempts: row.attempts + 1, last_error: null })
+    .eq("id", row.id)
+    .eq("status", row.status)
+    .select("id")
+    .maybeSingle();
+  if (claimError) return Response.json({ error: claimError.message }, { status: 500 });
+  if (!claimed) return Response.json({ ok: true, duplicate: true }, { status: 202 });
+
   try {
     const mail = renderEmail(row);
     const response = await fetch("https://api.resend.com/emails", {
