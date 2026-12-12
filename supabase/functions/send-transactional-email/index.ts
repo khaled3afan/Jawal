@@ -29,6 +29,16 @@ function shell(title: string, body: string, cta = "الانتقال إلى جو�
 
 function renderEmail(row: any) {
   const p = row.payload ?? {};
+  if (p.test_mode === true) {
+    const subject = "رسالة اختبار البريد الإلكتروني – جوال سوريا";
+    const html = shell("نجح اختبار البريد الإلكتروني", `
+      <p>مرحباً،</p>
+      <p>هذه رسالة اختبار للتأكد من أن نظام البريد الإلكتروني في <strong>جوال سوريا</strong> يعمل بشكل صحيح.</p>
+      <p style="background:#f4f8f5;padding:12px;border-radius:8px">إذا وصلتك هذه الرسالة، فهذا يعني أن الربط مع خدمة البريد يعمل.</p>
+    `);
+    const text = "هذه رسالة اختبار للتأكد من أن نظام البريد الإلكتروني في جوال سوريا يعمل بشكل صحيح.";
+    return { subject, html, text };
+  }
   if (row.event_type === "order_completed") {
     const items = Array.isArray(p.items) ? p.items : [];
     const itemsHtml = items.map((item: any) =>
