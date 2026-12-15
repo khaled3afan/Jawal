@@ -956,6 +956,14 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show,n
     notifications.forEach(item=>{if(!readMap.has(item.id))counts[item.category]=(counts[item.category]||0)+1;});
     target.innerHTML=shell('مركز الإشعارات الإدارية','إشعارات تشغيلية مشتركة بين المديرين، مع حالة قراءة مستقلة لكل مدير.',
       stats([stat(counts.general,'إشعارات عامة غير مقروءة'),stat(counts.merchant,'إشعارات التجار غير مقروءة'),stat(counts.user,'إشعارات المستخدمين غير مقروءة')])+
+            shell('إرسال إشعار للتجار أو المستخدمين','يُنشئ إشعاراً داخل حساب كل مستلم، مع عداد غير المقروء في الشريط العلوي.',
+        '<form id="adminUserNotificationForm" class="formgrid">'+
+        '<div><label class="label" for="adminUserNotificationAudience">الفئة المستهدفة</label><select class="field" id="adminUserNotificationAudience" required><option value="merchant">التجار</option><option value="customer">المستخدمون العاديون</option></select></div>'+
+        field('عنوان الإشعار','adminUserNotificationTitle','text','','maxlength="160" required')+
+        '<div class="full"><label class="label" for="adminUserNotificationBody">نص الإشعار</label><textarea class="field" id="adminUserNotificationBody" rows="3" maxlength="1000" required></textarea></div>'+
+        field('رابط داخلي اختياري','adminUserNotificationPath','text','','maxlength="500" placeholder="/dashboard"')+
+        '<div class="full"><button class="btn" type="submit">إرسال الإشعار</button><span id="adminUserNotificationMessage" role="status" aria-live="polite"></span></div></form>'+
+      
       '<div class="formgrid" style="margin:14px 0">'+
       '<div><label class="label" for="adminNotificationCategory">تصنيف الإشعارات</label><select class="field" id="adminNotificationCategory"><option value="all">جميع الإشعارات</option><option value="general">عام</option><option value="merchant">التجار</option><option value="user">المستخدمون</option></select></div>'+
       '<div><label class="label" for="adminNotificationState">حالة القراءة</label><select class="field" id="adminNotificationState"><option value="all">الكل</option><option value="unread">غير مقروءة</option><option value="read">مقروءة</option></select></div>'+
@@ -966,13 +974,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show,n
         field('عنوان الإشعار','adminGeneralTitle','text','','maxlength="160" required')+
         '<div class="full"><label class="label" for="adminGeneralBody">نص الإشعار</label><textarea class="field" id="adminGeneralBody" rows="3" maxlength="1000" required></textarea></div>'+
         '<div class="full"><button class="btn" type="submit">نشر الإشعار العام</button><span id="adminGeneralMessage" role="status" aria-live="polite"></span></div></form>')+
-      shell('إرسال إشعار للتجار أو المستخدمين','يُنشئ إشعاراً داخل حساب كل مستلم، مع عداد غير المقروء في الشريط العلوي.',
-        '<form id="adminUserNotificationForm" class="formgrid">'+
-        '<div><label class="label" for="adminUserNotificationAudience">الفئة المستهدفة</label><select class="field" id="adminUserNotificationAudience" required><option value="merchant">التجار</option><option value="customer">المستخدمون العاديون</option></select></div>'+
-        field('عنوان الإشعار','adminUserNotificationTitle','text','','maxlength="160" required')+
-        '<div class="full"><label class="label" for="adminUserNotificationBody">نص الإشعار</label><textarea class="field" id="adminUserNotificationBody" rows="3" maxlength="1000" required></textarea></div>'+
-        field('رابط داخلي اختياري','adminUserNotificationPath','text','','maxlength="500" placeholder="/dashboard"')+
-        '<div class="full"><button class="btn" type="submit">إرسال الإشعار</button><span id="adminUserNotificationMessage" role="status" aria-live="polite"></span></div></form>');
+);
     const list=$('adminNotificationsList');
     const renderList=()=>{
       const category=$('adminNotificationCategory').value;
