@@ -892,7 +892,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       stats([stat(reviews.length,'إجمالي التقييمات'),stat(reviews.filter(r=>r.moderation_status==='published').length,'منشور'),stat(reviews.filter(r=>r.moderation_status==='hidden').length,'مخفي'),stat(reports.filter(r=>r.status==='pending').length,'بلاغات تنتظر المراجعة')])+
       shell('التقييمات','يمكن إخفاء التقييم المخالف أو إعادة نشره.',tableToolsMarkup('adminReviewsTools','ابحث في التقييمات...')+
         '<div class="table-scroll"><table class="admin-data-table"><thead><tr><th>التقييم</th><th>صاحب التقييم</th><th>المتجر / المنتج</th><th>التاريخ</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody>'+
-        reviews.map(r=>{const user=profileMap.get(r.reviewer_id)||{};return '<tr data-page-row data-search="'+esc([r.comment,r.shops?.name,r.products?.name,user.display_name].join(' ').toLocaleLowerCase())+'"><td><strong>'+('★'.repeat(Number(r.rating)))+' ('+r.rating+'/5)</strong><div>'+esc(r.comment||'بدون تعليق')+'</div><div class="muted">طلب: '+esc(r.order_id)+'</div></td><td>'+esc(user.display_name||'مستخدم')+'<div class="muted">'+esc(user.phone||'')+'</div></td><td>'+esc(r.shop_name||'—')+'<div class="muted">'+esc(r.product_name||'تقييم متجر')+'</div></td><td>'+dateText(r.created_at)+'</td><td><span class="tag">'+(r.moderation_status==='hidden'?'مخفي':'منشور')+'</span>'+(r.moderation_note?'<div class="muted">'+esc(r.moderation_note)+'</div>':'')+'</td><td><button type="button" class="btn '+(r.moderation_status==='hidden'?'':'danger')+'" data-review-id="'+r.id+'" data-review-next="'+(r.moderation_status==='hidden'?'published':'hidden')+'">'+(r.moderation_status==='hidden'?'إعادة النشر':'إخفاء')+'</button></td></tr>';}).join('')+
+        reviews.map(r=>{const user=profileMap.get(r.reviewer_id)||{};return '<tr data-page-row data-search="'+esc([r.comment,r.shop_name,r.product_name,user.display_name].join(' ').toLocaleLowerCase())+'"><td><strong>'+('★'.repeat(Number(r.rating)))+' ('+r.rating+'/5)</strong><div>'+esc(r.comment||'بدون تعليق')+'</div><div class="muted">طلب: '+esc(r.order_id)+'</div></td><td>'+esc(user.display_name||'مستخدم')+'<div class="muted">'+esc(user.phone||'')+'</div></td><td>'+esc(r.shop_name||'—')+'<div class="muted">'+esc(r.product_name||'تقييم متجر')+'</div></td><td>'+dateText(r.created_at)+'</td><td><span class="tag">'+(r.moderation_status==='hidden'?'مخفي':'منشور')+'</span>'+(r.moderation_note?'<div class="muted">'+esc(r.moderation_note)+'</div>':'')+'</td><td><button type="button" class="btn '+(r.moderation_status==='hidden'?'':'danger')+'" data-review-id="'+r.id+'" data-review-next="'+(r.moderation_status==='hidden'?'published':'hidden')+'">'+(r.moderation_status==='hidden'?'إعادة النشر':'إخفاء')+'</button></td></tr>';}).join('')+
         '</tbody></table></div>')+
       shell('بلاغات التقييمات','راجع البلاغ واتخذ قراراً موثقاً. معالجة البلاغ لا تخفي التقييم تلقائياً؛ يمكن تنفيذ الإخفاء من قسم التقييمات.',tableToolsMarkup('adminReportsTools','ابحث في البلاغات...')+
         '<div class="table-scroll"><table class="admin-data-table"><thead><tr><th>البلاغ</th><th>التقييم المُبلّغ عنه</th><th>صاحب البلاغ</th><th>التاريخ</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody>'+
@@ -919,7 +919,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
   async function adminAudit(target) {
     const result=await query(supabase.from('admin_audit_logs').select('id,actor_id,action,entity_table,entity_id,old_data,new_data,created_at').order('created_at',{ascending:false}).limit(500));
     const rows=result.data||[],ids=[...new Set(rows.map(r=>r.actor_id).filter(Boolean))];
-    const profiles=ids.length?await query(supabase.from('profiles').select('id,display_name').in('id',ids)):{data:[]};
+    const profiles=ids.length?await query(supabase.rpc('admin_get_profiles_for_users',{p_user_ids:ids})):{data:[]};
     const names=new Map((profiles.data||[]).map(p=>[p.id,p.display_name]));
     target.innerHTML=shell('سجل العمليات الإدارية','سجل تلقائي للتغييرات التي ينفذها المديرون على البيانات المهمة. لا تُسجل كلمات المرور أو مفاتيح الوصول أو بيانات الاتصال الشخصية داخل تفاصيل السجل.',
       '<p class="muted">يعرض أحدث 500 عملية. لا يمكن تعديل السجل أو حذفه من لوحة الإدارة.</p>'+
@@ -1218,7 +1218,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       .select('id,user_id,requested_shop_name,contact_phone,city,address,description,status,admin_note,created_at,reviewed_at')
       .order('created_at',{ascending:false}).limit(200));
     const ids=[...new Set(applications.data.map(item=>item.user_id))];
-    const profiles=ids.length?await query(supabase.from('profiles').select('id,display_name,phone').in('id',ids)):{data:[]};
+    const profiles=ids.length?await query(supabase.rpc('admin_get_profiles_for_users',{p_user_ids:ids})):{data:[]};
     const profileMap=new Map((profiles.data||[]).map(item=>[item.id,item]));
     const statusLabel={pending:'بانتظار المراجعة',approved:'تمت الموافقة',rejected:'مرفوض'};
     const rows=applications.data.map(item=>{
