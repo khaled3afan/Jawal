@@ -1637,6 +1637,14 @@ export type Database = {
         Returns: string
       }
       admin_add_admin_by_email: { Args: { p_email: string }; Returns: string }
+      admin_get_profiles_for_users: {
+        Args: { p_user_ids: string[] }
+        Returns: {
+          display_name: string
+          id: string
+          phone: string
+        }[]
+      }
       admin_list_admins: {
         Args: Record<PropertyKey, never>
         Returns: {
