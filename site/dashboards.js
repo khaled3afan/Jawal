@@ -2267,9 +2267,3 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show,n
   async function adminProfile(target) { return profilePanel(target); }
   return {open,openNotifications:()=>open('notifications')};
 }
-
-
----
-URL: https://raw.githubusercontent.com/khaled3afan/Jawal/9d91e5b6e016f7d5acbd77f9b4f965bbfffc2b46/site/dashboards.js
-Content-Type: text/plain; charset=utf-8
----
