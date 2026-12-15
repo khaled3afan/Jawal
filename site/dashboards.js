@@ -33,7 +33,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
     activeTab = initial || tabs[0][0];
     $('accountTitle').textContent = title;
     $('accountSubtitle').textContent = subtitle;
-    const tabIcons = {overview:'📊',homepage:'⭐',rates:'💱',merchantApplications:'🧑‍💼',requests:'📨',products:'📦',shops:'🏪',payments:'💳',paymentSettings:'⚙️',categories:'🏷️',profile:'👤',operators:'📶',orders:'🧾',subscriptions:'📅',offers:'💰',merchantApplication:'🤝',users:'👥'};
+    const tabIcons = {overview:'📊',homepage:'⭐',rates:'💱',merchantApplications:'🧑‍💼',requests:'📨',products:'📦',shops:'🏪',payments:'💳',paymentSettings:'⚙️',categories:'🏷️',profile:'👤',operators:'📶',orders:'🧾',subscriptions:'📅',offers:'💰',merchantApplication:'🤝',users:'👥',allOrders:'🧾',reviews:'⭐',audit:'📋'};
     const tabsElement = $('accountTabs');
     tabsElement.className = 'tabs'+(role==='admin'?' tabs-admin':'');
     tabsElement.innerHTML = tabs.map(tab => '<button type="button" class="tab '+(tab[0]===activeTab?'active':'')+'" data-dash-tab="'+esc(tab[0])+'"><span class="tab-icon" aria-hidden="true">'+(tabIcons[tab[0]]||'📌')+'</span><span class="tab-label">'+esc(tab[1])+'</span></button>').join('');
@@ -81,7 +81,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
   const field = (label,id,type,value,extra) => '<div><label class="label" for="'+id+'">'+label+'</label><input class="field" id="'+id+'" type="'+(type||'text')+'" value="'+esc(value||'')+'" '+(extra||'')+'></div>';
   const options = (rows,idField,labelField,selected) => rows.map(row => '<option value="'+esc(row[idField])+'" '+(String(row[idField])===String(selected)?'selected':'')+'>'+esc(row[labelField])+'</option>').join('');
   const tabsFor = () => role==='admin'
-    ? [['overview','نظرة عامة'],['users','إدارة المستخدمين'],['homepage','مختارات الرئيسية'],['rates','سعر الصرف'],['merchantApplications','طلبات التجار'],['requests','طلبات المنتجات'],['products','الكتالوج'],['shops','التجار والمتاجر'],['payments','طلبات الاشتراك'],['paymentSettings','إعدادات الدفع'],['categories','الأقسام والعلامات'],['operators','شركات الاتصالات'],...(primaryAdmin?[['admins','إدارة المديرين']]:[]),['profile','ملفي']]
+    ? [['overview','نظرة عامة'],['users','إدارة المستخدمين'],['allOrders','طلبات المنصة'],['reviews','التقييمات والبلاغات'],['audit','سجل العمليات'],['homepage','مختارات الرئيسية'],['rates','سعر الصرف'],['merchantApplications','طلبات التجار'],['requests','طلبات المنتجات'],['products','الكتالوج'],['shops','التجار والمتاجر'],['payments','طلبات الاشتراك'],['paymentSettings','إعدادات الدفع'],['categories','الأقسام والعلامات'],['operators','شركات الاتصالات'],...(primaryAdmin?[['admins','إدارة المديرين']]:[]),['profile','ملفي']]
     : role==='merchant'
       ? [['overview','نظرة عامة'],['orders','طلبات العملاء'],['shops','متاجري'],['subscriptions','اشتراكاتي'],['offers','عروضي وأسعاري'],['requests','طلبات المنتجات'],['profile','ملفي']]
       : [['overview','نظرة عامة'],['orders','طلباتي من المتاجر'],['merchantApplication','طلب حساب تاجر'],['profile','ملفي']];
@@ -114,6 +114,9 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
         if (tab==='overview') return await adminOverview(target);
         if (tab==='admins' && primaryAdmin) return await adminManagers(target);
         if (tab==='users') return await adminUsers(target);
+        if (tab==='allOrders') return await adminOrders(target);
+        if (tab==='reviews') return await adminReviews(target);
+        if (tab==='audit') return await adminAudit(target);
         if (tab==='homepage') return await adminHomepageFeatures(target);
         if (tab==='rates') return await adminRates(target);
         if (tab==='merchantApplications') return await adminMerchantApplications(target);
@@ -805,6 +808,124 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
   }
 
 
+
+
+  async function adminOrders(target) {
+    const statusLabels={pending:'بانتظار رد المتجر',accepted:'مقبول',preparing:'قيد التجهيز',ready:'جاهز للاستلام',completed:'مكتمل',rejected:'مرفوض',cancelled:'ملغى'};
+    const statusKeys=['pending','accepted','preparing','ready','completed','rejected','cancelled'];
+    const summary=await Promise.all(statusKeys.map(status=>query(supabase.from('orders').select('id',{count:'exact',head:true}).eq('status',status))));
+    target.innerHTML=shell('طلبات المنصة','متابعة جميع طلبات العملاء بين المتاجر. لا يغيّر المدير حالة الطلب إلا عند الحاجة، وتبقى إدارة الطلب اليومية لدى التاجر.',
+      stats(summary.map((item,i)=>stat(item.count||0,statusLabels[statusKeys[i]])))+
+      '<form id="adminOrdersFilter" class="formgrid"><div><label class="label" for="adminOrdersSearch">بحث برقم الطلب أو اسم العميل أو هاتفه</label><input class="field" id="adminOrdersSearch" type="search" placeholder="مثلاً JWS- أو اسم العميل أو الهاتف"></div><div><label class="label" for="adminOrdersStatus">حالة الطلب</label><select class="field" id="adminOrdersStatus"><option value="all">كل الحالات</option>'+statusKeys.map(s=>'<option value="'+s+'">'+statusLabels[s]+'</option>').join('')+'</select></div><div class="full dash-actions"><button class="btn" type="submit">بحث</button><span class="muted" id="adminOrdersInfo" role="status"></span></div></form>'+
+      '<div id="adminOrdersResults" class="table-scroll"><div class="empty">جارٍ تحميل الطلبات…</div></div>'+
+      '<div class="dash-actions"><button type="button" class="btn ghost" id="adminOrdersPrev" disabled>السابق</button><button type="button" class="btn ghost" id="adminOrdersNext" disabled>التالي</button><span class="muted" id="adminOrdersPageInfo"></span></div>');
+    const form=$('adminOrdersFilter'),search=$('adminOrdersSearch'),status=$('adminOrdersStatus');
+    const results=$('adminOrdersResults'),info=$('adminOrdersInfo'),prev=$('adminOrdersPrev'),next=$('adminOrdersNext'),pageInfo=$('adminOrdersPageInfo');
+    let page=0,pageCount=0,loading=false;
+    async function load(){
+      if(loading)return;loading=true;results.innerHTML='<div class="empty">جارٍ تحميل الطلبات…</div>';
+      try{
+        const term=search.value.trim().replace(/[,%()]/g,' ').replace(/\s+/g,' ').trim();
+        let builder=supabase.from('orders').select('id,order_code,buyer_id,seller_id,shop_id,status,customer_name,customer_phone,customer_note,merchant_note,admin_note,total_usd,created_at,updated_at,status_updated_at,shops(name,city,area,address),order_items(id,product_name,variant_label,quantity,unit_price_usd,line_total_usd)',{count:'exact'}).order('created_at',{ascending:false});
+        if(status.value!=='all')builder=builder.eq('status',status.value);
+        if(term)builder=builder.or('order_code.ilike.%'+term+'%,customer_name.ilike.%'+term+'%,customer_phone.ilike.%'+term+'%');
+        const result=await query(builder.range(page*30,page*30+29));
+        const orders=result.data||[];pageCount=Math.ceil((result.count||0)/30);
+        const userIds=[...new Set(orders.flatMap(o=>[o.buyer_id,o.seller_id]).filter(Boolean))];
+        const profiles=userIds.length?await query(supabase.from('profiles').select('id,display_name,phone').in('id',userIds)):{data:[]};
+        const profileMap=new Map((profiles.data||[]).map(p=>[p.id,p]));
+        const orderIds=orders.map(o=>o.id);
+        const histories=orderIds.length?await query(supabase.from('order_status_history').select('order_id,old_status,new_status,note,changed_by,created_at').in('order_id',orderIds).order('created_at',{ascending:true})):{data:[]};
+        const historyMap={};(histories.data||[]).forEach(h=>(historyMap[h.order_id]||(historyMap[h.order_id]=[])).push(h));
+        results.innerHTML=orders.length?'<table class="admin-data-table"><thead><tr><th>الطلب</th><th>العميل</th><th>المتجر / التاجر</th><th>الإجمالي</th><th>الحالة</th><th>التفاصيل والإجراءات</th></tr></thead><tbody>'+
+          orders.map(o=>{
+            const buyer=profileMap.get(o.buyer_id)||{},seller=profileMap.get(o.seller_id)||{},shop=o.shops||{};
+            const items=(o.order_items||[]).map(i=>'<li>'+esc(i.product_name)+(i.variant_label?' · '+esc(i.variant_label):'')+' — '+Number(i.quantity)+' × '+money(i.unit_price_usd)+' = '+money(i.line_total_usd)+'</li>').join('');
+            const history=(historyMap[o.id]||[]).map(h=>'<div class="order-history-event"><span class="order-history-dot"></span><div><strong>'+esc(statusLabels[h.new_status]||h.new_status)+'</strong><time>'+dateText(h.created_at)+'</time>'+(h.note?'<p>'+esc(h.note)+'</p>':'')+'</div></div>').join('');
+            const terminal=['completed','rejected','cancelled'].includes(o.status);
+            return '<tr data-page-row data-search="'+esc([o.order_code,o.customer_name,o.customer_phone,shop.name,shop.city,shop.area,buyer.display_name,seller.display_name].join(' ').toLocaleLowerCase())+'"><td><strong>'+esc(o.order_code)+'</strong><div class="muted">'+dateText(o.created_at)+'</div></td><td>'+esc(o.customer_name)+'<div class="muted">'+esc(o.customer_phone)+'</div><div class="muted">'+esc(buyer.display_name||'')+'</div></td><td><strong>'+esc(shop.name||'متجر')+'</strong><div class="muted">'+esc([shop.city,shop.area,shop.address].filter(Boolean).join(' · '))+'</div><div class="muted">التاجر: '+esc(seller.display_name||'—')+'</div></td><td>'+money(o.total_usd)+'</td><td><span class="tag">'+esc(statusLabels[o.status]||o.status)+'</span></td><td><details><summary>عرض التفاصيل والإجراءات</summary><div class="admin-order-details"><strong>المنتجات</strong><ul>'+items+'</ul>'+(o.customer_note?'<p>ملاحظة العميل: '+esc(o.customer_note)+'</p>':'')+(o.merchant_note?'<p>رد التاجر: '+esc(o.merchant_note)+'</p>':'')+'<strong>تاريخ الحالة</strong><div class="order-history">'+(history||'<div class="muted">لا يوجد سجل حالات.</div>')+'</div>'+(o.admin_note?'<p class="muted">ملاحظة الإدارة الداخلية: '+esc(o.admin_note)+'</p>':'')+'<form class="admin-order-note" data-order-id="'+o.id+'"><label class="label">ملاحظة داخلية للإدارة</label><textarea class="field" name="note" rows="2" maxlength="1000" required placeholder="سبب المتابعة أو الإجراء الإداري">'+esc(o.admin_note||'')+'</textarea><div class="dash-actions"><button class="btn ghost" type="submit">حفظ الملاحظة</button>'+(terminal?'':'<button class="btn danger" type="button" data-admin-cancel-order="'+o.id+'">إلغاء الطلب إدارياً</button>')+'<span class="muted" role="status"></span></div></form></div></details></td></tr>';
+          }).join('')+'</tbody></table>':'<div class="empty">لا توجد طلبات مطابقة لخيارات البحث.</div>';
+        info.textContent='إجمالي النتائج: '+(result.count||0);
+        prev.disabled=page<=0;next.disabled=page+1>=pageCount;
+        pageInfo.textContent=pageCount?'صفحة '+(page+1)+' من '+pageCount:'لا توجد صفحات';
+        results.querySelectorAll('.admin-order-note').forEach(form=>form.addEventListener('submit',async e=>{
+          e.preventDefault();const button=form.querySelector('button[type="submit"]'),message=form.querySelector('[role="status"]'),noteValue=form.elements.note.value.trim();
+          if(noteValue.length<3){message.textContent='اكتب ملاحظة لا تقل عن 3 أحرف.';return;}
+          button.disabled=true;
+          const saved=await supabase.rpc('admin_update_shop_order',{p_order_id:form.dataset.orderId,p_action:'note',p_admin_note:noteValue});
+          if(saved.error){message.textContent=saved.error.message;button.disabled=false;return;}
+          message.textContent='تم حفظ الملاحظة الداخلية.';button.disabled=false;
+        }));
+        results.querySelectorAll('[data-admin-cancel-order]').forEach(button=>button.addEventListener('click',async()=>{
+          const form=button.closest('form'),noteValue=form?.elements.note.value.trim();
+          if(!noteValue||noteValue.length<3){alert('اكتب سبباً واضحاً قبل إلغاء الطلب.');form?.elements.note.focus();return;}
+          if(!confirm('سيتم إلغاء الطلب وتسجيل الإجراء في سجل الإدارة. هل تريد المتابعة؟'))return;
+          button.disabled=true;
+          const changed=await supabase.rpc('admin_update_shop_order',{p_order_id:button.dataset.adminCancelOrder,p_action:'cancel',p_admin_note:noteValue});
+          if(changed.error){alert(changed.error.message);button.disabled=false;return;}
+          await load();
+        }));
+      }catch(error){results.innerHTML=note(error.message||'تعذر تحميل الطلبات.','error');}
+      finally{loading=false;}
+    }
+    form.addEventListener('submit',e=>{e.preventDefault();page=0;load();});
+    status.addEventListener('change',()=>{page=0;load();});
+    prev.addEventListener('click',()=>{page=Math.max(0,page-1);load();});
+    next.addEventListener('click',()=>{if(page+1<pageCount){page++;load();}});
+    await load();
+  }
+
+  async function adminReviews(target) {
+    const [reviewsResult,reportsResult]=await Promise.all([
+      query(supabase.from('product_shop_reviews').select('id,order_id,reviewer_id,shop_id,product_id,rating,comment,moderation_status,moderation_note,created_at,shops(name),products(name)').order('created_at',{ascending:false}).limit(500)),
+      query(supabase.from('product_shop_review_reports').select('id,review_id,reporter_id,reason,details,status,admin_note,created_at,reviewed_at,product_shop_reviews(rating,comment,moderation_status,shop_id,product_id)').order('created_at',{ascending:false}).limit(500))
+    ]);
+    const reviews=reviewsResult.data||[],reports=reportsResult.data||[];
+    const ids=[...new Set([...reviews.map(r=>r.reviewer_id),...reports.map(r=>r.reporter_id)].filter(Boolean))];
+    const profiles=ids.length?await query(supabase.from('profiles').select('id,display_name,phone').in('id',ids)):{data:[]};
+    const profileMap=new Map((profiles.data||[]).map(p=>[p.id,p]));
+    const reasonLabels={spam:'رسائل مزعجة أو تكرار',abuse:'إساءة أو ألفاظ غير مناسبة',false_information:'معلومات مضللة',conflict_of_interest:'تضارب مصالح أو تقييم غير موثوق',other:'سبب آخر'};
+    target.innerHTML=shell('إدارة التقييمات والبلاغات','التقييمات مرتبطة بمشتريات مكتملة. إخفاء التقييم يمنع ظهوره للعامة مع الاحتفاظ به لصاحبه والإدارة.',
+      stats([stat(reviews.length,'إجمالي التقييمات'),stat(reviews.filter(r=>r.moderation_status==='published').length,'منشور'),stat(reviews.filter(r=>r.moderation_status==='hidden').length,'مخفي'),stat(reports.filter(r=>r.status==='pending').length,'بلاغات تنتظر المراجعة')])+
+      shell('التقييمات','يمكن إخفاء التقييم المخالف أو إعادة نشره.',tableToolsMarkup('adminReviewsTools','ابحث في التقييمات...')+
+        '<div class="table-scroll"><table class="admin-data-table"><thead><tr><th>التقييم</th><th>صاحب التقييم</th><th>المتجر / المنتج</th><th>التاريخ</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody>'+
+        reviews.map(r=>{const user=profileMap.get(r.reviewer_id)||{};return '<tr data-page-row data-search="'+esc([r.comment,r.shops?.name,r.products?.name,user.display_name].join(' ').toLocaleLowerCase())+'"><td><strong>'+('★'.repeat(Number(r.rating)))+' ('+r.rating+'/5)</strong><div>'+esc(r.comment||'بدون تعليق')+'</div><div class="muted">طلب: '+esc(r.order_id)+'</div></td><td>'+esc(user.display_name||'مستخدم')+'<div class="muted">'+esc(user.phone||'')+'</div></td><td>'+esc(r.shops?.name||'—')+'<div class="muted">'+esc(r.products?.name||'تقييم متجر')+'</div></td><td>'+dateText(r.created_at)+'</td><td><span class="tag">'+(r.moderation_status==='hidden'?'مخفي':'منشور')+'</span>'+(r.moderation_note?'<div class="muted">'+esc(r.moderation_note)+'</div>':'')+'</td><td><button type="button" class="btn '+(r.moderation_status==='hidden'?'':'danger')+'" data-review-id="'+r.id+'" data-review-next="'+(r.moderation_status==='hidden'?'published':'hidden')+'">'+(r.moderation_status==='hidden'?'إعادة النشر':'إخفاء')+'</button></td></tr>';}).join('')+
+        '</tbody></table></div>')+
+      shell('بلاغات التقييمات','راجع البلاغ واتخذ قراراً موثقاً. معالجة البلاغ لا تخفي التقييم تلقائياً؛ يمكن تنفيذ الإخفاء من قسم التقييمات.',tableToolsMarkup('adminReportsTools','ابحث في البلاغات...')+
+        '<div class="table-scroll"><table class="admin-data-table"><thead><tr><th>البلاغ</th><th>التقييم المُبلّغ عنه</th><th>صاحب البلاغ</th><th>التاريخ</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody>'+
+        reports.map(r=>{const user=profileMap.get(r.reporter_id)||{};const review=r.product_shop_reviews||{};return '<tr data-page-row data-search="'+esc([reasonLabels[r.reason],r.details,review.comment,user.display_name].join(' ').toLocaleLowerCase())+'"><td><strong>'+esc(reasonLabels[r.reason]||r.reason)+'</strong><div>'+esc(r.details||'لا توجد تفاصيل إضافية')+'</div></td><td>'+esc(review.comment||'التقييم غير متاح')+'<div class="muted">'+Number(review.rating||0)+'/5 · '+(review.moderation_status==='hidden'?'مخفي':'منشور')+'</div></td><td>'+esc(user.display_name||'مستخدم')+'</td><td>'+dateText(r.created_at)+'</td><td><span class="tag">'+({pending:'بانتظار المراجعة',resolved:'تمت المعالجة',dismissed:'مرفوض'}[r.status]||r.status)+'</span>'+(r.admin_note?'<div class="muted">'+esc(r.admin_note)+'</div>':'')+'</td><td>'+(r.status==='pending'?'<form class="admin-review-report-action" data-report-id="'+r.id+'"><textarea class="field" name="note" rows="2" maxlength="1000" placeholder="ملاحظة الإدارة (اختياري)"></textarea><div class="dash-actions"><button class="btn" type="submit" data-report-action="resolved">معالجة</button><button class="btn ghost" type="submit" data-report-action="dismissed">رفض البلاغ</button><span class="muted" role="status"></span></div></form>':'—')+'</td></tr>';}).join('')+
+        '</tbody></table></div>'));
+    bindTableTools(target,'adminReviewsTools');bindTableTools(target,'adminReportsTools');
+    target.querySelectorAll('[data-review-id]').forEach(button=>button.addEventListener('click',async()=>{
+      const next=button.dataset.reviewNext,noteValue=prompt(next==='hidden'?'سبب إخفاء التقييم (اختياري):':'ملاحظة إعادة النشر (اختياري):');
+      if(noteValue===null)return;
+      button.disabled=true;
+      const result=await supabase.rpc('admin_set_review_moderation',{p_review_id:button.dataset.reviewId,p_status:next,p_note:noteValue.trim()||null});
+      if(result.error){alert(result.error.message);button.disabled=false;return;}
+      await renderTab('reviews',next==='hidden'?'تم إخفاء التقييم.':'تمت إعادة نشر التقييم.');
+    }));
+    target.querySelectorAll('.admin-review-report-action').forEach(form=>form.addEventListener('submit',async e=>{
+      e.preventDefault();const button=e.submitter,action=button?.dataset.reportAction;if(!action)return;
+      const message=form.querySelector('[role="status"]');button.disabled=true;
+      const result=await supabase.rpc('admin_review_review_report',{p_report_id:form.dataset.reportId,p_action:action,p_admin_note:form.elements.note.value.trim()||null});
+      if(result.error){message.textContent=result.error.message;button.disabled=false;return;}
+      await renderTab('reviews',action==='resolved'?'تمت معالجة البلاغ.':'تم رفض البلاغ.');
+    }));
+  }
+
+  async function adminAudit(target) {
+    const result=await query(supabase.from('admin_audit_logs').select('id,actor_id,action,entity_table,entity_id,old_data,new_data,created_at').order('created_at',{ascending:false}).limit(500));
+    const rows=result.data||[],ids=[...new Set(rows.map(r=>r.actor_id).filter(Boolean))];
+    const profiles=ids.length?await query(supabase.from('profiles').select('id,display_name').in('id',ids)):{data:[]};
+    const names=new Map((profiles.data||[]).map(p=>[p.id,p.display_name]));
+    target.innerHTML=shell('سجل العمليات الإدارية','سجل تلقائي للتغييرات التي ينفذها المديرون على البيانات المهمة. لا تُسجل كلمات المرور أو مفاتيح الوصول أو بيانات الاتصال الشخصية داخل تفاصيل السجل.',
+      '<p class="muted">يعرض أحدث 500 عملية. لا يمكن تعديل السجل أو حذفه من لوحة الإدارة.</p>'+
+      tableToolsMarkup('adminAuditTools','ابحث باسم الجدول أو نوع العملية أو معرّف السجل...')+
+      (rows.length?'<div class="table-scroll"><table class="admin-data-table"><thead><tr><th>التاريخ</th><th>المدير</th><th>العملية</th><th>السجل المتأثر</th><th>التغييرات</th></tr></thead><tbody>'+
+      rows.map(r=>'<tr data-page-row data-search="'+esc([r.entity_table,r.entity_id,r.action,names.get(r.actor_id)||''].join(' ').toLocaleLowerCase())+'"><td>'+dateText(r.created_at)+'</td><td>'+esc(names.get(r.actor_id)||'مدير')+'<div class="muted">'+esc(r.actor_id||'')+'</div></td><td><span class="tag">'+esc(r.action)+'</span></td><td>'+esc(r.entity_table)+'<div class="muted">'+esc(r.entity_id||'—')+'</div></td><td><details><summary>عرض التفاصيل</summary><pre class="admin-audit-json">'+esc(JSON.stringify({before:r.old_data,after:r.new_data},null,2))+'</pre></details></td></tr>').join('')+
+      '</tbody></table></div>':'<div class="empty">لا توجد عمليات إدارية مسجلة بعد.</div>'));
+    bindTableTools(target,'adminAuditTools');
+  }
 
   async function adminUsers(target) {
     target.innerHTML = '<div class="empty">جارٍ تحميل حسابات المستخدمين…</div>';
