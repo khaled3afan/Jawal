@@ -1740,7 +1740,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       query(supabase.rpc('admin_list_merchants')),
       query(supabase.from('governorates').select('id,name_ar').order('name_ar')),
       query(supabase.from('shop_branch_requests').select('id,root_shop_id,owner_id,governorate_id,city,area,address,description,phone,whatsapp,status,admin_note,created_at').eq('status','pending').order('created_at',{ascending:true}).limit(200)),
-      query(supabase.from('shop_subscriptions').select('id,root_shop_id,owner_id,plan_code,status,starts_at,ends_at,is_current,created_at').order('created_at',{ascending:false}).limit(500))
+      query(supabase.from('shop_subscriptions').select('id,root_shop_id,owner_id,plan_code,status,starts_at,ends_at,is_current,admin_note,created_at,updated_at').order('created_at',{ascending:false}).limit(500))
     ]);
     const shops=shopsResult.data||[];
     const merchants=merchantsResult.data||[];
@@ -1792,11 +1792,17 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
         const gov=shop.governorates?.name_ar||governoratesResult.data.find(g=>String(g.id)===String(shop.governorate_id))?.name_ar||'محافظة غير محددة';
         const parent=shop.parent_shop_id?shopById.get(shop.parent_shop_id):null;
         const isRoot=!shop.parent_shop_id;
+        const shopSubscriptionHistory=isRoot&&!shop.is_demo?subscriptions.filter(item=>item.root_shop_id===shop.id).sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)):[];
+        const subscriptionHistoryMarkup=isRoot&&!shop.is_demo?'<details class="admin-subscription-history"><summary>سجل الاشتراكات ('+shopSubscriptionHistory.length+')</summary><div class="variant-list">'+(shopSubscriptionHistory.length?shopSubscriptionHistory.map(item=>{
+          const plan=item.plan_code==='trial'?'تجريبي':item.plan_code==='monthly'?'شهري':'سنوي';
+          const status=item.status==='active'?'نشط':item.status==='trialing'?'تجريبي':item.status==='expired'?'منتهٍ':item.status==='cancelled'?'ملغى':item.status;
+          return '<div class="admin-subscription-history-item"><strong>'+plan+' · '+status+'</strong><div class="muted">من '+dateText(item.starts_at)+' إلى '+dateText(item.ends_at)+'</div>'+(item.admin_note?'<div class="muted">ملاحظة: '+esc(item.admin_note)+'</div>':'')+'<div class="muted">أُنشئ في '+dateText(item.created_at)+'</div></div>';
+        }).join(''):'<div class="muted">لا يوجد سجل اشتراكات لهذا المتجر.</div>')+'</div></details>':'';
         const subControls=isRoot&&!shop.is_demo
           ? '<div class="dash-actions" style="margin-top:8px"><button type="button" class="btn ghost" data-activate-sub="'+shop.id+'" data-plan="monthly">تفعيل / تجديد شهري (30 يوماً)</button><button type="button" class="btn ghost" data-activate-sub="'+shop.id+'" data-plan="yearly">تفعيل / تجديد سنوي (365 يوماً)</button></div>'
           : '';
         return '<article class="catalog-admin-item admin-shop-card" data-shop-card="'+shop.id+'" data-owner="'+shop.owner_id+'" data-search="'+esc([shop.name,merchant.display_name,merchant.phone,shop.address,shop.city,shop.area,gov,parent?.name||''].join(' ').toLowerCase())+'" data-status="'+shop.status+'" data-verified="'+String(shop.is_verified)+'" data-demo="'+String(shop.is_demo)+'">'+
-          '<div class="dash-row" style="align-items:flex-start"><div style="flex:1;min-width:0"><strong>'+esc(shop.name)+'</strong><span class="tag">'+(isRoot?'متجر رئيسي':'فرع تابع لـ '+esc(parent?.name||'المتجر الرئيسي'))+'</span><div class="muted">'+esc(gov)+' · '+esc([shop.city,shop.area,shop.address].filter(Boolean).join('، ')||'لا يوجد عنوان')+'</div><div class="muted">أضيف في '+dateText(shop.created_at)+' · '+Number(offerCounts.get(shop.id)||0)+' عرض ('+Number(activeOfferCounts.get(shop.id)||0)+' نشط)</div><div class="dash-actions">'+contactSummary(shop.id)+'</div><div class="dash-actions">'+subscriptionSummary(shop)+'</div>'+subControls+'</div><div class="shop-admin-controls"><span class="tag">'+(shop.is_demo?'بيانات تجريبية':statusText(shop.status))+'</span><span class="tag">'+(shop.is_verified?'موثق':'غير موثق')+'</span><a class="btn ghost" href="'+base+'/shop/'+encodeURIComponent(shop.id)+'" target="_blank" rel="noopener">فتح صفحة المتجر</a></div></div>'+
+          '<div class="dash-row" style="align-items:flex-start"><div style="flex:1;min-width:0"><strong>'+esc(shop.name)+'</strong><span class="tag">'+(isRoot?'متجر رئيسي':'فرع تابع لـ '+esc(parent?.name||'المتجر الرئيسي'))+'</span><div class="muted">'+esc(gov)+' · '+esc([shop.city,shop.area,shop.address].filter(Boolean).join('، ')||'لا يوجد عنوان')+'</div><div class="muted">أضيف في '+dateText(shop.created_at)+' · '+Number(offerCounts.get(shop.id)||0)+' عرض ('+Number(activeOfferCounts.get(shop.id)||0)+' نشط)</div><div class="dash-actions">'+contactSummary(shop.id)+'</div><div class="dash-actions">'+subscriptionSummary(shop)+'</div>'+subControls+subscriptionHistoryMarkup+'</div><div class="shop-admin-controls"><span class="tag">'+(shop.is_demo?'بيانات تجريبية':statusText(shop.status))+'</span><span class="tag">'+(shop.is_verified?'موثق':'غير موثق')+'</span><a class="btn ghost" href="'+base+'/shop/'+encodeURIComponent(shop.id)+'" target="_blank" rel="noopener">فتح صفحة المتجر</a></div></div>'+
           '<details class="admin-shop-edit"><summary class="btn ghost">تفاصيل المتجر وإدارته</summary><form class="formgrid admin-shop-form" data-shop="'+shop.id+'" data-is-branch="'+String(!isRoot)+'" style="margin-top:12px">'+
           (isRoot?field('اسم المتجر الرئيسي','asName'+shop.id,'text',shop.name,'required maxlength="120"'):'<div class="full muted">اسم الفرع موروث من المتجر الرئيسي ولا يمكن تغييره هنا.</div>')+
           '<div><label class="label" for="asGov'+shop.id+'">المحافظة</label><select class="field" id="asGov'+shop.id+'"><option value="">غير محددة</option>'+options(governoratesResult.data||[],'id','name_ar',shop.governorate_id)+'</select></div>'+
@@ -1900,8 +1906,10 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
     target.querySelectorAll('[data-activate-sub]').forEach(button=>button.addEventListener('click',async()=>{
       const rootId=button.dataset.activateSub,plan=button.dataset.plan;
       if(!confirm(plan==='monthly'?'تفعيل اشتراك شهري لهذا المتجر الرئيسي لمدة 30 يوماً؟':'تفعيل اشتراك سنوي لهذا المتجر الرئيسي لمدة 365 يوماً؟'))return;
+      const adminNote=prompt('ملاحظة إدارية اختيارية لهذا التجديد:');
+      if(adminNote===null)return;
       button.disabled=true;
-      const result=await supabase.rpc('admin_activate_shop_subscription',{p_root_shop_id:rootId,p_plan_code:plan,p_admin_note:null});
+      const result=await supabase.rpc('admin_activate_shop_subscription',{p_root_shop_id:rootId,p_plan_code:plan,p_admin_note:adminNote.trim()||null});
       if(result.error){alert(result.error.message);button.disabled=false;return;}
       alert('تم تفعيل الاشتراك بنجاح.');
       renderTab('shops','تم تحديث بيانات المتجر بنجاح.');
