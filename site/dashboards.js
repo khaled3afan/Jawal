@@ -858,7 +858,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       count.textContent='عرض '+filtered.length+' من '+users.length;
       rows.innerHTML=filtered.length?filtered.map(user=>{
         const protectedAdmin=!!user.admin_role;
-        const state=user.is_disabled?'<span class="status-pill danger">معطّل</span>':'<span class="status-pill success">مفعّل</span>';
+        const state=user.is_disabled?'<span class="notice error" style="display:inline-block;margin:0;padding:3px 8px">معطّل</span>':'<span class="notice ok" style="display:inline-block;margin:0;padding:3px 8px">مفعّل</span>';
         const action=protectedAdmin?'<span class="muted">حساب مدير محمي</span>':
           '<button type="button" class="btn '+(user.is_disabled?'':'danger')+'" data-toggle-user="'+esc(user.id)+'">'+(user.is_disabled?'تفعيل الحساب':'تعطيل الحساب')+'</button>';
         return '<tr><td><strong>'+esc(user.display_name||'بدون اسم')+'</strong><div class="muted">'+esc(user.email||user.phone||'—')+'</div></td>'+
