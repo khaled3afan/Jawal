@@ -1,6 +1,6 @@
 # حالة قاعدة البيانات — جوال سوريا
 
-آخر فحص مباشر: 11 ديسمبر 2026  
+آخر فحص مباشر: 15 ديسمبر 2026  
 Supabase Project ID: `xcgyliicitfyersrkgza`  
 PostgreSQL: 17.12 — Region: `eu-central-1`
 
@@ -8,15 +8,15 @@ PostgreSQL: 17.12 — Region: `eu-central-1`
 
 | العنصر | النتيجة |
 |---|---:|
-| جداول public | 28 |
-| جداول public مع RLS | 28/28 |
-| سياسات RLS في public | 83 |
-| دوال public | 25 |
-| دوال private | 4 |
-| مشغلات public | 10 |
-| فهارس public | 105 |
-| ملفات الترحيل في Supabase | 45 |
-| ملفات الترحيل المطابقة في GitHub | 45/45 |
+| جداول public | 31 |
+| جداول public مع RLS | 31/31 |
+| سياسات RLS في public | 86 |
+| دوال public | 33 |
+| دوال private | 10 |
+| مشغلات public | 52 |
+| فهارس public | 116 |
+| ملفات الترحيل في Supabase | 50 |
+| ملفات الترحيل المطابقة في GitHub | 50/50 |
 | منتجات معتمدة | 215 |
 | متغيرات منتجات | 13 |
 | علاقات توافق | 8 |
@@ -39,14 +39,14 @@ PostgreSQL: 17.12 — Region: `eu-central-1`
 
 ## الجداول الفعلية
 
-`accessory_compatibility`, `admins`, `brands`, `categories`, `exchange_rates`, `governorates`, `homepage_product_highlights`, `merchant_applications`, `merchant_trial_claims`, `mobile_operators`, `operator_services`, `order_items`, `order_status_history`, `orders`, `product_images`, `product_requests`, `product_shop_reviews`, `product_variants`, `products`, `profiles`, `shop_branch_requests`, `shop_contacts`, `shop_products`, `shop_subscriptions`, `shops`, `subscription_payment_requests`, `subscription_payment_settings`, `syrian_admin_areas`.
+`accessory_compatibility`, `admin_audit_logs`, `admins`, `brands`, `categories`, `email_outbox`, `exchange_rates`, `governorates`, `homepage_product_highlights`, `merchant_applications`, `merchant_trial_claims`, `mobile_operators`, `operator_services`, `order_items`, `order_status_history`, `orders`, `product_images`, `product_requests`, `product_shop_review_reports`, `product_shop_reviews`, `product_variants`, `products`, `profiles`, `shop_branch_requests`, `shop_contacts`, `shop_products`, `shop_subscriptions`, `shops`, `subscription_payment_requests`, `subscription_payment_settings`, `syrian_admin_areas`.
 
 ## الترحيلات وإعادة البناء
 
 - أضيف العمود `homepage_product_highlights.featured_badge` بنص افتراضي `رائج` وحد أقصى 40 حرفاً عبر Migration `20261215172543_customize_featured_product_badges`؛ بقيت صلاحيات الجدول وسياسات RLS كما هي.
 
-- سجل Supabase يحتوي على 44 ترحيلاً.
-- ملفات GitHub تطابق الإصدارات والأسماء المسجلة في Supabase: 44/44.
+- سجل Supabase يحتوي على 50 ترحيلاً.
+- ملفات GitHub تطابق الإصدارات والأسماء المسجلة في Supabase: 50/50.
 - أثناء المراجعة ظهر اختلاف في اسمي/إصداري آخر ترحيلين الخاصين بتحديثات الطلبات وسجل حالاتها. تمت مطابقة أسماء الملفين مع سجلات Supabase بعد التحقق من محتواهما ومقارنته بالبنية الحية.
 - الترحيلان المعتمدان في GitHub:
   - `20261211121051_enable_order_realtime_updates.sql`
@@ -120,3 +120,16 @@ PostgreSQL: 17.12 — Region: `eu-central-1`
 8. تثبيت عقود RPC والبيانات التي سيستهلكها تطبيق Flutter.
 
 لا توجد حاجة لترقية خطة Supabase لإنجاز أعمال التوثيق والاختبارات الحالية، ولا يُنشأ مشروع أو فرع مدفوع دون موافقة صريحة.
+
+
+## إدارة الطلبات والتقييمات وسجل التدقيق — 15 ديسمبر 2026
+
+- أصبح عدد جداول public هو 31، وجميعها مفعّل عليها RLS.
+- أضيف `orders.admin_note` للملاحظات الداخلية التي لا تُعرض على العميل أو التاجر.
+- أضيفت حقول `moderation_status`, `moderation_note`, `moderated_by`, `moderated_at` إلى `product_shop_reviews`. الحالة الافتراضية لكل التقييمات الموجودة `published`.
+- سياسة قراءة التقييمات تسمح للعامة بقراءة المنشور فقط، ولصاحب التقييم والمدير بقراءة تقييمه/كل التقييمات وفق الصلاحية.
+- أضيف جدول `product_shop_review_reports` للإبلاغ عن تقييم، مع قيد يمنع المستخدم من إرسال أكثر من بلاغ واحد عن التقييم نفسه.
+- أضيف جدول `admin_audit_logs` وسجل تلقائي عبر trigger للتغييرات الإدارية في الطلبات والتقييمات والبلاغات والمتاجر والكتالوج والاشتراكات والمديرين وغيرها من الجداول التشغيلية. تُستبعد حقول الاتصال والتعليقات والموقع من بيانات before/after.
+- أضيفت RPCs محمية: `admin_update_shop_order`, `admin_set_review_moderation`, `admin_review_review_report`.
+- اختبار داخل معاملة: نجح تنفيذ إجراءات المدير وتسجيلها في سجل التدقيق ثم تم التراجع عن التغييرات. نجح اختبار رفض استدعاء RPC من حساب غير إداري، ونجح اختبار منع anon من قراءة التقييم المخفي.
+- لم يُنفذ بعد اختبار واجهة فعلي أو إرسال بلاغ حقيقي من حساب مستخدم؛ هذه الاختبارات ما زالت مطلوبة.
