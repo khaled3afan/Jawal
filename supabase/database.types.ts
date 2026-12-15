@@ -21,6 +21,7 @@ export type Database = {
     }
     Functions: {
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_primary_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       shop_has_active_subscription: {
         Args: { p_root_shop_id: string }
         Returns: boolean
@@ -69,15 +70,18 @@ export type Database = {
       admins: {
         Row: {
           created_at: string
+          role: string
           user_id: string
         }
         ComputedFields: never
         Insert: {
           created_at?: string
+          role?: string
           user_id: string
         }
         Update: {
           created_at?: string
+          role?: string
           user_id?: string
         }
         Relationships: []
@@ -1458,6 +1462,11 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_search_users: { Args: { p_email: string }; Returns: { user_id: string; email: string; display_name: string | null; account_type: string | null }[] }
+      admin_add_admin_by_email: { Args: { p_email: string }; Returns: string }
+      admin_remove_admin: { Args: { p_user_id: string }; Returns: boolean }
+      admin_list_admins: { Args: Record<PropertyKey, never>; Returns: { user_id: string; email: string; display_name: string | null; role: string; created_at: string }[] }
+      is_current_user_primary_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       admin_activate_shop_subscription: {
         Args: {
           p_admin_note?: string
