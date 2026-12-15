@@ -1516,7 +1516,7 @@ function bindReviewReportButtons(container){
   const details=prompt('أضف تفاصيل تساعد الإدارة على مراجعة البلاغ (اختياري):');
   if(details===null)return;
   button.disabled=true;
-  const saved=await supabase.from('product_shop_review_reports').insert({review_id:button.dataset.reportReview,reporter_id:user.id,reason,details:details.trim()||null});
+  const saved=await supabase.rpc('submit_review_report',{p_review_id:button.dataset.reportReview,p_reason:reason,p_details:details.trim()||null});
   if(saved.error){alert(saved.error.code==='23505'?'سبق أن أرسلت بلاغاً عن هذا التقييم.':saved.error.message);button.disabled=false;return;}
   button.textContent='تم إرسال البلاغ';button.disabled=true;
  }));
