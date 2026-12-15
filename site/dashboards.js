@@ -1071,8 +1071,9 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show,n
           item.read_at=now;
           if(onNotificationChange)onNotificationChange();
         }
-        renderList();
-        if(button.dataset.userNotificationOpen&&item.target_path&&navigate)navigate(item.target_path);
+        const shouldOpen=Boolean(button.dataset.userNotificationOpen),targetPath=item.target_path;
+        if(shouldOpen&&targetPath&&navigate){navigate(targetPath);return;}
+        await renderTab('notifications');
       }));
     };
     $('userNotificationsMarkAll').addEventListener('click',async()=>{
@@ -1081,9 +1082,8 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show,n
       const saved=await supabase.from('user_notifications').update({read_at:now}).eq('recipient_id',userId).is('read_at',null);
       if(saved.error){alert(saved.error.message);return;}
       notifications.forEach(item=>{if(!item.read_at)item.read_at=now;});
-      $('userNotificationsMarkAll').disabled=true;
       if(onNotificationChange)onNotificationChange();
-      renderList();
+      await renderTab('notifications');
     });
     renderList();
   }
