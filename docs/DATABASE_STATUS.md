@@ -179,5 +179,5 @@ PostgreSQL: 17.12 — Region: `eu-central-1`
 ## فهارس المرحلة الأولى — 15 ديسمبر 2026
 
 - أضيفت فهارس للمفاتيح الأجنبية ومسارات البحث على `admin_order_notes`, `product_shop_review_reports`, `product_shop_reviews`, `order_status_history`, و`merchant_applications`.
-- أصبح عدد فهارس public 127. لم يعد Advisor يعرض تحذير `unindexed_foreign_keys` بعد إضافة الفهارس؛ تحذيرات `unused_index` متوقعة في قاعدة تطوير قليلة الحركة ولا تعني ضرورة حذف الفهارس.
+- أصبح عدد فهارس public 127. لم يعد Advisor يعرض تحذير `unindexed_foreign_keys` بعد إضافة الفهارس؛ تحذيرات `unused_index` متوقعة في قاعدة تطوير قليلة الحركة ولا تعني ضرورة حذف الفهارس. بقيت تحذيرات `multiple_permissive_policies` على جدولين من السياسات السابقة.
 - أصبح عدد ملفات الترحيل 56، والإصدارات متطابقة مع Supabase 56/56.
