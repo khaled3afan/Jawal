@@ -1110,11 +1110,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       query(supabase.from('subscription_payment_transactions')
         .select('id,amount_syp,payment_method,transaction_reference,paid_at,plan_code,admin_note,shops(name),profiles(display_name)')
         .order('paid_at',{ascending:false}).limit(500)),
-      query(supabase.from('shop_subscriptions')
-        .select('id,plan_code,status,ends_at,price_syp,shops(name,is_demo)')
-        .eq('is_current',true).in('status',['active','trialing'])
-        .gt('ends_at',new Date().toISOString()).eq('shops.is_demo',false)
-        .order('ends_at',{ascending:true}).limit(300))
+      query(supabase.rpc('admin_list_subscription_finance_details'))
     ]);
     const summary=summaryResult.data||{};
     const payments=paymentsResult.data||[];
@@ -1123,7 +1119,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
     const planName=code=>code==='yearly'?'سنوي':code==='monthly'?'شهري':'تجريبي';
     const methodName=method=>method==='shamcash'?'شام كاش':'واتساب / تواصل';
     const paymentRows=payments.map(item=>'<tr data-page-row data-search="'+esc([item.shops?.name,item.profiles?.display_name,item.plan_code,item.payment_method,item.transaction_reference].filter(Boolean).join(' ').toLowerCase())+'"><td>'+dateText(item.paid_at)+'</td><td><strong>'+esc(item.shops?.name||'متجر غير معروف')+'</strong><div class="muted">'+esc(item.profiles?.display_name||'')+'</div></td><td>'+planName(item.plan_code)+'</td><td>'+methodName(item.payment_method)+'</td><td><strong>'+syp(item.amount_syp)+'</strong></td><td>'+esc(item.transaction_reference||'—')+'</td></tr>').join('');
-    const subscriptionRows=subscriptions.map(item=>'<tr><td>'+esc(item.shops?.name||'متجر غير معروف')+'</td><td>'+planName(item.plan_code)+'</td><td>'+dateText(item.ends_at)+'</td><td>'+syp(item.price_syp)+'</td></tr>').join('');
+    const subscriptionRows=subscriptions.map(item=>'<tr><td>'+esc(item.shop_name||'متجر غير معروف')+'</td><td>'+planName(item.plan_code)+'</td><td>'+dateText(item.ends_at)+'</td><td>'+syp(item.price_syp)+'</td></tr>').join('');
     target.innerHTML=
       shell('الملخص المالي','الأرقام بالليرة السورية، وتُحتسب المبالغ المستلمة من عمليات الدفع التي أكدها المالك فقط.',
         stats([
