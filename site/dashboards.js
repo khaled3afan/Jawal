@@ -1938,7 +1938,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
   async function adminTaxonomy(target) {
     const [cats,brands]=await Promise.all([
       query(supabase.from('categories').select('id,name_ar,slug,parent_id,sort_order').order('sort_order')),
-      query(supabase.from('brands').select('id,name,slug,logo_url').order('name'))
+      query(supabase.from('brands').select('id,name,slug,logo_url,sort_order').order('sort_order').order('name'))
     ]);
     target.innerHTML=shell('إضافة قسم','الأقسام مرتبطة بمنتجات وطلبات؛ لا نوفر الحذف المباشر لتجنب كسر العلاقات.',
       '<form id="newCategory" class="formgrid">'+field('اسم القسم بالعربية','ncName','text','','required')+
@@ -1968,22 +1968,22 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       renderTab('categories','تم تحديث ترتيب القسم.');
     }));
     target.querySelectorAll('.brand-edit').forEach(form=>form.addEventListener('submit',async event=>{
-      event.preventDefault();const button=form.querySelector('button'),message=form.querySelector('[role="status"]'),name=form.elements.name.value.trim(),logoUrl=form.elements.logo_url.value.trim()||null;
-      if(!name){message.textContent='أدخل اسم العلامة التجارية.';return;}
-      button.disabled=true;const saved=await supabase.from('brands').update({name,logo_url:logoUrl}).eq('id',form.dataset.brand);
+      event.preventDefault();const button=form.querySelector('button'),message=form.querySelector('[role="status"]'),name=form.elements.name.value.trim(),logoUrl=form.elements.logo_url.value.trim()||null,sortOrder=Number(form.elements.sort_order.value);
+      if(!name||!Number.isInteger(sortOrder)||sortOrder<0){message.textContent='تحقق من اسم العلامة وترتيبها.';return;}
+      button.disabled=true;const saved=await supabase.from('brands').update({name,logo_url:logoUrl,sort_order:sortOrder}).eq('id',form.dataset.brand);
       if(saved.error){message.textContent=saved.error.message;button.disabled=false;return;}
       renderTab('categories','تم تحديث العلامة التجارية.');
     }));
     
     target.insertAdjacentHTML('beforeend',shell('إضافة علامة تجارية','',
-      '<form id="newBrand" class="formgrid">'+field('اسم العلامة التجارية','nbName','text','','required')+'<div class="full"><button class="btn">إضافة العلامة</button><span id="nbMessage"></span></div></form>'));
+      '<form id="newBrand" class="formgrid">'+field('اسم العلامة التجارية','nbName','text','','required')+field('ترتيب العرض','nbSort','number','0','min="0" step="1"')+'<div class="full"><button class="btn">إضافة العلامة</button><span id="nbMessage"></span></div></form>'));
     $('newBrand').addEventListener('submit',async event=>{
       event.preventDefault();const name=$('nbName').value.trim();
       const slug='brand-'+Date.now();
-      const result=await supabase.from('brands').insert({name,slug});
+      const sortOrder=Number($('nbSort').value||0);const result=await supabase.from('brands').insert({name,slug,sort_order:sortOrder});
       $('nbMessage').innerHTML=note(result.error?.message||'تمت إضافة العلامة التجارية.',''+(result.error?'error':'ok'));if(!result.error)renderTab('categories','تم حفظ التغييرات على الأقسام والعلامات التجارية.');
     });
-    target.insertAdjacentHTML('beforeend',shell('العلامات التجارية','',tableToolsMarkup('adminBrandsTools','ابحث باسم العلامة التجارية...')+(brands.data.length?'<div class="table-scroll"><table class="admin-data-table"><thead><tr><th>العلامة التجارية</th><th>المعرّف النصي</th></tr></thead><tbody>'+brands.data.map(item=>'<tr data-page-row data-search="'+esc(item.name.toLowerCase())+'"><td><form class="brand-edit" data-brand="'+item.id+'"><input class="field" name="name" required maxlength="120" value="'+esc(item.name)+'"><input class="field" name="logo_url" type="url" maxlength="2000" placeholder="رابط الشعار" value="'+esc(item.logo_url||'')+'"><button class="btn ghost" type="submit">حفظ العلامة</button><span class="muted" role="status"></span></form></td><td>'+esc(item.slug)+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">لا توجد علامات تجارية.</div>')));
+    target.insertAdjacentHTML('beforeend',shell('العلامات التجارية','',tableToolsMarkup('adminBrandsTools','ابحث باسم العلامة التجارية...')+(brands.data.length?'<div class="table-scroll"><table class="admin-data-table"><thead><tr><th>العلامة التجارية</th><th>المعرّف النصي</th></tr></thead><tbody>'+brands.data.map(item=>'<tr data-page-row data-search="'+esc(item.name.toLowerCase())+'"><td><form class="brand-edit" data-brand="'+item.id+'"><input class="field" name="name" required maxlength="120" value="'+esc(item.name)+'"><input class="field" name="logo_url" type="url" maxlength="2000" placeholder="رابط الشعار" value="'+esc(item.logo_url||'')+'"><input class="field" name="sort_order" type="number" min="0" step="1" aria-label="ترتيب العرض" value="'+esc(item.sort_order??0)+'"><button class="btn ghost" type="submit">حفظ العلامة</button><span class="muted" role="status"></span></form></td><td>'+esc(item.slug)+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">لا توجد علامات تجارية.</div>')));
     bindTableTools(target,'adminBrandsTools');
   }
 
