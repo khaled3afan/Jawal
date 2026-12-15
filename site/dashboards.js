@@ -1341,7 +1341,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
   async function adminHomepageFeatures(target) {
     const [productsResult, highlightsResult] = await Promise.all([
       query(supabase.from('products').select('id,name,model,categories(name_ar),brands(name)').eq('status','approved').order('name').limit(500)),
-      query(supabase.from('homepage_product_highlights').select('product_id,is_featured,is_offer,is_active,featured_order,offer_order,offer_badge,starts_at,ends_at'))
+      query(supabase.from('homepage_product_highlights').select('product_id,is_featured,is_offer,is_active,featured_order,offer_order,featured_badge,offer_badge,starts_at,ends_at'))
     ]);
     const toLocalDateTime = value => {
       if (!value) return '';
@@ -1357,6 +1357,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
         '<td><strong>'+esc(product.name)+'</strong><div class="muted">'+esc([product.brands?.name,product.model,product.categories?.name_ar].filter(Boolean).join(' · ')||'')+'</div></td>'+
         '<td><label><input type="checkbox" data-home-featured '+(item.is_featured?'checked':'')+'> بارز</label><div><input class="field" type="number" min="0" step="1" data-home-feature-order value="'+esc(item.featured_order??100)+'" aria-label="ترتيب المنتج البارز"></div></td>'+
         '<td><label><input type="checkbox" data-home-offer '+(item.is_offer?'checked':'')+'> ضمن العروض</label><div><input class="field" type="number" min="0" step="1" data-home-offer-order value="'+esc(item.offer_order??100)+'" aria-label="ترتيب العرض"></div></td>'+
+        '<td><input class="field" maxlength="40" data-home-featured-badge value="'+esc(item.featured_badge||'رائج')+'" aria-label="شارة المنتج البارز"></td>'+
         '<td><input class="field" maxlength="40" data-home-offer-badge value="'+esc(item.offer_badge||'عرض من المتاجر')+'" aria-label="شارة العرض"></td>'+
         '<td><label class="label">يبدأ في</label><input class="field" type="datetime-local" data-home-start value="'+toLocalDateTime(item.starts_at)+'"><label class="label">ينتهي في</label><input class="field" type="datetime-local" data-home-end value="'+toLocalDateTime(item.ends_at)+'"></td>'+
         '<td><label><input type="checkbox" data-home-active '+(item.is_active!==false?'checked':'')+'> مفعّل</label></td>'+
@@ -1365,7 +1366,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
     target.innerHTML = shell('مختارات الصفحة الرئيسية','اختر المنتجات التي تظهر في «منتجات بارزة» أو «عروض المتاجر». حدد وقت بداية ونهاية اختياريين؛ اتركهما فارغين ليبقى المنتج دون مدة. تنتهي الإتاحة تلقائياً بعد وقت النهاية.',
       note('يمكن وضع المنتج في القسمين معاً. الرقم الأصغر يعني ظهوراً أعلى. أوقات الجدولة حسب المنطقة الزمنية لجهازك. اترك تاريخ البداية أو النهاية فارغاً إذا لم تكن تحتاجه.','')+
       tableToolsMarkup('homepageHighlightsTools','ابحث باسم المنتج أو الموديل أو العلامة...')+
-      (markup?'<div class="table-scroll"><table class="admin-data-table"><thead><tr><th>المنتج</th><th>المنتجات البارزة</th><th>عروض المتاجر</th><th>نص الشارة</th><th>مدة الظهور</th><th>الظهور</th><th>حفظ</th></tr></thead><tbody>'+markup+'</tbody></table></div>':'<div class="empty">لا توجد منتجات معتمدة في الكتالوج.</div>'));
+      (markup?'<div class="table-scroll"><table class="admin-data-table"><thead><tr><th>المنتج</th><th>المنتجات البارزة</th><th>عروض المتاجر</th><th>شارة المنتج البارز</th><th>شارة العرض</th><th>مدة الظهور</th><th>الظهور</th><th>حفظ</th></tr></thead><tbody>'+markup+'</tbody></table></div>':'<div class="empty">لا توجد منتجات معتمدة في الكتالوج.</div>'));
     bindTableTools(target,'homepageHighlightsTools');
     target.querySelectorAll('[data-save-home-product]').forEach(button=>button.addEventListener('click',async()=>{
       const row=button.closest('[data-home-product]');
@@ -1376,6 +1377,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
         featured_order:Math.max(0,Number(row.querySelector('[data-home-feature-order]').value)||0),
         is_offer:row.querySelector('[data-home-offer]').checked,
         offer_order:Math.max(0,Number(row.querySelector('[data-home-offer-order]').value)||0),
+        featured_badge:row.querySelector('[data-home-featured-badge]').value.trim()||'رائج',
         offer_badge:row.querySelector('[data-home-offer-badge]').value.trim()||'عرض من المتاجر',
         starts_at:row.querySelector('[data-home-start]').value ? new Date(row.querySelector('[data-home-start]').value).toISOString() : null,
         ends_at:row.querySelector('[data-home-end]').value ? new Date(row.querySelector('[data-home-end]').value).toISOString() : null,
