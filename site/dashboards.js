@@ -996,8 +996,9 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       event.preventDefault();
       const button=event.currentTarget.querySelector('button[type="submit"]');
       const message=$('adminGeneralMessage');button.disabled=true;message.textContent='جارٍ النشر…';
-      const result=await supabase.rpc('admin_create_general_notification',{
-        p_title:$('adminGeneralTitle').value.trim(),p_body:$('adminGeneralBody').value.trim()
+      const result=await supabase.from('admin_notifications').insert({
+        category:'general',severity:'info',title:$('adminGeneralTitle').value.trim(),
+        body:$('adminGeneralBody').value.trim(),dedupe_key:'general:'+crypto.randomUUID(),created_by:adminId
       });
       if(result.error){message.textContent=result.error.message;button.disabled=false;return;}
       renderTab('notifications','تم نشر الإشعار العام لجميع المديرين.');
