@@ -1020,8 +1020,8 @@ function show(view){['homeView','shopsView','operatorsView','productDetailView',
 const dashboard = initDashboard({supabase,getSession:()=>session,getProfile:()=>profile,refreshUser,show,navigate,onNotificationChange:()=>refreshNotificationBell()});
 async function refreshNotificationBell(){
  const badge=$('notificationBellCount'),button=$('notificationBellBtn'),userId=session?.user?.id;
+ if(!userId){badge?.classList.add('hidden');if(headerNotificationChannel){supabase.removeChannel(headerNotificationChannel);headerNotificationChannel=null;headerNotificationChannelKey='';}return;}
  if(!button||!badge)return;
- if(!userId){badge.classList.add('hidden');if(headerNotificationChannel){supabase.removeChannel(headerNotificationChannel);headerNotificationChannel=null;headerNotificationChannelKey='';}return;}
  const adminCheck=await supabase.rpc('is_current_user_admin');
  const isAdmin=!adminCheck.error&&adminCheck.data===true;
  const key=(isAdmin?'admin':'user')+':'+userId;
