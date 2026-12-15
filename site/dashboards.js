@@ -832,7 +832,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
         const result=await query(builder.range(page*30,page*30+29));
         const orders=result.data||[];pageCount=Math.ceil((result.count||0)/30);
         const userIds=[...new Set(orders.flatMap(o=>[o.buyer_id,o.seller_id]).filter(Boolean))];
-        const profiles=userIds.length?await query(supabase.from('profiles').select('id,display_name,phone').in('id',userIds)):{data:[]};
+        const profiles=userIds.length?await query(supabase.rpc('admin_get_profiles_for_users',{p_user_ids:userIds})):{data:[]};
         const profileMap=new Map((profiles.data||[]).map(p=>[p.id,p]));
         const orderIds=orders.map(o=>o.id);
         const histories=orderIds.length?await query(supabase.from('order_status_history').select('order_id,old_status,new_status,note,changed_by,created_at').in('order_id',orderIds).order('created_at',{ascending:true})):{data:[]};
@@ -882,7 +882,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
     ]);
     const reviews=reviewsResult.data||[],reports=reportsResult.data||[];
     const ids=[...new Set([...reviews.map(r=>r.reviewer_id),...reports.map(r=>r.reporter_id)].filter(Boolean))];
-    const profiles=ids.length?await query(supabase.from('profiles').select('id,display_name,phone').in('id',ids)):{data:[]};
+    const profiles=ids.length?await query(supabase.rpc('admin_get_profiles_for_users',{p_user_ids:ids})):{data:[]};
     const profileMap=new Map((profiles.data||[]).map(p=>[p.id,p]));
     const reasonLabels={spam:'رسائل مزعجة أو تكرار',abuse:'إساءة أو ألفاظ غير مناسبة',false_information:'معلومات مضللة',conflict_of_interest:'تضارب مصالح أو تقييم غير موثوق',other:'سبب آخر'};
     target.innerHTML=shell('إدارة التقييمات والبلاغات','التقييمات مرتبطة بمشتريات مكتملة. إخفاء التقييم يمنع ظهوره للعامة مع الاحتفاظ به لصاحبه والإدارة.',
