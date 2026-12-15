@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { withSupabase } from "npm:@supabase/server";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -58,6 +59,86 @@ function renderEmail(row: any) {
     return { subject, html, text };
   }
 
+
+  if (row.event_type.startsWith("subscription_expiring_") || row.event_type === "subscription_expired") {
+    const days = Number(p.days_left ?? 0);
+    const plan = p.plan_code === "yearly" ? "سنوي" : p.plan_code === "trial" ? "تجريبي" : "شهري";
+    const endDate = p.ends_at
+      ? new Intl.DateTimeFormat("ar", { dateStyle: "long", timeZone: "Asia/Damascus" }).format(new Date(p.ends_at))
+      : "—";
+    const expired = row.event_type === "subscription_expired";
+    const today = row.event_type === "subscription_expiring_today";
+    const subject = expired
+      ? "انتهى اشتراك متجرك – جوال سوريا"
+      : today
+        ? "ينتهي اشتراك متجرك اليوم – جوال سوريا"
+        : `تذكير: يتبقى ${days} أيام على انتهاء اشتراك متجرك – جوال سوريا`;
+    const heading = expired
+      ? "انتهت مدة اشتراك متجرك"
+      : today
+        ? "اشتراك متجرك ينتهي اليوم"
+        : "تذكير باقتراب انتهاء الاشتراك";
+    const body = `
+      <p>مرحباً بك،</p>
+      <p>${expired
+        ? "نود إعلامك بأن مدة اشتراك متجرك قد انتهت."
+        : today
+          ? "نذكّرك بأن اشتراك متجرك ينتهي اليوم."
+          : `نذكّرك بأن اشتراك متجرك سينتهي خلال ${days} أيام.`}</p>
+      <div style="background:#f4f8f5;border-radius:10px;padding:16px;margin:18px 0">
+        <p style="margin:4px 0"><strong>المتجر:</strong> ${escapeHtml(p.shop_name)}</p>
+        <p style="margin:4px 0"><strong>نوع الاشتراك:</strong> ${plan}</p>
+        <p style="margin:4px 0"><strong>تاريخ الانتهاء:</strong> ${escapeHtml(endDate)}</p>
+      </div>
+      <p>لتجنب انقطاع ظهور متجرك وعروضه، يرجى الدخول إلى لوحة التاجر ثم قسم «اشتراكاتي» واتباع خطوات التجديد.</p>
+    `;
+    const html = shell(heading, body, "إدارة اشتراكي");
+    const text = expired
+      ? `انتهى اشتراك متجرك ${p.shop_name} بتاريخ ${endDate}. ادخل إلى لوحة التاجر في ${SITE_URL} لتجديد الاشتراك.`
+      : `تذكير: ${today ? "ينتهي اشتراك متجرك اليوم" : `يتبقى ${days} أيام على انتهاء اشتراكك`}. المتجر: ${p.shop_name}. تاريخ الانتهاء: ${endDate}. ${SITE_URL}`;
+    return { subject, html, text };
+  }
+
+
+  if (row.event_type.startsWith("subscription_expiring_") || row.event_type === "subscription_expired") {
+    const days = Number(p.days_left ?? 0);
+    const plan = p.plan_code === "yearly" ? "سنوي" : p.plan_code === "trial" ? "تجريبي" : "شهري";
+    const endDate = p.ends_at
+      ? new Intl.DateTimeFormat("ar", { dateStyle: "long", timeZone: "Asia/Damascus" }).format(new Date(p.ends_at))
+      : "—";
+    const expired = row.event_type === "subscription_expired";
+    const today = row.event_type === "subscription_expiring_today";
+    const subject = expired
+      ? "انتهى اشتراك متجرك – جوال سوريا"
+      : today
+        ? "ينتهي اشتراك متجرك اليوم – جوال سوريا"
+        : `تذكير: يتبقى ${days} أيام على انتهاء اشتراك متجرك – جوال سوريا`;
+    const heading = expired
+      ? "انتهت مدة اشتراك متجرك"
+      : today
+        ? "اشتراك متجرك ينتهي اليوم"
+        : "تذكير باقتراب انتهاء الاشتراك";
+    const body = `
+      <p>مرحباً بك،</p>
+      <p>${expired
+        ? "نود إعلامك بأن مدة اشتراك متجرك قد انتهت."
+        : today
+          ? "نذكّرك بأن اشتراك متجرك ينتهي اليوم."
+          : `نذكّرك بأن اشتراك متجرك سينتهي خلال ${days} أيام.`}</p>
+      <div style="background:#f4f8f5;border-radius:10px;padding:16px;margin:18px 0">
+        <p style="margin:4px 0"><strong>المتجر:</strong> ${escapeHtml(p.shop_name)}</p>
+        <p style="margin:4px 0"><strong>نوع الاشتراك:</strong> ${plan}</p>
+        <p style="margin:4px 0"><strong>تاريخ الانتهاء:</strong> ${escapeHtml(endDate)}</p>
+      </div>
+      <p>لتجنب انقطاع ظهور متجرك وعروضه، يرجى الدخول إلى لوحة التاجر ثم قسم «اشتراكاتي» واتباع خطوات التجديد.</p>
+    `;
+    const html = shell(heading, body, "إدارة اشتراكي");
+    const text = expired
+      ? `انتهى اشتراك متجرك ${p.shop_name} بتاريخ ${endDate}. ادخل إلى لوحة التاجر في ${SITE_URL} لتجديد الاشتراك.`
+      : `تذكير: ${today ? "ينتهي اشتراك متجرك اليوم" : `يتبقى ${days} أيام على انتهاء اشتراكك`}. المتجر: ${p.shop_name}. تاريخ الانتهاء: ${endDate}. ${SITE_URL}`;
+    return { subject, html, text };
+  }
+
   const plan = p.plan_code === "yearly" ? "سنوي" : "شهري";
   const endDate = p.ends_at ? new Intl.DateTimeFormat("ar", { dateStyle: "long", timeZone: "Asia/Damascus" }).format(new Date(p.ends_at)) : "—";
   const subject = "تم تفعيل اشتراك متجرك – جوال سوريا";
@@ -74,7 +155,7 @@ function renderEmail(row: any) {
   return { subject, html, text };
 }
 
-Deno.serve(async (req) => {
+Deno.serve(withSupabase({ auth: "secret:jawal_email_dispatch" }, async (req, _ctx) => {
   if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
   if (!RESEND_API_KEY) return Response.json({ error: "RESEND_API_KEY is not configured" }, { status: 500 });
 
@@ -121,4 +202,4 @@ Deno.serve(async (req) => {
     await supabase.from("email_outbox").update({ status: "failed", next_attempt_at: new Date(Date.now() + Math.min(16, 2 ** (row.attempts + 1)) * 60_000).toISOString(), last_error: message.slice(0, 1000) }).eq("id", row.id);
     return Response.json({ error: message }, { status: 502 });
   }
-});
+}));
