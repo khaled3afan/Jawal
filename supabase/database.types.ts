@@ -45,6 +45,40 @@ export type Database = {
           },
         ]
       }
+      admin_audit_logs: {
+        Row: {
+          action: string
+          actor_id: string | null
+          created_at: string
+          entity_id: string | null
+          entity_table: string
+          id: number
+          new_data: Json | null
+          old_data: Json | null
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id?: string | null
+          created_at?: string
+          entity_id?: string | null
+          entity_table: string
+          id?: never
+          new_data?: Json | null
+          old_data?: Json | null
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          created_at?: string
+          entity_id?: string | null
+          entity_table?: string
+          id?: never
+          new_data?: Json | null
+          old_data?: Json | null
+        }
+        Relationships: []
+      }
       admins: {
         Row: {
           created_at: string
@@ -603,6 +637,7 @@ export type Database = {
       }
       orders: {
         Row: {
+          admin_note: string | null
           buyer_id: string
           created_at: string
           customer_name: string
@@ -620,6 +655,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          admin_note?: string | null
           buyer_id: string
           created_at?: string
           customer_name: string
@@ -636,6 +672,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          admin_note?: string | null
           buyer_id?: string
           created_at?: string
           customer_name?: string
@@ -771,11 +808,63 @@ export type Database = {
           },
         ]
       }
+      product_shop_review_reports: {
+        Row: {
+          admin_note: string | null
+          created_at: string
+          details: string | null
+          id: string
+          reason: string
+          reporter_id: string
+          review_id: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          admin_note?: string | null
+          created_at?: string
+          details?: string | null
+          id?: string
+          reason: string
+          reporter_id: string
+          review_id: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+        }
+        Update: {
+          admin_note?: string | null
+          created_at?: string
+          details?: string | null
+          id?: string
+          reason?: string
+          reporter_id?: string
+          review_id?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_shop_review_reports_review_id_fkey"
+            columns: ["review_id"]
+            isOneToOne: false
+            referencedRelation: "product_shop_reviews"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       product_shop_reviews: {
         Row: {
           comment: string | null
           created_at: string
           id: string
+          moderated_at: string | null
+          moderated_by: string | null
+          moderation_note: string | null
+          moderation_status: string
           order_id: string
           order_item_id: string | null
           product_id: string | null
@@ -788,6 +877,10 @@ export type Database = {
           comment?: string | null
           created_at?: string
           id?: string
+          moderated_at?: string | null
+          moderated_by?: string | null
+          moderation_note?: string | null
+          moderation_status?: string
           order_id: string
           order_item_id?: string | null
           product_id?: string | null
@@ -799,6 +892,10 @@ export type Database = {
           comment?: string | null
           created_at?: string
           id?: string
+          moderated_at?: string | null
+          moderated_by?: string | null
+          moderation_note?: string | null
+          moderation_status?: string
           order_id?: string
           order_item_id?: string | null
           product_id?: string | null
@@ -1586,6 +1683,10 @@ export type Database = {
           status: Database["public"]["Enums"]["request_status"]
         }[]
       }
+      admin_review_review_report: {
+        Args: { p_action: string; p_admin_note?: string; p_report_id: string }
+        Returns: undefined
+      }
       admin_review_shop_branch_request: {
         Args: { p_action: string; p_admin_note?: string; p_request_id: string }
         Returns: {
@@ -1607,9 +1708,17 @@ export type Database = {
           user_id: string
         }[]
       }
+      admin_set_review_moderation: {
+        Args: { p_note?: string; p_review_id: string; p_status: string }
+        Returns: undefined
+      }
       admin_set_usd_syp_rate: {
         Args: { p_captured_at: string; p_rate: number; p_source: string }
         Returns: string
+      }
+      admin_update_shop_order: {
+        Args: { p_action: string; p_admin_note?: string; p_order_id: string }
+        Returns: undefined
       }
       customer_cancel_shop_order: {
         Args: { p_order_id: string }
