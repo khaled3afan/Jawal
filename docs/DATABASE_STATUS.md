@@ -8,15 +8,15 @@ PostgreSQL: 17.12 — Region: `eu-central-1`
 
 | العنصر | النتيجة |
 |---|---:|
-| جداول public | 31 |
-| جداول public مع RLS | 31/31 |
-| سياسات RLS في public | 86 |
+| جداول public | 32 |
+| جداول public مع RLS | 32/32 |
+| سياسات RLS في public | 87 |
 | دوال public | 34 |
 | دوال private | 10 |
-| مشغلات public | 52 |
-| فهارس public | 116 |
-| ملفات الترحيل في Supabase | 51 |
-| ملفات الترحيل المطابقة في GitHub | 51/51 |
+| مشغلات public | 55 |
+| فهارس public | 118 |
+| ملفات الترحيل في Supabase | 52 |
+| ملفات الترحيل المطابقة في GitHub | 52/52 |
 | منتجات معتمدة | 215 |
 | متغيرات منتجات | 13 |
 | علاقات توافق | 8 |
@@ -39,14 +39,14 @@ PostgreSQL: 17.12 — Region: `eu-central-1`
 
 ## الجداول الفعلية
 
-`accessory_compatibility`, `admin_audit_logs`, `admins`, `brands`, `categories`, `email_outbox`, `exchange_rates`, `governorates`, `homepage_product_highlights`, `merchant_applications`, `merchant_trial_claims`, `mobile_operators`, `operator_services`, `order_items`, `order_status_history`, `orders`, `product_images`, `product_requests`, `product_shop_review_reports`, `product_shop_reviews`, `product_variants`, `products`, `profiles`, `shop_branch_requests`, `shop_contacts`, `shop_products`, `shop_subscriptions`, `shops`, `subscription_payment_requests`, `subscription_payment_settings`, `syrian_admin_areas`.
+`accessory_compatibility`, `admin_audit_logs`, `admin_order_notes`, `admins`, `brands`, `categories`, `email_outbox`, `exchange_rates`, `governorates`, `homepage_product_highlights`, `merchant_applications`, `merchant_trial_claims`, `mobile_operators`, `operator_services`, `order_items`, `order_status_history`, `orders`, `product_images`, `product_requests`, `product_shop_review_reports`, `product_shop_reviews`, `product_variants`, `products`, `profiles`, `shop_branch_requests`, `shop_contacts`, `shop_products`, `shop_subscriptions`, `shops`, `subscription_payment_requests`, `subscription_payment_settings`, `syrian_admin_areas`.
 
 ## الترحيلات وإعادة البناء
 
 - أضيف العمود `homepage_product_highlights.featured_badge` بنص افتراضي `رائج` وحد أقصى 40 حرفاً عبر Migration `20261215172543_customize_featured_product_badges`؛ بقيت صلاحيات الجدول وسياسات RLS كما هي.
 
-- سجل Supabase يحتوي على 51 ترحيلاً.
-- ملفات GitHub تطابق الإصدارات والأسماء المسجلة في Supabase: 51/51.
+- سجل Supabase يحتوي على 52 ترحيلاً.
+- ملفات GitHub تطابق الإصدارات والأسماء المسجلة في Supabase: 52/52.
 - أثناء المراجعة ظهر اختلاف في اسمي/إصداري آخر ترحيلين الخاصين بتحديثات الطلبات وسجل حالاتها. تمت مطابقة أسماء الملفين مع سجلات Supabase بعد التحقق من محتواهما ومقارنته بالبنية الحية.
 - الترحيلان المعتمدان في GitHub:
   - `20261211121051_enable_order_realtime_updates.sql`
@@ -125,7 +125,7 @@ PostgreSQL: 17.12 — Region: `eu-central-1`
 ## إدارة الطلبات والتقييمات وسجل التدقيق — 15 ديسمبر 2026
 
 - أصبح عدد جداول public هو 31، وجميعها مفعّل عليها RLS.
-- أضيف `orders.admin_note` للملاحظات الداخلية التي لا تُعرض على العميل أو التاجر.
+- أضيف `admin_order_notes` للملاحظات الداخلية، ولا يوجد عمود ملاحظة إدارية في جدول الطلبات.
 - أضيفت حقول `moderation_status`, `moderation_note`, `moderated_by`, `moderated_at` إلى `product_shop_reviews`. الحالة الافتراضية لكل التقييمات الموجودة `published`.
 - سياسة قراءة التقييمات تسمح للعامة بقراءة المنشور فقط، ولصاحب التقييم والمدير بقراءة تقييمه/كل التقييمات وفق الصلاحية.
 - أضيف جدول `product_shop_review_reports` للإبلاغ عن تقييم، مع قيد يمنع المستخدم من إرسال أكثر من بلاغ واحد عن التقييم نفسه.
@@ -140,4 +140,13 @@ PostgreSQL: 17.12 — Region: `eu-central-1`
 - أضيفت RPC `admin_get_profiles_for_users(uuid[])` وتعيد فقط `id`, `display_name`, `phone` للمدير، بعد التحقق من صلاحية المدير، وبحد أقصى 1000 معرّف.
 - لم نوسّع سياسة RLS على جدول `profiles`؛ بقيت البيانات الأخرى مثل الموقع المحفوظ والتفضيلات غير متاحة عبر هذا المسار.
 - نجح اختبار الدالة ضمن دور authenticated بعد تعيين claim المدير داخل معاملة تم التراجع عنها.
-- أصبح عدد دوال public 34 وعدد ملفات الترحيل 51، وإصدارات الملفات مطابقة لسجل Supabase 51/51.
+- أصبح عدد دوال public 34 وعدد ملفات الترحيل 51، وإصدارات الملفات مطابقة لسجل Supabase 52/52.
+
+
+## حماية الملاحظات الإدارية وصلاحيات الجداول — 15 ديسمبر 2026
+
+- أضيف جدول `admin_order_notes` منفصل لتخزين ملاحظات الإدارة على الطلبات كسجل متراكم، مع RLS يسمح بالقراءة للمديرين فقط.
+- أزيل العمود `orders.admin_note` من جدول الطلبات حتى لا تكون الملاحظات الداخلية متاحة عبر صلاحيات قراءة الطلبات الممنوحة للعميل والتاجر.
+- أضيف trigger لتسجيل إنشاء الملاحظة في `admin_audit_logs`، مع استبعاد نص الملاحظة من نسخة before/after في سجل التدقيق.
+- سُحبت صلاحيات anon عن جدول البلاغات، وسُحبت صلاحية INSERT من authenticated على سجل التدقيق؛ مُنحت INSERT إلى service_role فقط لتسجيل إجراءات Edge Function.
+- اختبار SQL داخل معاملة تم التراجع عنها أثبت تخزين الملاحظة، وتسجيل حدث التدقيق، ومنع مستخدم غير إداري من قراءة الملاحظات الداخلية.
