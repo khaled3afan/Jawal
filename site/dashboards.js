@@ -81,7 +81,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
   const field = (label,id,type,value,extra) => '<div><label class="label" for="'+id+'">'+label+'</label><input class="field" id="'+id+'" type="'+(type||'text')+'" value="'+esc(value||'')+'" '+(extra||'')+'></div>';
   const options = (rows,idField,labelField,selected) => rows.map(row => '<option value="'+esc(row[idField])+'" '+(String(row[idField])===String(selected)?'selected':'')+'>'+esc(row[labelField])+'</option>').join('');
   const tabsFor = () => role==='admin'
-    ? [['overview','نظرة عامة'],['users','إدارة المستخدمين'],['allOrders','طلبات المنصة'],['reviews','التقييمات والبلاغات'],['audit','سجل العمليات'],['homepage','مختارات الرئيسية'],['rates','سعر الصرف'],['merchantApplications','طلبات التجار'],['requests','طلبات المنتجات'],['products','الكتالوج'],['shops','التجار والمتاجر'],['payments','طلبات الاشتراك'],['paymentSettings','إعدادات الدفع'],['categories','الأقسام والعلامات'],['operators','شركات الاتصالات'],...(primaryAdmin?[['admins','إدارة المديرين']]:[]),['profile','ملفي']]
+    ? [['overview','نظرة عامة'],['users','إدارة المستخدمين'],['allOrders','طلبات المنصة'],['reviews','التقييمات والبلاغات'],...(primaryAdmin?[['audit','سجل العمليات']]:[]),['homepage','مختارات الرئيسية'],['rates','سعر الصرف'],['merchantApplications','طلبات التجار'],['requests','طلبات المنتجات'],['products','الكتالوج'],['shops','التجار والمتاجر'],['payments','طلبات الاشتراك'],['paymentSettings','إعدادات الدفع'],['categories','الأقسام والعلامات'],['operators','شركات الاتصالات'],...(primaryAdmin?[['admins','إدارة المديرين']]:[]),['profile','ملفي']]
     : role==='merchant'
       ? [['overview','نظرة عامة'],['orders','طلبات العملاء'],['shops','متاجري'],['subscriptions','اشتراكاتي'],['offers','عروضي وأسعاري'],['requests','طلبات المنتجات'],['profile','ملفي']]
       : [['overview','نظرة عامة'],['orders','طلباتي من المتاجر'],['merchantApplication','طلب حساب تاجر'],['profile','ملفي']];
@@ -116,7 +116,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
         if (tab==='users') return await adminUsers(target);
         if (tab==='allOrders') return await adminOrders(target);
         if (tab==='reviews') return await adminReviews(target);
-        if (tab==='audit') return await adminAudit(target);
+        if (tab==='audit' && primaryAdmin) return await adminAudit(target);
         if (tab==='homepage') return await adminHomepageFeatures(target);
         if (tab==='rates') return await adminRates(target);
         if (tab==='merchantApplications') return await adminMerchantApplications(target);
@@ -917,6 +917,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
   }
 
   async function adminAudit(target) {
+    if(!primaryAdmin){target.innerHTML=note('ليس لديك صلاحية الاطلاع على سجل العمليات الإدارية.','error');return;}
     const result=await query(supabase.from('admin_audit_logs').select('id,actor_id,action,entity_table,entity_id,old_data,new_data,created_at').order('created_at',{ascending:false}).limit(500));
     const rows=result.data||[],ids=[...new Set(rows.map(r=>r.actor_id).filter(Boolean))];
     const profiles=ids.length?await query(supabase.rpc('admin_get_profiles_for_users',{p_user_ids:ids})):{data:[]};
