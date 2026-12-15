@@ -1614,6 +1614,25 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
   async function adminPaymentSettings(target) {
     const result=await query(supabase.from('subscription_payment_settings').select('*').eq('id',1).single());
     const s=result.data;
+    if(!primaryAdmin){
+      const yesNo=value=>value?'مفعّل':'معطّل';
+      target.innerHTML=shell('إعدادات الاشتراكات والدفع','صلاحية عرض فقط؛ تعديل وسائل الدفع وأسعار الاشتراكات متاح للمالك الأساسي حصراً.',
+        '<div class="table-scroll"><table class="admin-data-table"><tbody>'+
+        '<tr><th colspan="2">شام كاش</th></tr>'+
+        '<tr><td>حالة الوسيلة</td><td>'+yesNo(s.shamcash_enabled)+'</td></tr>'+
+        '<tr><td>رقم المحفظة</td><td>'+esc(s.shamcash_wallet_number||'—')+'</td></tr>'+
+        '<tr><td>اسم صاحب المحفظة</td><td>'+esc(s.shamcash_account_name||'—')+'</td></tr>'+
+        '<tr><td>الاشتراك الشهري</td><td>'+esc(s.monthly_price_syp??'—')+' ل.س</td></tr>'+
+        '<tr><td>الاشتراك السنوي</td><td>'+esc(s.yearly_price_syp??'—')+' ل.س</td></tr>'+
+        '<tr><th colspan="2">واتساب</th></tr>'+
+        '<tr><td>حالة الوسيلة</td><td>'+yesNo(s.whatsapp_enabled)+'</td></tr>'+
+        '<tr><td>رقم واتساب الإدارة</td><td>'+esc(s.whatsapp_number||'—')+'</td></tr>'+
+        '<tr><th colspan="2">تعليمات الدفع</th></tr>'+
+        '<tr><td colspan="2">'+esc(s.transfer_instructions||'—')+'</td></tr>'+
+        '</tbody></table></div>')+
+        note('يمكنك الاطلاع على الإعدادات الحالية فقط. لا تملك صلاحية تعديلها.','');
+      return;
+    }
     target.innerHTML=shell('إعدادات الاشتراكات والدفع','تظهر هذه البيانات للتجار فقط. لا تفعّل وسيلة دفع قبل إدخال بياناتها وأسعارها الصحيحة.',
       '<form id="paymentSettingsForm" class="formgrid">'+
       '<div class="full"><h4>شام كاش</h4><label><input id="psShamEnabled" type="checkbox" '+(s.shamcash_enabled?'checked':'')+'> تفعيل الدفع عبر شام كاش</label></div>'+
