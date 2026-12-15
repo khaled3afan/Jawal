@@ -10,6 +10,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
   let role = 'customer';
   let activeTab = 'overview';
   let admin = false;
+  let primaryAdmin = false;
   let orderRealtimeChannel = null;
   let orderRealtimeKey = '';
   const watchOrderUpdates = column => {
@@ -79,7 +80,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
   const field = (label,id,type,value,extra) => '<div><label class="label" for="'+id+'">'+label+'</label><input class="field" id="'+id+'" type="'+(type||'text')+'" value="'+esc(value||'')+'" '+(extra||'')+'></div>';
   const options = (rows,idField,labelField,selected) => rows.map(row => '<option value="'+esc(row[idField])+'" '+(String(row[idField])===String(selected)?'selected':'')+'>'+esc(row[labelField])+'</option>').join('');
   const tabsFor = () => role==='admin'
-    ? [['overview','نظرة عامة'],['homepage','مختارات الرئيسية'],['rates','سعر الصرف'],['merchantApplications','طلبات التجار'],['requests','طلبات المنتجات'],['products','الكتالوج'],['shops','التجار والمتاجر'],['payments','طلبات الاشتراك'],['paymentSettings','إعدادات الدفع'],['categories','الأقسام والعلامات'],['operators','شركات الاتصالات'],['profile','ملفي']]
+    ? [['overview','نظرة عامة'],['homepage','مختارات الرئيسية'],['rates','سعر الصرف'],['merchantApplications','طلبات التجار'],['requests','طلبات المنتجات'],['products','الكتالوج'],['shops','التجار والمتاجر'],['payments','طلبات الاشتراك'],['paymentSettings','إعدادات الدفع'],['categories','الأقسام والعلامات'],['operators','شركات الاتصالات'],...(primaryAdmin?[['admins','إدارة المديرين']]:[]),['profile','ملفي']]
     : role==='merchant'
       ? [['overview','نظرة عامة'],['orders','طلبات العملاء'],['shops','متاجري'],['subscriptions','اشتراكاتي'],['offers','عروضي وأسعاري'],['requests','طلبات المنتجات'],['profile','ملفي']]
       : [['overview','نظرة عامة'],['orders','طلباتي من المتاجر'],['merchantApplication','طلب حساب تاجر'],['profile','ملفي']];
@@ -90,6 +91,8 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
     try {
       const adminCheck = await supabase.rpc('is_current_user_admin');
       admin = !adminCheck.error && adminCheck.data === true;
+      const primaryCheck = admin ? await supabase.rpc('is_current_user_primary_admin') : {data:false,error:null};
+      primaryAdmin = !primaryCheck.error && primaryCheck.data === true;
       role = admin ? 'admin' : (profile()?.account_type === 'merchant' ? 'merchant' : 'customer');
       const title = role==='admin' ? 'لوحة تحكم المدير' : role==='merchant' ? 'لوحة التاجر' : 'حساب المستخدم';
       const subtitle = role==='admin' ? 'إدارة المنصة والكتالوج والأسعار والطلبات' : role==='merchant' ? 'إدارة متاجرك وعروضك وأسعارك' : 'إعدادات حسابك وطلباتك في جوال سوريا';
@@ -103,6 +106,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
     try {
       if (role==='admin') {
         if (tab==='overview') return await adminOverview(target);
+        if (tab==='admins' && primaryAdmin) return await adminManagers(target);
         if (tab==='homepage') return await adminHomepageFeatures(target);
         if (tab==='rates') return await adminRates(target);
         if (tab==='merchantApplications') return await adminMerchantApplications(target);
@@ -790,6 +794,51 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       }
       const result=await supabase.from('shop_products').update(patch).eq('id',id);
       if(result.error)alert(result.error.message);else alert('تم تحديث العرض.');
+    }));
+  }
+
+
+  async function adminManagers(target) {
+    const [adminsResult] = await Promise.all([
+      query(supabase.rpc('admin_list_admins'))
+    ]);
+    const managers = adminsResult.data || [];
+    target.innerHTML = shell('إضافة مدير ثانٍ','ابحث عن مستخدم مسجل ببريده الإلكتروني، ثم عيّنه مديراً. لا يمكن للمدير الثاني إدارة المديرين.',
+      '<form id="adminUserSearch" class="formgrid">'+
+      field('البريد الإلكتروني للمستخدم','adminUserEmail','email','','autocomplete="off" required')+
+      '<div class="full"><button class="btn" type="submit">بحث عن مستخدم</button><span id="adminUserSearchMessage" role="status" aria-live="polite"></span></div></form>'+
+      '<div id="adminUserSearchResults"></div>')+
+      shell('المديرون الحاليون','المدير الرئيسي لا يمكن إزالته. يمكنك إزالة المدير الثاني عند الحاجة.',
+      '<div class="table-scroll"><table class="admin-data-table"><thead><tr><th>الاسم</th><th>البريد الإلكتروني</th><th>الصلاحية</th><th>الإجراء</th></tr></thead><tbody>'+
+      managers.map(item=>'<tr><td>'+esc(item.display_name||'—')+'</td><td>'+esc(item.email)+'</td><td>'+(item.role==='owner'?'المدير الرئيسي':'مدير ثانٍ')+'</td><td>'+(item.role==='owner'?'<span class="muted">محمي</span>':'<button type="button" class="btn danger" data-remove-admin="'+esc(item.user_id)+'">إزالة المدير</button>')+'</td></tr>').join('')+
+      '</tbody></table></div>');
+    const searchForm=$('adminUserSearch');
+    searchForm.addEventListener('submit',async event=>{
+      event.preventDefault();
+      const email=$('adminUserEmail').value.trim();
+      const message=$('adminUserSearchMessage'),results=$('adminUserSearchResults');
+      message.textContent='جارٍ البحث…';results.innerHTML='';
+      const result=await supabase.rpc('admin_search_users',{p_email:email});
+      if(result.error){message.innerHTML=note(result.error.message,'error');return;}
+      const users=result.data||[];
+      message.textContent=users.length?'اختر الحساب الصحيح من النتائج:':'لم يتم العثور على مستخدم غير معيّن كمدير بهذا البريد.';
+      results.innerHTML=users.length?'<div class="table-scroll"><table class="admin-data-table"><thead><tr><th>الاسم</th><th>البريد الإلكتروني</th><th>نوع الحساب</th><th></th></tr></thead><tbody>'+
+        users.map(user=>'<tr><td>'+esc(user.display_name||'—')+'</td><td>'+esc(user.email)+'</td><td>'+esc(user.account_type||'customer')+'</td><td><button type="button" class="btn" data-promote-admin="'+esc(user.user_id)+'">تعيينه مديراً</button></td></tr>').join('')+
+        '</tbody></table></div>':'';
+      results.querySelectorAll('[data-promote-admin]').forEach(button=>button.addEventListener('click',async()=>{
+        if(!confirm('هل تريد منح هذا المستخدم صلاحيات المدير؟'))return;
+        button.disabled=true;
+        const added=await supabase.rpc('admin_add_admin_by_email',{p_email:users.find(u=>u.user_id===button.dataset.promoteAdmin)?.email});
+        if(added.error){message.innerHTML=note(added.error.message,'error');button.disabled=false;return;}
+        renderTab('admins','تمت إضافة المدير الثاني بنجاح.');
+      }));
+    });
+    target.querySelectorAll('[data-remove-admin]').forEach(button=>button.addEventListener('click',async()=>{
+      if(!confirm('هل أنت متأكد من إزالة صلاحيات المدير عن هذا الحساب؟'))return;
+      button.disabled=true;
+      const removed=await supabase.rpc('admin_remove_admin',{p_user_id:button.dataset.removeAdmin});
+      if(removed.error){alert(removed.error.message);button.disabled=false;return;}
+      renderTab('admins','تمت إزالة صلاحيات المدير.');
     }));
   }
 
