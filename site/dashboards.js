@@ -81,7 +81,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
   const field = (label,id,type,value,extra) => '<div><label class="label" for="'+id+'">'+label+'</label><input class="field" id="'+id+'" type="'+(type||'text')+'" value="'+esc(value||'')+'" '+(extra||'')+'></div>';
   const options = (rows,idField,labelField,selected) => rows.map(row => '<option value="'+esc(row[idField])+'" '+(String(row[idField])===String(selected)?'selected':'')+'>'+esc(row[labelField])+'</option>').join('');
   const tabsFor = () => role==='admin'
-    ? [['overview','نظرة عامة'],['users','إدارة المستخدمين'],['allOrders','طلبات المنصة'],['reviews','التقييمات والبلاغات'],...(primaryAdmin?[['audit','سجل العمليات']]:[]),['homepage','مختارات الرئيسية'],['rates','سعر الصرف'],['merchantApplications','طلبات التجار'],['requests','طلبات المنتجات'],['products','الكتالوج'],['shops','التجار والمتاجر'],['payments','طلبات الاشتراك'],...(primaryAdmin?[['finance','المالية']]:[]),['paymentSettings','إعدادات الدفع'],['categories','الأقسام والعلامات'],['operators','شركات الاتصالات'],...(primaryAdmin?[['admins','إدارة المديرين']]:[]),['profile','ملفي']]
+    ? [['overview','نظرة عامة'],['users','إدارة المستخدمين'],['allOrders','طلبات المنصة'],['reviews','التقييمات والبلاغات'],...(primaryAdmin?[['audit','سجل العمليات']]:[]),['homepage','مختارات الرئيسية'],['rates','سعر الصرف'],['merchantApplications','طلبات التجار'],['requests','طلبات المنتجات'],['products','الكتالوج'],['shops','التجار والمتاجر'],...(primaryAdmin?[['payments','طلبات الاشتراك'],['finance','المالية']]:[]),['paymentSettings','إعدادات الدفع'],['categories','الأقسام والعلامات'],['operators','شركات الاتصالات'],...(primaryAdmin?[['admins','إدارة المديرين']]:[]),['profile','ملفي']]
     : role==='merchant'
       ? [['overview','نظرة عامة'],['orders','طلبات العملاء'],['shops','متاجري'],['subscriptions','اشتراكاتي'],['offers','عروضي وأسعاري'],['requests','طلبات المنتجات'],['profile','ملفي']]
       : [['overview','نظرة عامة'],['orders','طلباتي من المتاجر'],['merchantApplication','طلب حساب تاجر'],['profile','ملفي']];
@@ -123,7 +123,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
         if (tab==='requests') return await adminRequests(target);
         if (tab==='products') return await adminProducts(target);
         if (tab==='shops') return await adminShops(target);
-        if (tab==='payments') return await adminPaymentRequests(target);
+        if (tab==='payments' && primaryAdmin) return await adminPaymentRequests(target);
         if (tab==='finance' && primaryAdmin) return await adminFinance(target);
         if (tab==='paymentSettings') return await adminPaymentSettings(target);
         if (tab==='categories') return await adminTaxonomy(target);
@@ -1087,12 +1087,12 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       '<div class="dash-heading"><div><strong>ملخص النشاط</strong><div class="muted">آخر تحديث عند فتح هذه الصفحة</div></div><span class="tag">'+taskCount+' مهام معلقة</span></div>'+
       stats([stat(merchantCount,'حسابات التجار'),stat(shopCount,'المتاجر الفعلية'),stat(productCount,'منتجات الكتالوج'),stat(orders.count||0,'إجمالي الطلبات'),stat(orders7d.count||0,'طلبات آخر 7 أيام'),stat(activeSubs.count||0,'اشتراكات سارية')])+
       '<div class="dash-heading" style="margin-top:20px"><div><strong>المهام التي تحتاج إلى إجراء</strong><div class="muted">اضغط للانتقال مباشرة إلى القسم المعني.</div></div></div>'+
-      stats([stat(pendingOrders.count||0,'طلبات عملاء بانتظار المتجر'),stat(pendingProducts.count||0,'طلبات منتجات معلقة'),stat(merchantApps.count||0,'طلبات تجار معلقة'),stat(pendingPayments.count||0,'طلبات دفع بانتظار المراجعة'),stat(pendingReports.count||0,'بلاغات تقييم معلقة'),stat(expiringSubs.count||0,'اشتراكات تنتهي خلال 14 يوماً')])+
+      stats([stat(pendingOrders.count||0,'طلبات عملاء بانتظار المتجر'),stat(pendingProducts.count||0,'طلبات منتجات معلقة'),stat(merchantApps.count||0,'طلبات تجار معلقة'),...(primaryAdmin?[stat(pendingPayments.count||0,'طلبات دفع بانتظار المراجعة')]:[]),stat(pendingReports.count||0,'بلاغات تقييم معلقة'),stat(expiringSubs.count||0,'اشتراكات تنتهي خلال 14 يوماً')])+
       '<div class="dash-actions">'+
       '<button class="btn ghost" data-admin-go="allOrders">مراجعة الطلبات</button>'+
       '<button class="btn ghost" data-admin-go="requests">طلبات المنتجات</button>'+
       '<button class="btn ghost" data-admin-go="merchantApplications">طلبات التجار</button>'+
-      '<button class="btn ghost" data-admin-go="payments">طلبات الدفع</button>'+
+      (primaryAdmin?'<button class="btn ghost" data-admin-go="payments">طلبات الدفع</button>':'')+
       '<button class="btn ghost" data-admin-go="reviews">التقييمات والبلاغات</button>'+
       '<button class="btn ghost" data-admin-go="shops">المتاجر والاشتراكات</button>'+
       '</div>'+
