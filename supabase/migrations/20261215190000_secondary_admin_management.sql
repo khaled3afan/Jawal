@@ -3,7 +3,10 @@ alter table public.admins
   add column if not exists role text not null default 'admin';
 
 -- The existing administrator remains the sole primary administrator.
-update public.admins set role = 'owner';
+update public.admins
+set role = 'owner'
+where role = 'admin'
+  and not exists (select 1 from public.admins where role = 'owner');
 
 alter table public.admins drop constraint if exists admins_role_check;
 alter table public.admins
