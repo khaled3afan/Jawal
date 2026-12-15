@@ -14,6 +14,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
   let primaryAdminIssue = '';
   let orderRealtimeChannel = null;
   let orderRealtimeKey = '';
+  let notificationRealtimeChannel = null;
   const watchOrderUpdates = column => {
     const userId=session()?.user?.id;
     if(!userId||!supabase.channel)return;
@@ -33,7 +34,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
     activeTab = initial || tabs[0][0];
     $('accountTitle').textContent = title;
     $('accountSubtitle').textContent = subtitle;
-    const tabIcons = {overview:'📊',finance:'💰',homepage:'⭐',rates:'💱',merchantApplications:'🧑‍💼',requests:'📨',products:'📦',shops:'🏪',payments:'💳',paymentSettings:'⚙️',categories:'🏷️',profile:'👤',operators:'📶',orders:'🧾',subscriptions:'📅',offers:'💰',merchantApplication:'🤝',users:'👥',allOrders:'🧾',reviews:'⭐',audit:'📋'};
+    const tabIcons = {notifications:'🔔',overview:'📊',finance:'💰',homepage:'⭐',rates:'💱',merchantApplications:'🧑‍💼',requests:'📨',products:'📦',shops:'🏪',payments:'💳',paymentSettings:'⚙️',categories:'🏷️',profile:'👤',operators:'📶',orders:'🧾',subscriptions:'📅',offers:'💰',merchantApplication:'🤝',users:'👥',allOrders:'🧾',reviews:'⭐',audit:'📋'};
     const tabsElement = $('accountTabs');
     tabsElement.className = 'tabs'+(role==='admin'?' tabs-admin':'');
     tabsElement.innerHTML = tabs.map(tab => '<button type="button" class="tab '+(tab[0]===activeTab?'active':'')+'" data-dash-tab="'+esc(tab[0])+'"><span class="tab-icon" aria-hidden="true">'+(tabIcons[tab[0]]||'📌')+'</span><span class="tab-label">'+esc(tab[1])+'</span></button>').join('');
@@ -81,7 +82,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
   const field = (label,id,type,value,extra) => '<div><label class="label" for="'+id+'">'+label+'</label><input class="field" id="'+id+'" type="'+(type||'text')+'" value="'+esc(value||'')+'" '+(extra||'')+'></div>';
   const options = (rows,idField,labelField,selected) => rows.map(row => '<option value="'+esc(row[idField])+'" '+(String(row[idField])===String(selected)?'selected':'')+'>'+esc(row[labelField])+'</option>').join('');
   const tabsFor = () => role==='admin'
-    ? [['overview','نظرة عامة'],['users','إدارة المستخدمين'],['allOrders','طلبات المنصة'],['reviews','التقييمات والبلاغات'],...(primaryAdmin?[['audit','سجل العمليات']]:[]),['homepage','مختارات الرئيسية'],['rates','سعر الصرف'],['merchantApplications','طلبات التجار'],['requests','طلبات المنتجات'],['products','الكتالوج'],['shops','التجار والمتاجر'],...(primaryAdmin?[['payments','طلبات الاشتراك'],['finance','المالية']]:[]),['paymentSettings','إعدادات الدفع'],['categories','الأقسام والعلامات'],['operators','شركات الاتصالات'],...(primaryAdmin?[['admins','إدارة المديرين']]:[]),['profile','ملفي']]
+    ? [['overview','نظرة عامة'],['notifications','الإشعارات'],['users','إدارة المستخدمين'],['allOrders','طلبات المنصة'],['reviews','التقييمات والبلاغات'],...(primaryAdmin?[['audit','سجل العمليات']]:[]),['homepage','مختارات الرئيسية'],['rates','سعر الصرف'],['merchantApplications','طلبات التجار'],['requests','طلبات المنتجات'],['products','الكتالوج'],['shops','التجار والمتاجر'],...(primaryAdmin?[['payments','طلبات الاشتراك'],['finance','المالية']]:[]),['paymentSettings','إعدادات الدفع'],['categories','الأقسام والعلامات'],['operators','شركات الاتصالات'],...(primaryAdmin?[['admins','إدارة المديرين']]:[]),['profile','ملفي']]
     : role==='merchant'
       ? [['overview','نظرة عامة'],['orders','طلبات العملاء'],['shops','متاجري'],['subscriptions','اشتراكاتي'],['offers','عروضي وأسعاري'],['requests','طلبات المنتجات'],['profile','ملفي']]
       : [['overview','نظرة عامة'],['orders','طلباتي من المتاجر'],['merchantApplication','طلب حساب تاجر'],['profile','ملفي']];
@@ -99,6 +100,12 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
         : (admin && !primaryAdmin ? 'الحساب لديه صلاحيات مدير، لكن النظام لا يتعرف عليه كمدير رئيسي (owner).' : '');
       if (primaryAdminIssue) console.error('[Jawal] Primary admin check:', primaryCheck.error || primaryCheck.data);
       role = admin ? 'admin' : (profile()?.account_type === 'merchant' ? 'merchant' : 'customer');
+      if (role==='admin' && supabase.channel && !notificationRealtimeChannel) {
+        notificationRealtimeChannel = supabase.channel('admin-notifications-'+session().user.id)
+          .on('postgres_changes',{event:'INSERT',schema:'public',table:'admin_notifications'},()=>{
+            if(activeTab==='notifications') renderTab('notifications');
+          }).subscribe();
+      }
       const title = role==='admin' ? 'لوحة تحكم المدير' : role==='merchant' ? 'لوحة التاجر' : 'حساب المستخدم';
       const subtitle = role==='admin' ? 'إدارة المنصة والكتالوج والأسعار والطلبات' : role==='merchant' ? 'إدارة متاجرك وعروضك وأسعارك' : 'إعدادات حسابك وطلباتك في جوال سوريا';
       setPage(title,subtitle,tabsFor(),'overview');
@@ -112,6 +119,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
     try {
       if (role==='admin') {
         if (tab==='overview') return await adminOverview(target);
+        if (tab==='notifications') return await adminNotifications(target);
         if (tab==='admins' && primaryAdmin) return await adminManagers(target);
         if (tab==='users') return await adminUsers(target);
         if (tab==='allOrders') return await adminOrders(target);
@@ -915,6 +923,86 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       if(result.error){message.textContent=result.error.message;button.disabled=false;return;}
       await renderTab('reviews',action==='resolved'?'تمت معالجة البلاغ.':'تم رفض البلاغ.');
     }));
+  }
+
+  async function adminNotifications(target) {
+    const adminId=session().user.id;
+    const [notificationsResult,readsResult]=await Promise.all([
+      query(supabase.from('admin_notifications').select('id,category,severity,title,body,target_tab,entity_type,entity_id,created_at').order('created_at',{ascending:false}).limit(300)),
+      query(supabase.from('admin_notification_reads').select('notification_id,read_at').eq('admin_id',adminId))
+    ]);
+    const notifications=notificationsResult.data||[];
+    const readMap=new Map((readsResult.data||[]).map(row=>[row.notification_id,row.read_at]));
+    const categoryLabels={general:'عام',merchant:'التجار',user:'المستخدمون'};
+    const severityLabels={info:'معلومة',success:'نجاح',warning:'يتطلب الانتباه',urgent:'عاجل'};
+    const counts={general:0,merchant:0,user:0};
+    notifications.forEach(item=>{if(!readMap.has(item.id))counts[item.category]=(counts[item.category]||0)+1;});
+    target.innerHTML=shell('مركز الإشعارات الإدارية','إشعارات تشغيلية مشتركة بين المديرين، مع حالة قراءة مستقلة لكل مدير.',
+      stats([stat(counts.general,'إشعارات عامة غير مقروءة'),stat(counts.merchant,'إشعارات التجار غير مقروءة'),stat(counts.user,'إشعارات المستخدمين غير مقروءة')])+
+      '<div class="formgrid" style="margin:14px 0">'+
+      '<div><label class="label" for="adminNotificationCategory">تصنيف الإشعارات</label><select class="field" id="adminNotificationCategory"><option value="all">جميع الإشعارات</option><option value="general">عام</option><option value="merchant">التجار</option><option value="user">المستخدمون</option></select></div>'+
+      '<div><label class="label" for="adminNotificationState">حالة القراءة</label><select class="field" id="adminNotificationState"><option value="all">الكل</option><option value="unread">غير مقروءة</option><option value="read">مقروءة</option></select></div>'+
+      '<div class="full"><button type="button" class="btn ghost" id="adminNotificationsMarkAll">تحديد الكل كمقروء</button></div></div>'+
+      '<div id="adminNotificationsList"></div>')+
+      shell('إضافة إشعار عام','يرسل تنبيهاً داخلياً يظهر لجميع المديرين، ولا يرسل رسالة إلى التجار أو المستخدمين.',
+        '<form id="adminGeneralNotificationForm" class="formgrid">'+
+        field('عنوان الإشعار','adminGeneralTitle','text','','maxlength="160" required')+
+        '<div class="full"><label class="label" for="adminGeneralBody">نص الإشعار</label><textarea class="field" id="adminGeneralBody" rows="3" maxlength="1000" required></textarea></div>'+
+        '<div class="full"><button class="btn" type="submit">نشر الإشعار العام</button><span id="adminGeneralMessage" role="status" aria-live="polite"></span></div></form>');
+    const list=$('adminNotificationsList');
+    const renderList=()=>{
+      const category=$('adminNotificationCategory').value;
+      const state=$('adminNotificationState').value;
+      const filtered=notifications.filter(item=>
+        (category==='all'||item.category===category) &&
+        (state==='all'||(state==='unread'?!readMap.has(item.id):readMap.has(item.id)))
+      );
+      list.innerHTML=filtered.length?'<div class="notification-stack">'+filtered.map(item=>{
+        const isRead=readMap.has(item.id);
+        return '<article class="panel notification-item" style="border-inline-start:4px solid '+(isRead?'#d7ded9':item.severity==='urgent'?'#c43b3b':item.severity==='warning'?'#d28a24':'#268453')+';margin:10px 0">'+
+          '<div class="dash-heading"><div><span class="tag">'+categoryLabels[item.category]+'</span> <span class="tag">'+severityLabels[item.severity]+'</span> '+(isRead?'<span class="muted">مقروء</span>':'<strong class="muted">جديد</strong>')+
+          '<h3 style="margin:8px 0 4px">'+esc(item.title)+'</h3><div>'+esc(item.body)+'</div><div class="muted">'+dateText(item.created_at)+'</div></div></div>'+
+          '<div class="dash-actions">'+(item.target_tab?'<button type="button" class="btn" data-notification-open="'+item.id+'" data-notification-tab="'+esc(item.target_tab)+'">فتح القسم المرتبط</button>':'')+
+          (!isRead?'<button type="button" class="btn ghost" data-notification-read="'+item.id+'">تحديد كمقروء</button>':'')+'</div></article>';
+      }).join('')+'</div>':'<div class="empty">لا توجد إشعارات تطابق عوامل التصفية.</div>';
+      list.querySelectorAll('[data-notification-read]').forEach(button=>button.addEventListener('click',async()=>{
+        button.disabled=true;
+        const id=button.dataset.notificationRead;
+        const result=await supabase.from('admin_notification_reads').upsert({notification_id:id,admin_id:adminId,read_at:new Date().toISOString()},{onConflict:'notification_id,admin_id'});
+        if(result.error){alert(result.error.message);button.disabled=false;return;}
+        readMap.set(id,new Date().toISOString());renderList();
+      }));
+      list.querySelectorAll('[data-notification-open]').forEach(button=>button.addEventListener('click',async()=>{
+        const id=button.dataset.notificationOpen,tab=button.dataset.notificationTab;
+        if(!readMap.has(id)){
+          const result=await supabase.from('admin_notification_reads').upsert({notification_id:id,admin_id:adminId,read_at:new Date().toISOString()},{onConflict:'notification_id,admin_id'});
+          if(result.error){alert(result.error.message);return;}
+          readMap.set(id,new Date().toISOString());
+        }
+        selectTab(tab);
+      }));
+    };
+    $('adminNotificationCategory').addEventListener('change',renderList);
+    $('adminNotificationState').addEventListener('change',renderList);
+    $('adminNotificationsMarkAll').addEventListener('click',async()=>{
+      const unread=notifications.filter(item=>!readMap.has(item.id));
+      if(!unread.length)return;
+      const now=new Date().toISOString();
+      const result=await supabase.from('admin_notification_reads').upsert(unread.map(item=>({notification_id:item.id,admin_id:adminId,read_at:now})),{onConflict:'notification_id,admin_id'});
+      if(result.error){alert(result.error.message);return;}
+      unread.forEach(item=>readMap.set(item.id,now));renderList();
+    });
+    $('adminGeneralNotificationForm').addEventListener('submit',async event=>{
+      event.preventDefault();
+      const button=event.currentTarget.querySelector('button[type="submit"]');
+      const message=$('adminGeneralMessage');button.disabled=true;message.textContent='جارٍ النشر…';
+      const result=await supabase.rpc('admin_create_general_notification',{
+        p_title:$('adminGeneralTitle').value.trim(),p_body:$('adminGeneralBody').value.trim()
+      });
+      if(result.error){message.textContent=result.error.message;button.disabled=false;return;}
+      renderTab('notifications','تم نشر الإشعار العام لجميع المديرين.');
+    });
+    renderList();
   }
 
   async function adminAudit(target) {
