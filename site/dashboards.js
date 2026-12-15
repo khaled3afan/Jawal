@@ -1062,19 +1062,43 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
   }
 
   async function adminOverview(target) {
-    const [merchants,shops,products,requests,merchantApps,rates]=await Promise.all([
+    const since=new Date(Date.now()-7*24*60*60*1000).toISOString();
+    const [merchants,shops,products,pendingProducts,merchantApps,rates,orders,orders7d,pendingOrders,activeSubs,expiringSubs,pendingPayments,pendingReports]=await Promise.all([
       query(supabase.rpc('admin_list_merchants')),
-      query(supabase.from('shops').select('id',{count:'exact',head:true})),
+      query(supabase.from('shops').select('id',{count:'exact',head:true}).eq('is_demo',false)),
       query(supabase.from('products').select('id',{count:'exact',head:true})),
       query(supabase.from('product_requests').select('id',{count:'exact',head:true}).eq('status','pending')),
       query(supabase.from('merchant_applications').select('id',{count:'exact',head:true}).eq('status','pending')),
-      query(supabase.from('exchange_rates').select('id,rate,source,captured_at').eq('base_currency','USD').eq('quote_currency','SYP').eq('is_active',true).eq('is_demo',false).limit(1))
+      query(supabase.from('exchange_rates').select('id,rate,source,captured_at').eq('base_currency','USD').eq('quote_currency','SYP').eq('is_active',true).eq('is_demo',false).limit(1)),
+      query(supabase.from('orders').select('id',{count:'exact',head:true})),
+      query(supabase.from('orders').select('id',{count:'exact',head:true}).gte('created_at',since)),
+      query(supabase.from('orders').select('id',{count:'exact',head:true}).eq('status','pending')),
+      query(supabase.from('shop_subscriptions').select('id',{count:'exact',head:true}).eq('is_current',true).in('status',['active','trialing']).gt('ends_at',new Date().toISOString())),
+      query(supabase.from('shop_subscriptions').select('id',{count:'exact',head:true}).eq('is_current',true).in('status',['active','trialing']).gt('ends_at',new Date().toISOString()).lte('ends_at',new Date(Date.now()+14*24*60*60*1000).toISOString())),
+      query(supabase.from('subscription_payment_requests').select('id',{count:'exact',head:true}).in('status',['pending_review','pending_contact'])),
+      query(supabase.from('product_shop_review_reports').select('id',{count:'exact',head:true}).eq('status','pending'))
     ]);
-    target.innerHTML=shell('نظرة عامة على المنصة','إحصاءات تشغيلية ومهام تحتاج إلى متابعة.',
-      stats([stat(merchants.data?.length||0,'حسابات التجار'),stat(shops.count||0,'المتاجر'),stat(products.count||0,'منتجات الكتالوج'),stat(requests.count||0,'طلبات منتجات معلقة'),stat(merchantApps.count||0,'طلبات تجار معلقة')])+
+    const merchantCount=merchants.data?.length||0;
+    const shopCount=shops.count||0;
+    const productCount=products.count||0;
+    const taskCount=(pendingProducts.count||0)+(merchantApps.count||0)+(pendingOrders.count||0)+(pendingPayments.count||0)+(pendingReports.count||0);
+    target.innerHTML=shell('نظرة عامة على المنصة','مؤشرات تشغيلية مختصرة، مع إبراز الأعمال التي تحتاج إلى متابعة. الأرقام تخص بيانات المنصة الحالية.',
+      '<div class="dash-heading"><div><strong>ملخص النشاط</strong><div class="muted">آخر تحديث عند فتح هذه الصفحة</div></div><span class="tag">'+taskCount+' مهام معلقة</span></div>'+
+      stats([stat(merchantCount,'حسابات التجار'),stat(shopCount,'المتاجر الفعلية'),stat(productCount,'منتجات الكتالوج'),stat(orders.count||0,'إجمالي الطلبات'),stat(orders7d.count||0,'طلبات آخر 7 أيام'),stat(activeSubs.count||0,'اشتراكات سارية')])+
+      '<div class="dash-heading" style="margin-top:20px"><div><strong>المهام التي تحتاج إلى إجراء</strong><div class="muted">اضغط للانتقال مباشرة إلى القسم المعني.</div></div></div>'+
+      stats([stat(pendingOrders.count||0,'طلبات عملاء بانتظار المتجر'),stat(pendingProducts.count||0,'طلبات منتجات معلقة'),stat(merchantApps.count||0,'طلبات تجار معلقة'),stat(pendingPayments.count||0,'طلبات دفع بانتظار المراجعة'),stat(pendingReports.count||0,'بلاغات تقييم معلقة'),stat(expiringSubs.count||0,'اشتراكات تنتهي خلال 14 يوماً')])+
+      '<div class="dash-actions">'+
+      '<button class="btn ghost" data-admin-go="allOrders">مراجعة الطلبات</button>'+
+      '<button class="btn ghost" data-admin-go="requests">طلبات المنتجات</button>'+
+      '<button class="btn ghost" data-admin-go="merchantApplications">طلبات التجار</button>'+
+      '<button class="btn ghost" data-admin-go="payments">طلبات الدفع</button>'+
+      '<button class="btn ghost" data-admin-go="reviews">التقييمات والبلاغات</button>'+
+      '<button class="btn ghost" data-admin-go="shops">المتاجر والاشتراكات</button>'+
+      '</div>'+
       '<div class="dash-rate">'+(rates.data[0]?'<strong>سعر الصرف النشط: '+Number(rates.data[0].rate).toLocaleString('en-US')+' ل.س لكل دولار</strong><div class="muted">'+esc(rates.data[0].source)+' · '+dateText(rates.data[0].captured_at)+'</div>':'<strong>لا يوجد سعر صرف حقيقي نشط</strong><div class="muted">أضف السعر الذي تعتمد عليه قبل السماح للتجار بإدخال أسعار بالليرة.</div>')+'</div>'+
-      '<div class="dash-actions"><button class="btn" id="adminRatesGo">إدارة سعر الصرف</button><button class="btn ghost" id="adminRequestsGo">مراجعة طلبات المنتجات</button><button class="btn ghost" id="adminMerchantAppsGo">مراجعة طلبات التجار</button></div>');
-    $('adminRatesGo').onclick=()=>selectTab('rates');$('adminRequestsGo').onclick=()=>selectTab('requests');$('adminMerchantAppsGo').onclick=()=>selectTab('merchantApplications');
+      '<div class="dash-actions"><button class="btn" id="adminRatesGo">إدارة سعر الصرف</button></div>');
+    target.querySelectorAll('[data-admin-go]').forEach(button=>button.addEventListener('click',()=>selectTab(button.dataset.adminGo)));
+    $('adminRatesGo').onclick=()=>selectTab('rates');
   }
 
   async function adminOperators(target) {
