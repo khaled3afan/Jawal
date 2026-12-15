@@ -79,6 +79,39 @@ export type Database = {
         }
         Relationships: []
       }
+      admin_order_notes: {
+        Row: {
+          created_at: string
+          created_by: string
+          id: string
+          note: string
+          order_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by: string
+          id?: string
+          note: string
+          order_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          id?: string
+          note?: string
+          order_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "admin_order_notes_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       admins: {
         Row: {
           created_at: string
@@ -637,7 +670,6 @@ export type Database = {
       }
       orders: {
         Row: {
-          admin_note: string | null
           buyer_id: string
           created_at: string
           customer_name: string
@@ -655,7 +687,6 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          admin_note?: string | null
           buyer_id: string
           created_at?: string
           customer_name: string
@@ -672,7 +703,6 @@ export type Database = {
           updated_at?: string
         }
         Update: {
-          admin_note?: string | null
           buyer_id?: string
           created_at?: string
           customer_name?: string
