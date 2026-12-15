@@ -133,6 +133,19 @@ Deno.serve(async (req: Request) => {
   );
   if (updateError) return json({ error: "تعذر تغيير حالة الحساب: " + updateError.message }, 400);
 
+  const wasDisabled = !!targetResult.user.banned_until &&
+    new Date(targetResult.user.banned_until).getTime() > Date.now();
+  const isDisabled = payload.action === "disable";
+  const { error: auditError } = await service.from("admin_audit_logs").insert({
+    actor_id: callerResult.user.id,
+    action: "UPDATE",
+    entity_table: "auth.users",
+    entity_id: userId,
+    old_data: { is_disabled: wasDisabled },
+    new_data: { is_disabled: isDisabled },
+  });
+  if (auditError) console.error("[admin-user-management] audit log insert failed:", auditError.message);
+
   return json({
     ok: true,
     userId,
