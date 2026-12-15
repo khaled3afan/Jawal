@@ -5,8 +5,10 @@ alter table public.admins
 -- The existing administrator remains the sole primary administrator.
 update public.admins
 set role = 'owner'
-where role = 'admin'
-  and not exists (select 1 from public.admins where role = 'owner');
+where user_id = (
+  select user_id from public.admins order by created_at asc, user_id asc limit 1
+)
+and not exists (select 1 from public.admins where role = 'owner');
 
 alter table public.admins drop constraint if exists admins_role_check;
 alter table public.admins
