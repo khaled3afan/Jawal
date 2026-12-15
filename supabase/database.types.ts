@@ -1928,6 +1928,10 @@ export type Database = {
         }
         Returns: string
       }
+      submit_review_report: {
+        Args: { p_details?: string; p_reason: string; p_review_id: string }
+        Returns: string
+      }
     }
     Enums: {
       availability_status: "in_stock" | "low_stock" | "out_of_stock"
