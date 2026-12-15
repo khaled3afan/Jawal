@@ -1957,7 +1957,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       const blocked=descendantsOf(item.id);
       return '<option value="">قسم رئيسي</option>'+cats.data.filter(parent=>!blocked.has(String(parent.id))).map(parent=>'<option value="'+esc(parent.id)+'" '+(String(parent.id)===String(item.parent_id)?'selected':'')+'>'+esc(parent.name_ar)+'</option>').join('');
     };
-    const normalizedCategoryName = value => String(value||'').trim().replace(/\\s+/g,' ').toLocaleLowerCase();
+    const normalizedCategoryName = value => String(value||'').trim().replace(/\s+/g,' ').toLocaleLowerCase();
     target.innerHTML=shell('إضافة قسم','الأقسام مرتبطة بمنتجات وطلبات؛ لا نوفر الحذف المباشر لتجنب كسر العلاقات.',
       '<form id="newCategory" class="formgrid">'+field('اسم القسم بالعربية','ncName','text','','required')+
       '<div><label class="label">القسم الأب (اختياري)</label><select class="field" id="ncParent"><option value="">قسم رئيسي</option>'+options(cats.data||[],'id','name_ar')+'</select></div>'+
