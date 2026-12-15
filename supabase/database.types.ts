@@ -1695,6 +1695,23 @@ export type Database = {
           user_id: string
         }[]
       }
+      admin_list_reviews: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          comment: string
+          created_at: string
+          id: string
+          moderation_note: string
+          moderation_status: string
+          order_id: string
+          product_id: string
+          product_name: string
+          rating: number
+          reviewer_id: string
+          shop_id: string
+          shop_name: string
+        }[]
+      }
       admin_remove_admin: { Args: { p_user_id: string }; Returns: boolean }
       admin_review_merchant_application: {
         Args: {
@@ -1774,6 +1791,15 @@ export type Database = {
           name: string
           offers_count: number
           product_id: string
+        }[]
+      }
+      get_my_order_reviews: {
+        Args: { p_order_ids: string[] }
+        Returns: {
+          order_id: string
+          order_item_id: string
+          product_id: string
+          rating: number
         }[]
       }
       get_nearby_offers: {
