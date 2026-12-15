@@ -1109,7 +1109,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       query(supabase.rpc('admin_get_subscription_finance_summary')),
       query(supabase.from('subscription_payment_transactions')
         .select('id,amount_syp,payment_method,transaction_reference,paid_at,plan_code,admin_note,shops(name),profiles(display_name)')
-        .order('paid_at',{ascending:false}).limit(500)),
+        .eq('is_test',false).order('paid_at',{ascending:false}).limit(500)),
       query(supabase.rpc('admin_list_subscription_finance_details'))
     ]);
     const summary=summaryResult.data||{};
