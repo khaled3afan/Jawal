@@ -33,7 +33,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
     activeTab = initial || tabs[0][0];
     $('accountTitle').textContent = title;
     $('accountSubtitle').textContent = subtitle;
-    const tabIcons = {overview:'📊',homepage:'⭐',rates:'💱',merchantApplications:'🧑‍💼',requests:'📨',products:'📦',shops:'🏪',payments:'💳',paymentSettings:'⚙️',categories:'🏷️',profile:'👤',operators:'📶',orders:'🧾',subscriptions:'📅',offers:'💰',merchantApplication:'🤝',users:'👥',allOrders:'🧾',reviews:'⭐',audit:'📋'};
+    const tabIcons = {overview:'📊',finance:'💰',homepage:'⭐',rates:'💱',merchantApplications:'🧑‍💼',requests:'📨',products:'📦',shops:'🏪',payments:'💳',paymentSettings:'⚙️',categories:'🏷️',profile:'👤',operators:'📶',orders:'🧾',subscriptions:'📅',offers:'💰',merchantApplication:'🤝',users:'👥',allOrders:'🧾',reviews:'⭐',audit:'📋'};
     const tabsElement = $('accountTabs');
     tabsElement.className = 'tabs'+(role==='admin'?' tabs-admin':'');
     tabsElement.innerHTML = tabs.map(tab => '<button type="button" class="tab '+(tab[0]===activeTab?'active':'')+'" data-dash-tab="'+esc(tab[0])+'"><span class="tab-icon" aria-hidden="true">'+(tabIcons[tab[0]]||'📌')+'</span><span class="tab-label">'+esc(tab[1])+'</span></button>').join('');
@@ -81,7 +81,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
   const field = (label,id,type,value,extra) => '<div><label class="label" for="'+id+'">'+label+'</label><input class="field" id="'+id+'" type="'+(type||'text')+'" value="'+esc(value||'')+'" '+(extra||'')+'></div>';
   const options = (rows,idField,labelField,selected) => rows.map(row => '<option value="'+esc(row[idField])+'" '+(String(row[idField])===String(selected)?'selected':'')+'>'+esc(row[labelField])+'</option>').join('');
   const tabsFor = () => role==='admin'
-    ? [['overview','نظرة عامة'],['users','إدارة المستخدمين'],['allOrders','طلبات المنصة'],['reviews','التقييمات والبلاغات'],...(primaryAdmin?[['audit','سجل العمليات']]:[]),['homepage','مختارات الرئيسية'],['rates','سعر الصرف'],['merchantApplications','طلبات التجار'],['requests','طلبات المنتجات'],['products','الكتالوج'],['shops','التجار والمتاجر'],['payments','طلبات الاشتراك'],['paymentSettings','إعدادات الدفع'],['categories','الأقسام والعلامات'],['operators','شركات الاتصالات'],...(primaryAdmin?[['admins','إدارة المديرين']]:[]),['profile','ملفي']]
+    ? [['overview','نظرة عامة'],['users','إدارة المستخدمين'],['allOrders','طلبات المنصة'],['reviews','التقييمات والبلاغات'],...(primaryAdmin?[['audit','سجل العمليات']]:[]),['homepage','مختارات الرئيسية'],['rates','سعر الصرف'],['merchantApplications','طلبات التجار'],['requests','طلبات المنتجات'],['products','الكتالوج'],['shops','التجار والمتاجر'],['payments','طلبات الاشتراك'],...(primaryAdmin?[['finance','المالية']]:[]),['paymentSettings','إعدادات الدفع'],['categories','الأقسام والعلامات'],['operators','شركات الاتصالات'],...(primaryAdmin?[['admins','إدارة المديرين']]:[]),['profile','ملفي']]
     : role==='merchant'
       ? [['overview','نظرة عامة'],['orders','طلبات العملاء'],['shops','متاجري'],['subscriptions','اشتراكاتي'],['offers','عروضي وأسعاري'],['requests','طلبات المنتجات'],['profile','ملفي']]
       : [['overview','نظرة عامة'],['orders','طلباتي من المتاجر'],['merchantApplication','طلب حساب تاجر'],['profile','ملفي']];
@@ -124,6 +124,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
         if (tab==='products') return await adminProducts(target);
         if (tab==='shops') return await adminShops(target);
         if (tab==='payments') return await adminPaymentRequests(target);
+        if (tab==='finance' && primaryAdmin) return await adminFinance(target);
         if (tab==='paymentSettings') return await adminPaymentSettings(target);
         if (tab==='categories') return await adminTaxonomy(target);
         if (tab==='operators') return await adminOperators(target);
@@ -1095,10 +1096,52 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       '<button class="btn ghost" data-admin-go="reviews">التقييمات والبلاغات</button>'+
       '<button class="btn ghost" data-admin-go="shops">المتاجر والاشتراكات</button>'+
       '</div>'+
-      '<div class="dash-rate">'+(rates.data[0]?'<strong>سعر الصرف النشط: '+Number(rates.data[0].rate).toLocaleString('en-US')+' ل.س لكل دولار</strong><div class="muted">'+esc(rates.data[0].source)+' · '+dateText(rates.data[0].captured_at)+'</div>':'<strong>لا يوجد سعر صرف حقيقي نشط</strong><div class="muted">أضف السعر الذي تعتمد عليه قبل السماح للتجار بإدخال أسعار بالليرة.</div>')+'</div>'+
+      '<div class="dash-rate">'+(rates.data?.[0]?'<strong>سعر الصرف النشط: '+Number(rates.data[0].rate).toLocaleString('en-US')+' ل.س لكل دولار</strong><div class="muted">'+esc(rates.data[0].source)+' · '+dateText(rates.data[0].captured_at)+'</div>':'<strong>لا يوجد سعر صرف حقيقي نشط</strong><div class="muted">أضف السعر الذي تعتمد عليه قبل السماح للتجار بإدخال أسعار بالليرة.</div>')+'</div>'+
       '<div class="dash-actions"><button class="btn" id="adminRatesGo">إدارة سعر الصرف</button></div>');
     target.querySelectorAll('[data-admin-go]').forEach(button=>button.addEventListener('click',()=>selectTab(button.dataset.adminGo)));
     $('adminRatesGo').onclick=()=>selectTab('rates');
+  }
+
+
+  async function adminFinance(target) {
+    if(!primaryAdmin){fail(target,new Error('هذه البيانات المالية متاحة للمالك الأساسي فقط.'));return;}
+    const [summaryResult,paymentsResult,subscriptionsResult]=await Promise.all([
+      query(supabase.rpc('admin_get_subscription_finance_summary')),
+      query(supabase.from('subscription_payment_transactions')
+        .select('id,amount_syp,payment_method,transaction_reference,paid_at,plan_code,admin_note,shops(name),profiles(display_name)')
+        .order('paid_at',{ascending:false}).limit(500)),
+      query(supabase.from('shop_subscriptions')
+        .select('id,plan_code,status,ends_at,price_syp,shops(name,is_demo)')
+        .eq('is_current',true).in('status',['active','trialing'])
+        .gt('ends_at',new Date().toISOString()).eq('shops.is_demo',false)
+        .order('ends_at',{ascending:true}).limit(300))
+    ]);
+    const summary=summaryResult.data||{};
+    const payments=paymentsResult.data||[];
+    const subscriptions=subscriptionsResult.data||[];
+    const syp=value=>Number(value||0).toLocaleString('ar-SY',{maximumFractionDigits:2})+' ل.س';
+    const planName=code=>code==='yearly'?'سنوي':code==='monthly'?'شهري':'تجريبي';
+    const methodName=method=>method==='shamcash'?'شام كاش':'واتساب / تواصل';
+    const paymentRows=payments.map(item=>'<tr data-page-row data-search="'+esc([item.shops?.name,item.profiles?.display_name,item.plan_code,item.payment_method,item.transaction_reference].filter(Boolean).join(' ').toLowerCase())+'"><td>'+dateText(item.paid_at)+'</td><td><strong>'+esc(item.shops?.name||'متجر غير معروف')+'</strong><div class="muted">'+esc(item.profiles?.display_name||'')+'</div></td><td>'+planName(item.plan_code)+'</td><td>'+methodName(item.payment_method)+'</td><td><strong>'+syp(item.amount_syp)+'</strong></td><td>'+esc(item.transaction_reference||'—')+'</td></tr>').join('');
+    const subscriptionRows=subscriptions.map(item=>'<tr><td>'+esc(item.shops?.name||'متجر غير معروف')+'</td><td>'+planName(item.plan_code)+'</td><td>'+dateText(item.ends_at)+'</td><td>'+syp(item.price_syp)+'</td></tr>').join('');
+    target.innerHTML=
+      shell('الملخص المالي','الأرقام بالليرة السورية، وتُحتسب المبالغ المستلمة من عمليات الدفع التي أكدها المالك فقط.',
+        stats([
+          stat(syp(summary.total_received_syp),'إجمالي المبالغ المستلمة'),
+          stat(syp(summary.received_this_month_syp),'المستلم هذا الشهر'),
+          stat(syp(summary.current_subscription_value_syp),'القيمة الاسمية للاشتراكات السارية'),
+          stat(summary.payments_count||0,'عمليات دفع مؤكدة'),
+          stat(summary.pending_payment_count||0,'طلبات دفع قيد المراجعة'),
+          stat(syp(summary.pending_payment_amount_syp),'مبالغ معلنة بانتظار التحقق')
+        ])+
+        '<div class="notice">تنبيه محاسبي: قيمة الاشتراكات السارية هي قيمة اسمية محفوظة عند التفعيل، وليست دليلاً على التحصيل. لا يُسجل أي مبلغ كإيراد إلا بعد تأكيد استلامه وتسجيله في سجل المدفوعات. التفعيل اليدوي لا يُسجل كدفعة.</div>')+
+      shell('سجل المبالغ المستلمة','سجل تاريخي للدفعات المعتمدة، مع استبعاد المتاجر التجريبية.',
+        tableToolsMarkup('financePaymentsTools','ابحث باسم المتجر أو التاجر أو رقم العملية...')+
+        (paymentRows?'<div class="table-scroll"><table class="admin-data-table"><thead><tr><th>تاريخ الاستلام</th><th>المتجر والتاجر</th><th>الخطة</th><th>طريقة الدفع</th><th>المبلغ</th><th>رقم العملية</th></tr></thead><tbody>'+paymentRows+'</tbody></table></div>':'<div class="empty">لا توجد دفعات مؤكدة بعد.</div>'))+
+      shell('الاشتراكات السارية وقيمتها','تعرض قيمة الخطة المحفوظة وقت تفعيل الاشتراك، لا سعر الخطة الحالي.',
+        '<div class="muted" style="margin-bottom:12px">عدد الاشتراكات السارية: '+(summary.active_subscription_count||0)+' · تنتهي خلال 14 يوماً: '+(summary.expiring_14d_count||0)+'</div>'+
+        (subscriptionRows?'<div class="table-scroll"><table class="admin-data-table"><thead><tr><th>المتجر</th><th>الخطة</th><th>تاريخ الانتهاء</th><th>القيمة الاسمية</th></tr></thead><tbody>'+subscriptionRows+'</tbody></table></div>':'<div class="empty">لا توجد اشتراكات سارية.</div>'));
+    bindTableTools(target,'financePaymentsTools');
   }
 
   async function adminOperators(target) {
@@ -1749,10 +1792,19 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
     target.querySelectorAll('[data-review-payment]').forEach(button=>button.addEventListener('click',async()=>{
       const id=button.dataset.reviewPayment,action=button.dataset.action;
       if(action==='approve'&&!confirm('هل تحققت بنفسك من وصول المبلغ؟ سيُفعّل الاشتراك فور التأكيد.'))return;
-      const adminNote=action==='reject'?prompt('سبب رفض الطلب (اختياري):'):prompt('ملاحظة إدارية (اختيارية):');
+      const adminNote=prompt(action==='reject'?'سبب رفض الطلب (اختياري):':'ملاحظة إدارية (اختيارية):');
       if(adminNote===null)return;
+      let result;
       button.disabled=true;
-      const result=await supabase.rpc('admin_review_subscription_payment_request',{p_request_id:id,p_action:action,p_admin_note:adminNote.trim()||null});
+      if(action==='approve'){
+        const amountInput=prompt('أدخل المبلغ الذي استلمته فعلياً بالليرة السورية. لن يُسجل الدفع دون مبلغ موجب.', '');
+        if(amountInput===null){button.disabled=false;return;}
+        const receivedAmount=Number(amountInput.replace(/,/g,'').trim());
+        if(!Number.isFinite(receivedAmount)||receivedAmount<=0){alert('أدخل مبلغاً صحيحاً أكبر من صفر.');button.disabled=false;return;}
+        result=await supabase.rpc('admin_confirm_subscription_payment',{p_request_id:id,p_received_amount_syp:receivedAmount,p_admin_note:adminNote.trim()||null});
+      }else{
+        result=await supabase.rpc('admin_review_subscription_payment_request',{p_request_id:id,p_action:'reject',p_admin_note:adminNote.trim()||null});
+      }
       if(result.error){alert(result.error.message);button.disabled=false;return;}
       alert(action==='approve'?'تم التحقق وتفعيل الاشتراك.':'تم رفض طلب الاشتراك.');
       await renderTab('payments','تم تحديث طلب الاشتراك.');
