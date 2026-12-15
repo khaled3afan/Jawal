@@ -973,7 +973,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
         readMap.set(id,new Date().toISOString());renderList();
       }));
       list.querySelectorAll('[data-notification-open]').forEach(button=>button.addEventListener('click',async()=>{
-        const id=button.dataset.notificationOpen,tab=button.dataset.notificationTab;
+        const id=button.dataset.notificationOpen,requestedTab=button.dataset.notificationTab,tab=requestedTab==='payments'&&!primaryAdmin?'shops':requestedTab;
         if(!readMap.has(id)){
           const result=await supabase.from('admin_notification_reads').upsert({notification_id:id,admin_id:adminId,read_at:new Date().toISOString()},{onConflict:'notification_id,admin_id'});
           if(result.error){alert(result.error.message);return;}
