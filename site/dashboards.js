@@ -1275,7 +1275,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
     const [cats,brands,products,compatibility]=await Promise.all([
       query(supabase.from('categories').select('id,parent_id,name_ar,slug').order('sort_order')),
       query(supabase.from('brands').select('id,name').order('name')),
-      query(supabase.from('products').select('id,name,model,status,created_at,category_id,description,specs,categories(name_ar),brands(name)').order('created_at',{ascending:false}).limit(500)),
+      query(supabase.from('products').select('id,name,model,status,created_at,category_id,brand_id,description,specs,image_url,release_year,categories(name_ar),brands(name)').order('created_at',{ascending:false}).limit(500)),
       query(supabase.from('accessory_compatibility').select('accessory_id,phone_id'))
     ]);
     const variants=products.data.length
@@ -1359,8 +1359,16 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
         const descriptionEditor='<details class="product-description-admin"><summary>'+(p.description?'الوصف التفصيلي · تعديل':'إضافة وصف تفصيلي')+'</summary><form class="product-description-edit" data-product="'+p.id+'"><textarea class="field" name="description" rows="4" maxlength="5000" placeholder="اكتب وصفاً واضحاً ومفصلاً للمنتج...">'+esc(p.description||'')+'</textarea><small class="muted">وصف المنتج الذي يظهر في صفحة التفاصيل. الحد الأقصى 5000 حرف.</small><button class="btn ghost" type="submit">حفظ الوصف</button><span class="muted" role="status"></span></form></details>';
         const specEditor='<details class="product-specs-admin"><summary>معلومات الكتالوج · '+specCount+' مواصفة · تعديل</summary><form class="product-specs-edit" data-product="'+p.id+'"><textarea class="field" name="specs" rows="5" maxlength="6000" placeholder="الشاشة: 6.7 بوصة AMOLED&#10;المعالج: Snapdragon 8 Gen 3">'+esc(specText)+'</textarea><small class="muted">سطر لكل معلومة بصيغة الخاصية: القيمة. احذف السطر لإزالة المعلومة.</small><button class="btn ghost" type="submit">حفظ معلومات الكتالوج</button><span class="muted" role="status"></span></form></details>';
         const productInfoEditor=descriptionEditor+specEditor;
+        const coreEditor='<details class="product-core-admin"><summary>تحرير بيانات المنتج الأساسية</summary><form class="product-core-edit formgrid" data-product="'+p.id+'">'+
+          '<div><label class="label">اسم المنتج</label><input class="field" name="name" required maxlength="180" value="'+esc(p.name)+'"></div>'+
+          '<div><label class="label">الموديل</label><input class="field" name="model" maxlength="180" value="'+esc(p.model||'')+'"></div>'+
+          '<div><label class="label">القسم</label><select class="field" name="category_id" required>'+options(cats.data||[],'id','name_ar',p.category_id)+'</select></div>'+
+          '<div><label class="label">العلامة التجارية</label><select class="field" name="brand_id"><option value="">بدون علامة</option>'+options(brands.data||[],'id','name',p.brand_id)+'</select></div>'+
+          '<div><label class="label">سنة الإصدار</label><input class="field" name="release_year" type="number" min="1970" max="2100" step="1" value="'+esc(p.release_year??'')+'"></div>'+
+          '<div class="full"><label class="label">رابط الصورة الرئيسية</label><input class="field" name="image_url" type="url" maxlength="2000" value="'+esc(p.image_url||'')+'"></div>'+
+          '<div class="full"><button class="btn ghost" type="submit">حفظ بيانات المنتج</button><span class="muted" role="status"></span></div></form></details>';
         const galleryAdmin='<details class="product-gallery-admin"><summary>'+productImageRows.length+' صور إضافية · إدارة المعرض</summary><div class="variant-list"><input class="field product-gallery-files" data-product="'+p.id+'" type="file" accept="image/jpeg,image/png,image/webp" multiple><button type="button" class="btn ghost upload-product-gallery" data-product="'+p.id+'">رفع الصور المختارة</button><div class="product-gallery-admin-list">'+(productImageRows.map(img=>'<div class="product-gallery-admin-item"><img src="'+esc(img.image_url)+'" alt="'+esc(img.alt_text||p.name)+'"><span>'+esc(img.alt_text||'صورة إضافية')+'</span><button type="button" class="btn danger remove-product-image" data-image="'+img.id+'" data-path="'+esc(img.storage_path||'')+'">حذف</button></div>').join('')||'<small class="muted">لا توجد صور إضافية بعد.</small>')+'</div></div></details>';
-        return '<tr data-page-row data-search="'+esc([p.name,p.model,p.description,p.categories?.name_ar,p.brands?.name,Object.keys(productSpecs).join(' ')].filter(Boolean).join(' ').toLowerCase())+'"><td><strong>'+esc(p.name)+'</strong><div class="muted">'+esc(p.model||'—')+'</div></td><td>'+esc(p.categories?.name_ar||'—')+'<div class="muted">'+esc(p.brands?.name||'')+'</div></td><td>'+productInfoEditor+'</td><td><details><summary>'+productVariantsRows.length+' نسخة · إدارة النسخ</summary><div class="variant-list">'+(variantCards(p.id)||'<div class="muted">لا توجد متغيرات مسجلة.</div>')+'<form class="variant-new" data-product="'+p.id+'"><div class="variant-fields"><input class="field" name="label" aria-label="اسم النسخة الجديدة" placeholder="مثلاً: 8GB / 128GB" required maxlength="120"><input class="field" name="storage_gb" type="number" min="1" step="1" placeholder="التخزين GB"><input class="field" name="ram_gb" type="number" min="1" step="1" placeholder="RAM GB"><input class="field" name="color" placeholder="اللون"><button class="btn">إضافة متغير</button></div></form></div></details>'+galleryAdmin+'</td><td><select class="field product-status" data-product="'+p.id+'" style="min-width:115px"><option value="approved" '+(p.status==='approved'?'selected':'')+'>معتمد</option><option value="pending" '+(p.status==='pending'?'selected':'')+'>معلق</option><option value="rejected" '+(p.status==='rejected'?'selected':'')+'>مرفوض</option></select></td></tr>';
+        return '<tr data-page-row data-search="'+esc([p.name,p.model,p.description,p.categories?.name_ar,p.brands?.name,Object.keys(productSpecs).join(' ')].filter(Boolean).join(' ').toLowerCase())+'"><td><strong>'+esc(p.name)+'</strong><div class="muted">'+esc(p.model||'—')+'</div>'+coreEditor+'</td><td>'+esc(p.categories?.name_ar||'—')+'<div class="muted">'+esc(p.brands?.name||'')+'</div></td><td>'+productInfoEditor+'</td><td><details><summary>'+productVariantsRows.length+' نسخة · إدارة النسخ</summary><div class="variant-list">'+(variantCards(p.id)||'<div class="muted">لا توجد متغيرات مسجلة.</div>')+'<form class="variant-new" data-product="'+p.id+'"><div class="variant-fields"><input class="field" name="label" aria-label="اسم النسخة الجديدة" placeholder="مثلاً: 8GB / 128GB" required maxlength="120"><input class="field" name="storage_gb" type="number" min="1" step="1" placeholder="التخزين GB"><input class="field" name="ram_gb" type="number" min="1" step="1" placeholder="RAM GB"><input class="field" name="color" placeholder="اللون"><button class="btn">إضافة متغير</button></div></form></div></details>'+galleryAdmin+'</td><td><select class="field product-status" data-product="'+p.id+'" style="min-width:115px"><option value="approved" '+(p.status==='approved'?'selected':'')+'>معتمد</option><option value="pending" '+(p.status==='pending'?'selected':'')+'>معلق</option><option value="rejected" '+(p.status==='rejected'?'selected':'')+'>مرفوض</option></select></td></tr>';
       }).join('')+'</tbody></table></div>':'<div class="empty">الكتالوج فارغ.</div>')));
     bindTableTools(target,'adminProductsTools');
     const parseSpecs=raw=>{
@@ -1379,6 +1387,27 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       });
       return parsed;
     };
+    target.querySelectorAll('.product-core-edit').forEach(form=>form.addEventListener('submit',async event=>{
+      event.preventDefault();
+      const button=form.querySelector('button[type="submit"]'),message=form.querySelector('[role="status"]');
+      const product=products.data.find(item=>item.id===form.dataset.product);
+      if(!product){message.textContent='تعذر العثور على المنتج.';return;}
+      const name=form.elements.name.value.trim(),model=form.elements.model.value.trim();
+      const releaseYear=form.elements.release_year.value?Number(form.elements.release_year.value):null;
+      const imageUrl=form.elements.image_url.value.trim()||null;
+      const categoryId=Number(form.elements.category_id.value);
+      const brandId=form.elements.brand_id.value?Number(form.elements.brand_id.value):null;
+      if(!name||!Number.isInteger(categoryId)){message.textContent='أدخل اسم المنتج واختر القسم.';return;}
+      if(releaseYear!==null&&(!Number.isInteger(releaseYear)||releaseYear<1970||releaseYear>2100)){message.textContent='سنة الإصدار غير صحيحة.';return;}
+      const duplicate=products.data.find(item=>item.id!==product.id&&item.name.trim().toLocaleLowerCase()===name.toLocaleLowerCase()&&(item.model||'').trim().toLocaleLowerCase()===model.toLocaleLowerCase());
+      if(duplicate){message.textContent='يوجد منتج آخر بالاسم والموديل نفسيهما.';return;}
+      button.disabled=true;message.textContent='جارٍ حفظ بيانات المنتج…';
+      const saved=await supabase.from('products').update({name,model:model||null,category_id:categoryId,brand_id:brandId,release_year:releaseYear,image_url:imageUrl}).eq('id',product.id);
+      if(saved.error){message.textContent=saved.error.message;button.disabled=false;return;}
+      product.name=name;product.model=model;product.category_id=categoryId;product.brand_id=brandId;product.release_year=releaseYear;product.image_url=imageUrl;
+      message.textContent='تم حفظ بيانات المنتج.';button.disabled=false;
+      renderTab('products','تم تحديث بيانات المنتج الأساسية.');
+    }));
     target.querySelectorAll('.product-description-edit').forEach(form=>form.addEventListener('submit',async event=>{
       event.preventDefault();
       const button=form.querySelector('button[type="submit"]'),message=form.querySelector('[role="status"]');
