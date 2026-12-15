@@ -12,28 +12,6 @@ export type Database = {
   __InternalSupabase: {
     PostgrestVersion: "17.1"
   }
-  private: {
-    Tables: {
-      [_ in never]: never
-    }
-    Views: {
-      [_ in never]: never
-    }
-    Functions: {
-      is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
-      is_primary_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
-      shop_has_active_subscription: {
-        Args: { p_root_shop_id: string }
-        Returns: boolean
-      }
-    }
-    Enums: {
-      [_ in never]: never
-    }
-    CompositeTypes: {
-      [_ in never]: never
-    }
-  }
   public: {
     Tables: {
       accessory_compatibility: {
@@ -141,6 +119,55 @@ export type Database = {
           },
         ]
       }
+      email_outbox: {
+        Row: {
+          attempts: number
+          created_at: string
+          entity_id: string
+          event_type: string
+          id: string
+          last_attempt_at: string | null
+          last_error: string | null
+          next_attempt_at: string | null
+          payload: NonNullable<Json>
+          recipient: string
+          resend_id: string | null
+          sent_at: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          created_at?: string
+          entity_id: string
+          event_type: string
+          id?: string
+          last_attempt_at?: string | null
+          last_error?: string | null
+          next_attempt_at?: string | null
+          payload?: NonNullable<Json>
+          recipient: string
+          resend_id?: string | null
+          sent_at?: string | null
+          status?: string
+        }
+        Update: {
+          attempts?: number
+          created_at?: string
+          entity_id?: string
+          event_type?: string
+          id?: string
+          last_attempt_at?: string | null
+          last_error?: string | null
+          next_attempt_at?: string | null
+          payload?: NonNullable<Json>
+          recipient?: string
+          resend_id?: string | null
+          sent_at?: string | null
+          status?: string
+        }
+        Relationships: []
+      }
       exchange_rates: {
         Row: {
           base_currency: string
@@ -201,6 +228,7 @@ export type Database = {
         Row: {
           created_at: string
           ends_at: string | null
+          featured_badge: string
           featured_order: number
           is_active: boolean
           is_featured: boolean
@@ -215,6 +243,7 @@ export type Database = {
         Insert: {
           created_at?: string
           ends_at?: string | null
+          featured_badge?: string
           featured_order?: number
           is_active?: boolean
           is_featured?: boolean
@@ -228,6 +257,7 @@ export type Database = {
         Update: {
           created_at?: string
           ends_at?: string | null
+          featured_badge?: string
           featured_order?: number
           is_active?: boolean
           is_featured?: boolean
@@ -528,6 +558,45 @@ export type Database = {
             columns: ["variant_id"]
             isOneToOne: false
             referencedRelation: "product_variants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      order_status_history: {
+        Row: {
+          changed_by: string | null
+          created_at: string
+          id: string
+          new_status: string
+          note: string | null
+          old_status: string | null
+          order_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          changed_by?: string | null
+          created_at?: string
+          id?: string
+          new_status: string
+          note?: string | null
+          old_status?: string | null
+          order_id: string
+        }
+        Update: {
+          changed_by?: string | null
+          created_at?: string
+          id?: string
+          new_status?: string
+          note?: string | null
+          old_status?: string | null
+          order_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "order_status_history_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
             referencedColumns: ["id"]
           },
         ]
@@ -1462,11 +1531,6 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      admin_search_users: { Args: { p_email: string }; Returns: { user_id: string; email: string; display_name: string | null; account_type: string | null }[] }
-      admin_add_admin_by_email: { Args: { p_email: string }; Returns: string }
-      admin_remove_admin: { Args: { p_user_id: string }; Returns: boolean }
-      admin_list_admins: { Args: Record<PropertyKey, never>; Returns: { user_id: string; email: string; display_name: string | null; role: string; created_at: string }[] }
-      is_current_user_primary_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       admin_activate_shop_subscription: {
         Args: {
           p_admin_note?: string
@@ -1474,6 +1538,17 @@ export type Database = {
           p_root_shop_id: string
         }
         Returns: string
+      }
+      admin_add_admin_by_email: { Args: { p_email: string }; Returns: string }
+      admin_list_admins: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          created_at: string
+          display_name: string
+          email: string
+          role: string
+          user_id: string
+        }[]
       }
       admin_list_merchants: {
         Args: Record<PropertyKey, never>
@@ -1485,6 +1560,7 @@ export type Database = {
           user_id: string
         }[]
       }
+      admin_remove_admin: { Args: { p_user_id: string }; Returns: boolean }
       admin_review_merchant_application: {
         Args: {
           p_action: string
@@ -1521,6 +1597,15 @@ export type Database = {
       admin_review_subscription_payment_request: {
         Args: { p_action: string; p_admin_note?: string; p_request_id: string }
         Returns: string
+      }
+      admin_search_users: {
+        Args: { p_email: string }
+        Returns: {
+          account_type: string
+          display_name: string
+          email: string
+          user_id: string
+        }[]
       }
       admin_set_usd_syp_rate: {
         Args: { p_captured_at: string; p_rate: number; p_source: string }
@@ -1631,6 +1716,10 @@ export type Database = {
         }[]
       }
       is_current_user_admin: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      is_current_user_primary_admin: {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
@@ -1798,9 +1887,6 @@ export type CompositeTypes<
     : never
 
 export const Constants = {
-  private: {
-    Enums: {},
-  },
   public: {
     Enums: {
       availability_status: ["in_stock", "low_stock", "out_of_stock"],
