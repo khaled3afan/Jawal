@@ -15,8 +15,8 @@ PostgreSQL: 17.12 — Region: `eu-central-1`
 | دوال private | 4 |
 | مشغلات public | 10 |
 | فهارس public | 105 |
-| ملفات الترحيل في Supabase | 44 |
-| ملفات الترحيل المطابقة في GitHub | 44/44 |
+| ملفات الترحيل في Supabase | 45 |
+| ملفات الترحيل المطابقة في GitHub | 45/45 |
 | منتجات معتمدة | 215 |
 | متغيرات منتجات | 13 |
 | علاقات توافق | 8 |
@@ -42,6 +42,8 @@ PostgreSQL: 17.12 — Region: `eu-central-1`
 `accessory_compatibility`, `admins`, `brands`, `categories`, `exchange_rates`, `governorates`, `homepage_product_highlights`, `merchant_applications`, `merchant_trial_claims`, `mobile_operators`, `operator_services`, `order_items`, `order_status_history`, `orders`, `product_images`, `product_requests`, `product_shop_reviews`, `product_variants`, `products`, `profiles`, `shop_branch_requests`, `shop_contacts`, `shop_products`, `shop_subscriptions`, `shops`, `subscription_payment_requests`, `subscription_payment_settings`, `syrian_admin_areas`.
 
 ## الترحيلات وإعادة البناء
+
+- أضيف العمود `homepage_product_highlights.featured_badge` بنص افتراضي `رائج` وحد أقصى 40 حرفاً عبر Migration `20261215172543_customize_featured_product_badges`؛ بقيت صلاحيات الجدول وسياسات RLS كما هي.
 
 - سجل Supabase يحتوي على 44 ترحيلاً.
 - ملفات GitHub تطابق الإصدارات والأسماء المسجلة في Supabase: 44/44.
