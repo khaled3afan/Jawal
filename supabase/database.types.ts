@@ -137,6 +137,7 @@ export type Database = {
           logo_url: string | null
           name: string
           slug: string
+          sort_order: number
         }
         ComputedFields: never
         Insert: {
@@ -144,12 +145,14 @@ export type Database = {
           logo_url?: string | null
           name: string
           slug: string
+          sort_order?: number
         }
         Update: {
           id?: never
           logo_url?: string | null
           name?: string
           slug?: string
+          sort_order?: number
         }
         Relationships: []
       }
