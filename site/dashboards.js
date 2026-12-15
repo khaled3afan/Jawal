@@ -33,7 +33,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
     activeTab = initial || tabs[0][0];
     $('accountTitle').textContent = title;
     $('accountSubtitle').textContent = subtitle;
-    const tabIcons = {overview:'📊',homepage:'⭐',rates:'💱',merchantApplications:'🧑‍💼',requests:'📨',products:'📦',shops:'🏪',payments:'💳',paymentSettings:'⚙️',categories:'🏷️',profile:'👤',operators:'📶',orders:'🧾',subscriptions:'📅',offers:'💰',merchantApplication:'🤝'};
+    const tabIcons = {overview:'📊',homepage:'⭐',rates:'💱',merchantApplications:'🧑‍💼',requests:'📨',products:'📦',shops:'🏪',payments:'💳',paymentSettings:'⚙️',categories:'🏷️',profile:'👤',operators:'📶',orders:'🧾',subscriptions:'📅',offers:'💰',merchantApplication:'🤝',users:'👥'};
     const tabsElement = $('accountTabs');
     tabsElement.className = 'tabs'+(role==='admin'?' tabs-admin':'');
     tabsElement.innerHTML = tabs.map(tab => '<button type="button" class="tab '+(tab[0]===activeTab?'active':'')+'" data-dash-tab="'+esc(tab[0])+'"><span class="tab-icon" aria-hidden="true">'+(tabIcons[tab[0]]||'📌')+'</span><span class="tab-label">'+esc(tab[1])+'</span></button>').join('');
@@ -81,7 +81,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
   const field = (label,id,type,value,extra) => '<div><label class="label" for="'+id+'">'+label+'</label><input class="field" id="'+id+'" type="'+(type||'text')+'" value="'+esc(value||'')+'" '+(extra||'')+'></div>';
   const options = (rows,idField,labelField,selected) => rows.map(row => '<option value="'+esc(row[idField])+'" '+(String(row[idField])===String(selected)?'selected':'')+'>'+esc(row[labelField])+'</option>').join('');
   const tabsFor = () => role==='admin'
-    ? [['overview','نظرة عامة'],['homepage','مختارات الرئيسية'],['rates','سعر الصرف'],['merchantApplications','طلبات التجار'],['requests','طلبات المنتجات'],['products','الكتالوج'],['shops','التجار والمتاجر'],['payments','طلبات الاشتراك'],['paymentSettings','إعدادات الدفع'],['categories','الأقسام والعلامات'],['operators','شركات الاتصالات'],...(primaryAdmin?[['admins','إدارة المديرين']]:[]),['profile','ملفي']]
+    ? [['overview','نظرة عامة'],['users','إدارة المستخدمين'],['homepage','مختارات الرئيسية'],['rates','سعر الصرف'],['merchantApplications','طلبات التجار'],['requests','طلبات المنتجات'],['products','الكتالوج'],['shops','التجار والمتاجر'],['payments','طلبات الاشتراك'],['paymentSettings','إعدادات الدفع'],['categories','الأقسام والعلامات'],['operators','شركات الاتصالات'],...(primaryAdmin?[['admins','إدارة المديرين']]:[]),['profile','ملفي']]
     : role==='merchant'
       ? [['overview','نظرة عامة'],['orders','طلبات العملاء'],['shops','متاجري'],['subscriptions','اشتراكاتي'],['offers','عروضي وأسعاري'],['requests','طلبات المنتجات'],['profile','ملفي']]
       : [['overview','نظرة عامة'],['orders','طلباتي من المتاجر'],['merchantApplication','طلب حساب تاجر'],['profile','ملفي']];
@@ -113,6 +113,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       if (role==='admin') {
         if (tab==='overview') return await adminOverview(target);
         if (tab==='admins' && primaryAdmin) return await adminManagers(target);
+        if (tab==='users') return await adminUsers(target);
         if (tab==='homepage') return await adminHomepageFeatures(target);
         if (tab==='rates') return await adminRates(target);
         if (tab==='merchantApplications') return await adminMerchantApplications(target);
@@ -803,6 +804,93 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
     }));
   }
 
+
+
+  async function adminUsers(target) {
+    target.innerHTML = '<div class="empty">جارٍ تحميل حسابات المستخدمين…</div>';
+    const loaded = await supabase.functions.invoke('admin-user-management', { body: { action: 'list' } });
+    if (loaded.error) throw loaded.error;
+    if (loaded.data?.error) throw new Error(loaded.data.error);
+    const users = loaded.data?.users || [];
+    const typeLabel = value => value === 'merchant' ? 'تاجر' : 'مستخدم';
+    const shopStatus = value => ({active:'نشط',suspended:'موقوف',pending:'قيد المراجعة',rejected:'مرفوض'}[value] || value || '—');
+    target.innerHTML = shell('إدارة المستخدمين','عرض الحسابات وملفاتها ومتاجرها، مع إمكانية تعطيل الحساب أو إعادة تفعيله. لا يمكن تعطيل حسابات المديرين من هنا.',
+      stats([
+        stat(users.length,'إجمالي الحسابات'),
+        stat(users.filter(user=>user.account_type==='customer').length,'المستخدمون'),
+        stat(users.filter(user=>user.account_type==='merchant').length,'التجار'),
+        stat(users.filter(user=>user.is_disabled).length,'حسابات معطلة')
+      ])+
+      '<div class="table-tools" style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap;align-items:center">'+
+      '<input class="field" id="adminUsersSearch" type="search" placeholder="ابحث بالاسم أو البريد أو الهاتف أو المتجر" style="flex:1;min-width:220px">'+
+      '<select class="field" id="adminUsersType" aria-label="فلترة نوع الحساب"><option value="all">كل أنواع الحسابات</option><option value="customer">مستخدم</option><option value="merchant">تاجر</option></select>'+
+      '<select class="field" id="adminUsersStatus" aria-label="فلترة حالة الحساب"><option value="all">كل الحالات</option><option value="active">مفعّل</option><option value="disabled">معطّل</option></select>'+
+      '<span class="muted" id="adminUsersCount"></span></div>'+
+      '<div class="table-scroll"><table class="admin-data-table"><thead><tr><th>الحساب</th><th>النوع</th><th>المتاجر</th><th>الحالة</th><th>تاريخ التسجيل</th><th>الملف والإجراء</th></tr></thead><tbody id="adminUsersRows"></tbody></table></div>'+
+      '<div class="muted" style="margin-top:12px">تعطيل الحساب يمنع تسجيل الدخول وتجديد الجلسات. قد تبقى رموز الدخول الحالية صالحة حتى انتهاء مدتها القصيرة.</div>');
+    const search=$('adminUsersSearch'),type=$('adminUsersType'),status=$('adminUsersStatus'),rows=$('adminUsersRows'),count=$('adminUsersCount');
+    const detailsHtml=user=>{
+      const shops=user.shops||[];
+      return '<div class="panel" style="margin:8px 0;background:var(--surface-soft,#f7f9f7)">'+
+        '<div class="statrow">'+
+        '<div><strong>البريد الإلكتروني</strong><div>'+esc(user.email||'—')+'</div></div>'+
+        '<div><strong>رقم الهاتف</strong><div>'+esc(user.phone||'—')+'</div></div>'+
+        '<div><strong>الموقع المحفوظ</strong><div>'+esc(user.preferred_location_label||'—')+'</div></div>'+
+        '<div><strong>تأكيد البريد</strong><div>'+(user.email_confirmed?'مؤكد':'غير مؤكد')+'</div></div>'+
+        '<div><strong>تأكيد الهاتف</strong><div>'+(user.phone_confirmed?'مؤكد':'غير مؤكد')+'</div></div>'+
+        '<div><strong>آخر تسجيل دخول</strong><div>'+esc(dateText(user.last_sign_in_at))+'</div></div>'+
+        '<div><strong>معرّف الحساب</strong><div style="word-break:break-all">'+esc(user.id)+'</div></div>'+
+        '</div>'+
+        '<h4 style="margin:14px 0 8px">المتاجر المرتبطة ('+shops.length+')</h4>'+
+        (shops.length?'<div class="table-scroll"><table class="admin-data-table"><thead><tr><th>المتجر</th><th>الموقع</th><th>العنوان</th><th>الحالة</th><th>التوثيق</th></tr></thead><tbody>'+
+          shops.map(shop=>'<tr><td>'+esc(shop.name)+'</td><td>'+esc([shop.city,shop.area].filter(Boolean).join(' · ')||'—')+'</td><td>'+esc(shop.address||'—')+'</td><td>'+esc(shopStatus(shop.status))+'</td><td>'+(shop.is_verified?'موثق':'غير موثق')+(shop.is_demo?' · تجريبي':'')+'</td></tr>').join('')+
+        '</tbody></table></div>':'<div class="muted">لا توجد متاجر مرتبطة بهذا الحساب.</div>')+
+        '</div>';
+    };
+    const render=()=>{
+      const term=search.value.trim().toLocaleLowerCase();
+      const filtered=users.filter(user=>{
+        const matchesType=type.value==='all'||user.account_type===type.value;
+        const matchesStatus=status.value==='all'||(status.value==='disabled'?user.is_disabled:!user.is_disabled);
+        const searchable=[user.display_name,user.email,user.phone,...(user.shops||[]).map(shop=>shop.name)].join(' ').toLocaleLowerCase();
+        return matchesType&&matchesStatus&&(!term||searchable.includes(term));
+      });
+      count.textContent='عرض '+filtered.length+' من '+users.length;
+      rows.innerHTML=filtered.length?filtered.map(user=>{
+        const protectedAdmin=!!user.admin_role;
+        const state=user.is_disabled?'<span class="status-pill danger">معطّل</span>':'<span class="status-pill success">مفعّل</span>';
+        const action=protectedAdmin?'<span class="muted">حساب مدير محمي</span>':
+          '<button type="button" class="btn '+(user.is_disabled?'':'danger')+'" data-toggle-user="'+esc(user.id)+'">'+(user.is_disabled?'تفعيل الحساب':'تعطيل الحساب')+'</button>';
+        return '<tr><td><strong>'+esc(user.display_name||'بدون اسم')+'</strong><div class="muted">'+esc(user.email||user.phone||'—')+'</div></td>'+
+          '<td>'+typeLabel(user.account_type)+'</td><td>'+((user.shops||[]).length)+'</td><td>'+state+'</td>'+
+          '<td>'+esc(dateText(user.created_at))+'</td><td><button type="button" class="btn ghost" data-view-user="'+esc(user.id)+'">عرض الملف</button> '+action+'</td></tr>'+
+          '<tr id="adminUserDetails-'+esc(user.id)+'" hidden><td colspan="6">'+detailsHtml(user)+'</td></tr>';
+      }).join(''):'<tr><td colspan="6" class="muted">لا توجد حسابات مطابقة للفلترة.</td></tr>';
+      rows.querySelectorAll('[data-view-user]').forEach(button=>button.addEventListener('click',()=>{
+        const detail=$('adminUserDetails-'+button.dataset.viewUser);
+        const open=detail.hidden;detail.hidden=!open;button.textContent=open?'إخفاء الملف':'عرض الملف';
+      }));
+      rows.querySelectorAll('[data-toggle-user]').forEach(button=>button.addEventListener('click',async()=>{
+        const user=users.find(item=>item.id===button.dataset.toggleUser);
+        if(!user)return;
+        const disabling=!user.is_disabled;
+        const prompt=disabling?'سيتم منع هذا الحساب من تسجيل الدخول وتجديد الجلسات. هل تريد المتابعة؟':'سيُسمح لهذا الحساب بتسجيل الدخول مجدداً. هل تريد المتابعة؟';
+        if(!confirm(prompt))return;
+        button.disabled=true;
+        const result=await supabase.functions.invoke('admin-user-management',{body:{action:disabling?'disable':'enable',userId:user.id}});
+        if(result.error||result.data?.error){
+          alert(result.data?.error||result.error?.message||'تعذر تغيير حالة الحساب.');
+          button.disabled=false;return;
+        }
+        const refreshed=await supabase.functions.invoke('admin-user-management',{body:{action:'list'}});
+        if(refreshed.error||refreshed.data?.error){alert('تم تغيير الحالة، لكن تعذر تحديث القائمة. أعد تحميل التبويب.');return;}
+        users.splice(0,users.length,...(refreshed.data.users||[]));
+        render();
+      }));
+    };
+    [search,type,status].forEach(control=>control.addEventListener(control===search?'input':'change',render));
+    render();
+  }
 
   async function adminManagers(target) {
     const [adminsResult] = await Promise.all([
