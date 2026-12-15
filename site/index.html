@@ -1027,7 +1027,7 @@ async function loadHome(){
   supabase.from('products').select('id,name,model,image_url,description,category_id,brands(name),categories(name_ar)').eq('status','approved').order('created_at',{ascending:false}).limit(48),
   supabase.rpc('get_public_shop_directory',{p_lat:nearbyLocation?.lat??null,p_lng:nearbyLocation?.lng??null}),
   supabase.from('exchange_rates').select('rate,captured_at,source').eq('base_currency','USD').eq('quote_currency','SYP').eq('is_active',true).eq('is_demo',false).order('captured_at',{ascending:false}).limit(1).maybeSingle(),
-  supabase.from('homepage_product_highlights').select('product_id,is_featured,is_offer,is_active,featured_order,offer_order,offer_badge,starts_at,ends_at,products!inner(id,name,model,image_url,brands(name),categories(name_ar))').eq('is_active',true).eq('products.status','approved')
+  supabase.from('homepage_product_highlights').select('product_id,is_featured,is_offer,is_active,featured_order,offer_order,featured_badge,offer_badge,starts_at,ends_at,products!inner(id,name,model,image_url,brands(name),categories(name_ar))').eq('is_active',true).eq('products.status','approved')
  ]);
  if(c.error)console.warn(c.error);if(rate.error)console.warn('Exchange rate unavailable:',rate.error);
  usdSypRate=rate.data?.rate?Number(rate.data.rate):null;
@@ -1098,6 +1098,7 @@ async function renderHomepageHighlights(rows){
   is_offer:row.is_offer,
   featured_order:Number(row.featured_order||100),
   offer_order:Number(row.offer_order||100),
+  featured_badge:row.featured_badge||'رائج',
   offer_badge:row.offer_badge||'عرض من المتاجر',
   starts_at:row.starts_at||null,
   ends_at:row.ends_at||null
@@ -1107,7 +1108,7 @@ async function renderHomepageHighlights(rows){
  const offers=enriched.filter(p=>p.is_offer&&Number(p.offers_count||0)>0).sort((a,b)=>a.offer_order-b.offer_order);
  const sections=[];
  if(featured.length){
-  sections.push('<section class="homepage-highlight-block"><div class="homepage-highlight-heading"><div><span class="section-eyebrow">اختيارات فريق جوال سوريا</span><h2>منتجات بارزة</h2><p class="muted">منتجات اخترنا إبرازها من بين المنتجات المتاحة لدى المتاجر.</p></div></div><div class="grid">'+featured.map(p=>productCard({...p,homepage_badge:'اختيار الإدارة',homepage_badge_kind:'featured'})).join('')+'</div></section>');
+  sections.push('<section class="homepage-highlight-block"><div class="homepage-highlight-heading"><div><span class="section-eyebrow">اختيارات فريق جوال سوريا</span><h2>منتجات بارزة</h2><p class="muted">منتجات اخترنا إبرازها من بين المنتجات المتاحة لدى المتاجر.</p></div></div><div class="grid">'+featured.map(p=>productCard({...p,homepage_badge:p.featured_badge||'رائج',homepage_badge_kind:'featured'})).join('')+'</div></section>');
  }
  if(offers.length){
   sections.push('<section class="homepage-highlight-block homepage-offers-block"><div class="homepage-highlight-heading"><div><span class="section-eyebrow">أسعار متاحة لدى المتاجر النشطة</span><h2>عروض المتاجر</h2><p class="muted">منتجات لها أسعار منشورة حالياً من متاجر باشتراكات فعّالة.</p></div></div><div class="grid">'+offers.map(p=>productCard({...p,homepage_badge:p.offer_badge,homepage_badge_kind:'offer'})).join('')+'</div></section>');
