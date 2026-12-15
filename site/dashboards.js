@@ -11,6 +11,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
   let activeTab = 'overview';
   let admin = false;
   let primaryAdmin = false;
+  let primaryAdminIssue = '';
   let orderRealtimeChannel = null;
   let orderRealtimeKey = '';
   const watchOrderUpdates = column => {
@@ -93,10 +94,15 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show})
       admin = !adminCheck.error && adminCheck.data === true;
       const primaryCheck = admin ? await supabase.rpc('is_current_user_primary_admin') : {data:false,error:null};
       primaryAdmin = !primaryCheck.error && primaryCheck.data === true;
+      primaryAdminIssue = primaryCheck.error
+        ? 'تعذر التحقق من صلاحية المدير الرئيسي: ' + (primaryCheck.error.message || 'خطأ غير معروف')
+        : (admin && !primaryAdmin ? 'الحساب لديه صلاحيات مدير، لكن النظام لا يتعرف عليه كمدير رئيسي (owner).' : '');
+      if (primaryAdminIssue) console.error('[Jawal] Primary admin check:', primaryCheck.error || primaryCheck.data);
       role = admin ? 'admin' : (profile()?.account_type === 'merchant' ? 'merchant' : 'customer');
       const title = role==='admin' ? 'لوحة تحكم المدير' : role==='merchant' ? 'لوحة التاجر' : 'حساب المستخدم';
       const subtitle = role==='admin' ? 'إدارة المنصة والكتالوج والأسعار والطلبات' : role==='merchant' ? 'إدارة متاجرك وعروضك وأسعارك' : 'إعدادات حسابك وطلباتك في جوال سوريا';
       setPage(title,subtitle,tabsFor(),'overview');
+      if (primaryAdminIssue) $('accountSubtitle').textContent = subtitle + ' — تنبيه: ' + primaryAdminIssue;
     } catch (error) { fail(root(),error); }
   }
   async function renderTab(tab, feedback) {
