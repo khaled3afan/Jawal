@@ -27,7 +27,7 @@ PostgreSQL: 17.12 — Region: `eu-central-1`
 | الطلبات | 3 |
 | سجلات تاريخ حالات الطلب | 6 |
 | تقييمات مشتريات | 4 |
-| صور معرض المنتجات | لم يُعد فحصها في هذا الاستعلام |
+| صور معرض المنتجات | 9 سجلات مرتبطة |
 | ملفات صور المنتجات في Storage | 10 |
 | ملفات صور المتاجر في Storage | لم يُعد فحص عددها |
 | منتجات مختارة للرئيسية | 2 |
@@ -39,7 +39,7 @@ PostgreSQL: 17.12 — Region: `eu-central-1`
 
 ## الجداول الفعلية
 
-`accessory_compatibility`, `admin_audit_logs`, `admin_order_notes`, `admins`, `brands`, `categories`, `email_outbox`, `exchange_rates`, `governorates`, `homepage_product_highlights`, `merchant_applications`, `merchant_trial_claims`, `mobile_operators`, `operator_services`, `order_items`, `order_status_history`, `orders`, `product_images`, `product_requests`, `product_shop_review_reports`, `product_shop_reviews`, `product_variants`, `products`, `profiles`, `shop_branch_requests`, `shop_contacts`, `shop_products`, `shop_subscriptions`, `shops`, `subscription_payment_requests`, `subscription_payment_settings`, `syrian_admin_areas`.
+`accessory_compatibility`, `admin_audit_logs`, `admin_notification_reads`, `admin_notifications`, `admin_order_notes`, `admins`, `brands`, `categories`, `email_outbox`, `exchange_rates`, `governorates`, `homepage_product_highlights`, `merchant_applications`, `merchant_trial_claims`, `mobile_operators`, `operator_services`, `order_items`, `order_status_history`, `orders`, `product_images`, `product_requests`, `product_shop_review_reports`, `product_shop_reviews`, `product_variants`, `products`, `profiles`, `shop_branch_requests`, `shop_contacts`, `shop_products`, `shop_subscriptions`, `shops`, `subscription_payment_requests`, `subscription_payment_settings`, `subscription_payment_transactions`, `syrian_admin_areas`, `user_notifications`.
 
 ## نتائج الفحص المباشر — 16 ديسمبر 2026
 
@@ -107,7 +107,7 @@ PostgreSQL: 17.12 — Region: `eu-central-1`
 - مخزن `shop-images`: عام للقراءة، ورفع/تعديل/حذف صور المتجر لصاحب المتجر وفق مسار `user_id/shop_id/filename`.
 - إعدادات المخازن: صور المنتجات حتى 5MB، وصور المتاجر حتى 3MB، مع اقتصار MIME على JPEG وPNG وWebP.
 - تم إصلاح سياسات مسارات صور المتاجر والتحقق من أنها تستخدم اسم الملف الفعلي في `storage.objects`.
-- عدد سجلات معرض صور المنتجات صفر، وعدد الملفات في مخزني الصور صفر.
+- فحص مباشر في 16 ديسمبر: 9 سجلات في `product_images`، تقابل 9 ملفات في `product-images`؛ يوجد ملف عاشر غير مرتبط بسجل معرض صور، واسمه لا يتبع مسار `products/...` المعتاد. لم يُحذف الملف لأن ملكيته أو سبب وجوده غير محسوم. عدد ملفات `shop-images` لم يُعد فحصه.
 - واجهات الرفع موجودة، لكن رفع صورة فعلية وتعديلها وحذفها بحساب مدير/تاجر لم يُختبر بعد.
 
 ## الأسعار والبيانات
@@ -126,7 +126,7 @@ PostgreSQL: 17.12 — Region: `eu-central-1`
 4. اختبار التجربة المجانية وطلب الدفع وتفعيل الاشتراك وانتهائه وتجديده من الواجهات.
 5. اختبار إنشاء فرع ومراجعته وتعديله وإيقافه.
 6. اختبار رفع صور المنتجات والمتاجر وتعديلها وحذفها بحسابات فعلية.
-7. اختبار إعادة بناء قاعدة منفصلة من baseline والترحيلات الـ44.
+7. اختبار إعادة بناء قاعدة منفصلة من baseline وجميع الترحيلات الـ74.
 8. تثبيت عقود RPC والبيانات التي سيستهلكها تطبيق Flutter.
 
 لا توجد حاجة لترقية خطة Supabase لإنجاز أعمال التوثيق والاختبارات الحالية، ولا يُنشأ مشروع أو فرع مدفوع دون موافقة صريحة.
