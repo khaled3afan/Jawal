@@ -1319,7 +1319,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show,n
     const today=new Date();
     const endDate=today.toISOString().slice(0,10);
     const startDate=new Date(today.getTime()-29*24*60*60*1000).toISOString().slice(0,10);
-    target.innerHTML=shell('التقارير والتصدير','تقارير تشغيلية بفترة زمنية محددة. قيمة الطلبات ليست إيراداً للمنصة؛ الإيرادات تعرض من سجل الدفعات المؤكدة فقط.',
+    target.innerHTML=shell('التقارير والتصدير','تقارير تشغيلية بفترة زمنية محددة. قيمة الطلبات ليست إيراداً للمنصة؛ الإيرادات تعرض من سجل الدفعات المؤكدة فقط. تستبعد التقارير المتاجر الموسومة تجريبية، لكن السجلات القديمة غير الموسومة قد تظل بيانات اختبار.',
       '<form id="reportsFilters" class="formgrid">'+
       field('من تاريخ','reportFrom','date',startDate,'required')+
       field('إلى تاريخ','reportTo','date',endDate,'required')+
@@ -1376,6 +1376,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show,n
         exportData.users={headers:['الاسم الظاهر','نوع الحساب','تاريخ التسجيل'],rows:(data.users||[]).map(x=>[x.display_name,x.account_type==='merchant'?'تاجر':'مستخدم',x.created_at])};
         result.innerHTML=
           shell('ملخص الفترة','من '+esc(from)+' إلى '+esc(to)+' · تعرض الجداول حتى 500 سجل لكل تقرير.',
+            note('تنبيه: لا توجد علامة اختبار موحدة لكل السجلات التاريخية. راجع البيانات التجريبية القديمة قبل اعتماد هذه الأرقام كمؤشرات سوق فعلية.','')+
             stats([
               stat(summary.orders_count||0,'الطلبات'),
               stat(money(summary.orders_value_usd),'قيمة الطلبات بالدولار'),
