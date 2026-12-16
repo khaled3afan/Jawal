@@ -1,6 +1,6 @@
 # حالة قاعدة البيانات — جوال سوريا
 
-آخر فحص مباشر: 15 ديسمبر 2026  
+آخر فحص مباشر: 16 ديسمبر 2026
 Supabase Project ID: `xcgyliicitfyersrkgza`  
 PostgreSQL: 17.12 — Region: `eu-central-1`
 
@@ -8,28 +8,28 @@ PostgreSQL: 17.12 — Region: `eu-central-1`
 
 | العنصر | النتيجة |
 |---|---:|
-| جداول public | 32 |
-| جداول public مع RLS | 32/32 |
-| سياسات RLS في public | 86 |
+| جداول public | 36 |
+| جداول public مع RLS | 36/36 |
+| سياسات RLS في public | 94 |
 | دوال public | 37 |
 | دوال private | 10 |
 | مشغلات public | 55 |
 | فهارس public | 127 |
-| ملفات الترحيل في Supabase | 56 |
-| ملفات الترحيل المطابقة في GitHub | 56/56 |
-| منتجات معتمدة | 215 |
-| متغيرات منتجات | 13 |
+| ملفات الترحيل في Supabase | 74 |
+| ملفات الترحيل المطابقة في GitHub | 74/74 اسمياً |
+| منتجات معتمدة | 216 |
+| متغيرات منتجات | 14 |
 | علاقات توافق | 8 |
 | متاجر | 7 |
-| العروض النشطة إجمالاً | 88 |
-| العروض المؤهلة للعرض العام | 83 |
+| العروض النشطة إجمالاً | 89 |
+| العروض المؤهلة للعرض العام | لم يُعد فحصها في هذا الاستعلام |
 | المتاجر المؤهلة للعرض العام | 4 |
 | الطلبات | 3 |
 | سجلات تاريخ حالات الطلب | 6 |
 | تقييمات مشتريات | 4 |
-| صور معرض المنتجات | 0 |
-| ملفات صور المنتجات في Storage | 0 |
-| ملفات صور المتاجر في Storage | 0 |
+| صور معرض المنتجات | لم يُعد فحصها في هذا الاستعلام |
+| ملفات صور المنتجات في Storage | 10 |
+| ملفات صور المتاجر في Storage | لم يُعد فحص عددها |
 | منتجات مختارة للرئيسية | 2 |
 | شركات اتصالات فعالة غير تجريبية | 2 |
 | خدمات اتصالات منشورة غير تجريبية | 6 |
@@ -41,12 +41,22 @@ PostgreSQL: 17.12 — Region: `eu-central-1`
 
 `accessory_compatibility`, `admin_audit_logs`, `admin_order_notes`, `admins`, `brands`, `categories`, `email_outbox`, `exchange_rates`, `governorates`, `homepage_product_highlights`, `merchant_applications`, `merchant_trial_claims`, `mobile_operators`, `operator_services`, `order_items`, `order_status_history`, `orders`, `product_images`, `product_requests`, `product_shop_review_reports`, `product_shop_reviews`, `product_variants`, `products`, `profiles`, `shop_branch_requests`, `shop_contacts`, `shop_products`, `shop_subscriptions`, `shops`, `subscription_payment_requests`, `subscription_payment_settings`, `syrian_admin_areas`.
 
+## نتائج الفحص المباشر — 16 ديسمبر 2026
+
+- المشروع `ACTIVE_HEALTHY` ويعمل على PostgreSQL 17.12 في `eu-central-1`.
+- لا توجد جداول `public` بلا RLS، ولا عروض بأسعار أو عملات تخزين غير صالحة.
+- المشغلات المطلوبة `profiles_account_type_immutable` و`shop_products_touch` موجودة، والفهارس الخمسة المطلوبة موجودة.
+- مخزنا `product-images` و`shop-images` موجودان ومضبوطان للقراءة العامة؛ مخزن صور المنتجات مضبوط بحد 5MB.
+- يوجد سعر صرف USD/SYP حقيقي نشط واحد و4 متاجر حقيقية نشطة.
+
 ## الترحيلات وإعادة البناء
 
 - أضيف العمود `homepage_product_highlights.featured_badge` بنص افتراضي `رائج` وحد أقصى 40 حرفاً عبر Migration `20261215172543_customize_featured_product_badges`؛ بقيت صلاحيات الجدول وسياسات RLS كما هي.
 
-- سجل Supabase يحتوي على 56 ترحيلاً.
-- ملفات GitHub تطابق الإصدارات والأسماء المسجلة في Supabase: 56/56.
+- بعد المقارنة التفصيلية أصبح عدد الإصدارات والأسماء **74/74**. لا توجد إصدارات DB-only أو GitHub-only ولا اختلافات اسمية متبقية.
+- صُححت أسماء الملفين `20261215224911_include_existing_current_subscriptions_in_finance.sql` و`20261215233743_20261216023200_add_user_notification_inbox_and_admin_broadcasts.sql`.
+- أضيف الملفان `20261215182908_restrict_payment_settings_updates_to_owner.sql` و`20261215183349_restrict_audit_log_read_to_primary_owner.sql`. محتواهما إعادة بناء موثقة من تعريفات السياسات الحية، وليس النص التاريخي الأصلي المحفوظ في Supabase.
+- الإصدار `20261215165423` له تعارض تاريخي في الاسم: Supabase يسميه `switch_email_dispatch_to_named_secret_key`، بينما SQL Git التاريخي يطبق إدارة المالك والمدير الثاني. تم توحيد اسم الملف مع Supabase، والإبقاء على SQL الإداري، وتوثيق أن تنفيذ البريد المثبت موجود في `20261215222952`.
 - أثناء المراجعة ظهر اختلاف في اسمي/إصداري آخر ترحيلين الخاصين بتحديثات الطلبات وسجل حالاتها. تمت مطابقة أسماء الملفين مع سجلات Supabase بعد التحقق من محتواهما ومقارنته بالبنية الحية.
 - الترحيلان المعتمدان في GitHub:
   - `20261211121051_enable_order_realtime_updates.sql`
@@ -54,7 +64,7 @@ PostgreSQL: 17.12 — Region: `eu-central-1`
 - تم التحقق من وجود جدول `order_status_history` وسياسة قراءة المشاركين ومشغل تسجيل الحالات.
 - تم التحقق من إدراج `public.orders` في `supabase_realtime`.
 - ملف baseline المعتمد: `supabase/migrations/20261208172944_jawal_schema_baseline.sql`.
-- لم يتم اختبار إعادة بناء قاعدة فارغة من baseline وجميع الترحيلات. لا تنفذ reset أو restore على قاعدة التطوير الحالية لهذا الغرض.
+- لم يتم اختبار إعادة بناء قاعدة فارغة من baseline وجميع الترحيلات. لا تنفذ reset أو restore على قاعدة التطوير الحالية لهذا الغرض. تطابق 74/74 الحالي هو تطابق سجل/أسماء، وليس بديلاً عن اختبار إعادة البناء.
 
 ## الطلبات وسجل الحالات
 

@@ -1,3 +1,13 @@
+-- Migration registry reconciliation note.
+-- Supabase records version 20261215165423 with the name
+-- switch_email_dispatch_to_named_secret_key, while the historical SQL
+-- committed under this version implements protected owner/secondary-admin
+-- roles. The original email-switch SQL is not recoverable from the registry.
+-- The later 20261215222952 migration contains the verified named-secret
+-- implementation. This file retains the applied admin SQL so a rebuild does
+-- not lose the schema state, and the discrepancy is documented rather than
+-- silently fabricated.
+
 -- Add protected primary/secondary administrator roles.
 alter table public.admins
   add column if not exists role text not null default 'admin';
