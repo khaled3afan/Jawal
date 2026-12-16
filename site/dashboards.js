@@ -36,7 +36,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show,n
     activeTab = initial || tabs[0][0];
     $('accountTitle').textContent = title;
     $('accountSubtitle').textContent = subtitle;
-    const tabIcons = {notifications:'🔔',overview:'📊',finance:'💰',homepage:'⭐',rates:'💱',merchantApplications:'🧑‍💼',requests:'📨',products:'📦',shops:'🏪',payments:'💳',paymentSettings:'⚙️',categories:'🏷️',profile:'👤',operators:'📶',orders:'🧾',subscriptions:'📅',offers:'💰',merchantApplication:'🤝',users:'👥',allOrders:'🧾',reviews:'⭐',audit:'📋'};
+    const tabIcons = {notifications:'🔔',overview:'📊',reports:'📈',finance:'💰',homepage:'⭐',rates:'💱',merchantApplications:'🧑‍💼',requests:'📨',products:'📦',shops:'🏪',payments:'💳',paymentSettings:'⚙️',categories:'🏷️',profile:'👤',operators:'📶',orders:'🧾',subscriptions:'📅',offers:'💰',merchantApplication:'🤝',users:'👥',allOrders:'🧾',reviews:'⭐',audit:'📋'};
     const tabsElement = $('accountTabs');
     tabsElement.className = 'tabs'+(role==='admin'?' tabs-admin':'');
     tabsElement.innerHTML = tabs.map(tab => '<button type="button" class="tab '+(tab[0]===activeTab?'active':'')+'" data-dash-tab="'+esc(tab[0])+'"><span class="tab-icon" aria-hidden="true">'+(tabIcons[tab[0]]||'📌')+'</span><span class="tab-label">'+esc(tab[1])+'</span></button>').join('');
@@ -84,7 +84,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show,n
   const field = (label,id,type,value,extra) => '<div><label class="label" for="'+id+'">'+label+'</label><input class="field" id="'+id+'" type="'+(type||'text')+'" value="'+esc(value||'')+'" '+(extra||'')+'></div>';
   const options = (rows,idField,labelField,selected) => rows.map(row => '<option value="'+esc(row[idField])+'" '+(String(row[idField])===String(selected)?'selected':'')+'>'+esc(row[labelField])+'</option>').join('');
   const tabsFor = () => role==='admin'
-    ? [['overview','نظرة عامة'],['notifications','الإشعارات'],['users','إدارة المستخدمين'],['allOrders','طلبات المنصة'],['reviews','التقييمات والبلاغات'],...(primaryAdmin?[['audit','سجل العمليات']]:[]),['homepage','مختارات الرئيسية'],['rates','سعر الصرف'],['merchantApplications','طلبات التجار'],['requests','طلبات المنتجات'],['products','الكتالوج'],['shops','التجار والمتاجر'],...(primaryAdmin?[['payments','طلبات الاشتراك'],['finance','المالية']]:[]),['paymentSettings','إعدادات الدفع'],['categories','الأقسام والعلامات'],['operators','شركات الاتصالات'],...(primaryAdmin?[['admins','إدارة المديرين']]:[]),['profile','ملفي']]
+    ? [['overview','نظرة عامة'],['reports','التقارير والتصدير'],['notifications','الإشعارات'],['users','إدارة المستخدمين'],['allOrders','طلبات المنصة'],['reviews','التقييمات والبلاغات'],...(primaryAdmin?[['audit','سجل العمليات']]:[]),['homepage','مختارات الرئيسية'],['rates','سعر الصرف'],['merchantApplications','طلبات التجار'],['requests','طلبات المنتجات'],['products','الكتالوج'],['shops','التجار والمتاجر'],...(primaryAdmin?[['payments','طلبات الاشتراك'],['finance','المالية']]:[]),['paymentSettings','إعدادات الدفع'],['categories','الأقسام والعلامات'],['operators','شركات الاتصالات'],...(primaryAdmin?[['admins','إدارة المديرين']]:[]),['profile','ملفي']]
     : role==='merchant'
       ? [['overview','نظرة عامة'],['notifications','الإشعارات'],['orders','طلبات العملاء'],['shops','متاجري'],['subscriptions','اشتراكاتي'],['offers','عروضي وأسعاري'],['requests','طلبات المنتجات'],['profile','ملفي']]
       : [['overview','نظرة عامة'],['notifications','الإشعارات'],['orders','طلباتي من المتاجر'],['merchantApplication','طلب حساب تاجر'],['profile','ملفي']];
@@ -134,6 +134,7 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show,n
     try {
       if (role==='admin') {
         if (tab==='overview') return await adminOverview(target);
+        if (tab==='reports') return await adminReports(target);
         if (tab==='notifications') return await adminNotifications(target);
         if (tab==='admins' && primaryAdmin) return await adminManagers(target);
         if (tab==='users') return await adminUsers(target);
@@ -1311,6 +1312,113 @@ export function initDashboard({supabase,getSession,getProfile,refreshUser,show,n
         '<div class="muted" style="margin-bottom:12px">عدد الاشتراكات السارية: '+(summary.active_subscription_count||0)+' · تنتهي خلال 14 يوماً: '+(summary.expiring_14d_count||0)+'</div>'+
         (subscriptionRows?'<div class="table-scroll"><table class="admin-data-table"><thead><tr><th>المتجر</th><th>الخطة</th><th>تاريخ الانتهاء</th><th>القيمة الاسمية</th></tr></thead><tbody>'+subscriptionRows+'</tbody></table></div>':'<div class="empty">لا توجد اشتراكات سارية.</div>'));
     bindTableTools(target,'financePaymentsTools');
+  }
+
+  async function adminReports(target) {
+    if(!admin){fail(target,new Error('هذه التقارير متاحة للمديرين فقط.'));return;}
+    const today=new Date();
+    const endDate=today.toISOString().slice(0,10);
+    const startDate=new Date(today.getTime()-29*24*60*60*1000).toISOString().slice(0,10);
+    target.innerHTML=shell('التقارير والتصدير','تقارير تشغيلية بفترة زمنية محددة. قيمة الطلبات ليست إيراداً للمنصة؛ الإيرادات تعرض من سجل الدفعات المؤكدة فقط.',
+      '<form id="reportsFilters" class="formgrid">'+
+      field('من تاريخ','reportFrom','date',startDate,'required')+
+      field('إلى تاريخ','reportTo','date',endDate,'required')+
+      '<div class="full"><button class="btn" type="submit">تحديث التقارير</button><span class="muted" id="reportsPeriodHint">يتم تضمين يوم النهاية كاملاً.</span></div></form>'+
+      '<div id="reportsResult"><div class="empty">جارٍ تحميل التقارير…</div></div>');
+    const result=$('reportsResult');
+    const csvCell=value=>{
+      let textValue=String(value??'');
+      if(/^[\s]*[=+\-@]/.test(textValue))textValue="'"+textValue;
+      return '"'+textValue.replace(/"/g,'""')+'"';
+    };
+    const downloadCsv=(filename,headers,rows)=>{
+      const csv='\uFEFF'+[headers,...rows].map(row=>row.map(csvCell).join(',')).join('\r\n');
+      const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
+      const url=URL.createObjectURL(blob);
+      const link=document.createElement('a');link.href=url;link.download=filename;document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+    };
+    const table=(title,subtitle,id,headers,rows,exportName,exportRows)=>{
+      const body=rows.length
+        ? '<div class="table-scroll"><table class="admin-data-table"><thead><tr>'+headers.map(x=>'<th>'+x[0]+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr data-page-row data-search="'+esc(row.search||'')+'">'+row.cells.map(cell=>'<td>'+cell+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'
+        : '<div class="empty">لا توجد بيانات ضمن الفترة المحددة.</div>';
+      return shell(title,subtitle,
+        '<div class="dash-actions"><button type="button" class="btn ghost" data-report-export="'+exportName+'">تنزيل CSV المتوافق مع Excel</button></div>'+
+        (rows.length?tableToolsMarkup(id,'ابحث في التقرير...'):'')+body);
+    };
+    const exportData={};
+    const load=async()=>{
+      const from=$('reportFrom').value,to=$('reportTo').value;
+      if(!from||!to||from>to){result.innerHTML=note('تحقق من تاريخ البداية والنهاية.','error');return;}
+      const fromIso=new Date(from+'T00:00:00').toISOString();
+      const toDate=new Date(to+'T00:00:00');toDate.setDate(toDate.getDate()+1);
+      const toIso=toDate.toISOString();
+      result.innerHTML='<div class="empty">جارٍ إعداد التقارير…</div>';
+      try{
+        const response=await query(supabase.rpc('admin_get_operational_reports',{p_from:fromIso,p_to:toIso}));
+        const data=response.data||{},summary=data.summary||{};
+        const orderRows=(data.orders||[]).map(item=>({
+          search:[item.order_code,item.shop_name,item.customer_name,item.status].join(' ').toLocaleLowerCase(),
+          cells:['<strong>'+esc(item.order_code)+'</strong>',dateText(item.created_at),esc(item.shop_name),esc(item.customer_name),esc(orderStatusText(item.status)),money(item.total_usd)]
+        }));
+        const shopRows=(data.shops||[]).map(item=>({
+          search:[item.name,item.owner_name,item.city,item.area,item.status].join(' ').toLocaleLowerCase(),
+          cells:['<strong>'+esc(item.name)+'</strong>',esc(item.owner_name),esc([item.city,item.area].filter(Boolean).join(' / ')||'—'),esc(statusText(item.status)),Number(item.offers_count||0),Number(item.orders_count||0),dateText(item.created_at)]
+        }));
+        const categoryRows=(data.products_by_category||[]).map(item=>({search:item.category||'',cells:[esc(item.category||'غير مصنف'),Number(item.products_count||0)]}));
+        const userRows=(data.users||[]).map(item=>({
+          search:[item.display_name,item.account_type].join(' ').toLocaleLowerCase(),
+          cells:[esc(item.display_name||'—'),esc(item.account_type==='merchant'?'تاجر':'مستخدم'),dateText(item.created_at)]
+        }));
+        const statusRows=(data.orders_by_status||[]).map(item=>'<span class="tag" style="margin:3px">'+esc(orderStatusText(item.status))+' · '+Number(item.count||0)+'</span>').join('')||'<span class="muted">لا توجد طلبات.</span>';
+        exportData.orders={headers:['رقم الطلب','تاريخ الإنشاء','المتجر','اسم العميل','الحالة','قيمة الطلب USD'],rows:(data.orders||[]).map(x=>[x.order_code,x.created_at,x.shop_name,x.customer_name,orderStatusText(x.status),x.total_usd])};
+        exportData.shops={headers:['المتجر','مالك المتجر','المدينة / المنطقة','الحالة','العروض النشطة','طلبات الفترة','تاريخ الإنشاء'],rows:(data.shops||[]).map(x=>[x.name,x.owner_name,[x.city,x.area].filter(Boolean).join(' / '),statusText(x.status),x.offers_count,x.orders_count,x.created_at])};
+        exportData.categories={headers:['القسم','عدد المنتجات المضافة'],rows:(data.products_by_category||[]).map(x=>[x.category,x.products_count])};
+        exportData.users={headers:['الاسم الظاهر','نوع الحساب','تاريخ التسجيل'],rows:(data.users||[]).map(x=>[x.display_name,x.account_type==='merchant'?'تاجر':'مستخدم',x.created_at])};
+        result.innerHTML=
+          shell('ملخص الفترة','من '+esc(from)+' إلى '+esc(to)+' · تعرض الجداول حتى 500 سجل لكل تقرير.',
+            stats([
+              stat(summary.orders_count||0,'الطلبات'),
+              stat(money(summary.orders_value_usd),'قيمة الطلبات بالدولار'),
+              stat(summary.completed_orders||0,'طلبات مكتملة'),
+              stat(summary.pending_orders||0,'طلبات بانتظار المتجر'),
+              stat(summary.shops_created||0,'متاجر أُنشئت'),
+              stat(summary.active_shops||0,'متاجر نشطة حالياً'),
+              stat(summary.products_created||0,'منتجات أُضيفت'),
+              stat(summary.offers_created||0,'عروض أُنشئت'),
+              stat(summary.new_merchants||0,'حسابات تجار جديدة'),
+              stat(summary.new_customers||0,'حسابات مستخدمين جديدة')
+            ])+
+            '<div style="margin-top:14px"><strong>حالات الطلبات</strong><div style="margin-top:8px">'+statusRows+'</div></div>')+
+          table('تفاصيل الطلبات','قيمة الطلب تعكس طلب العميل لدى المتجر، ولا تعني تحصيلاً مالياً للمنصة.','reportOrdersTools',[['رقم الطلب'],['التاريخ'],['المتجر'],['العميل'],['الحالة'],['القيمة USD']],orderRows,'orders')+
+          table('المتاجر والفروع','المتاجر غير التجريبية التي أُنشئت خلال الفترة. لا تتضمن أرقام اتصال أو بيانات حساسة.','reportShopsTools',[['المتجر'],['المالك'],['المدينة / المنطقة'],['الحالة'],['العروض النشطة'],['طلبات الفترة'],['تاريخ الإنشاء']],shopRows,'shops')+
+          table('المنتجات حسب القسم','عدد المنتجات التي أُضيفت إلى الكتالوج خلال الفترة.','reportCategoriesTools',[['القسم'],['عدد المنتجات']],categoryRows,'categories')+
+          table('تسجيلات الحسابات','الحسابات التي أُنشئت خلال الفترة، دون البريد أو الهاتف.','reportUsersTools',[['الاسم الظاهر'],['نوع الحساب'],['تاريخ التسجيل']],userRows,'users');
+        if(orderRows.length)bindTableTools(result,'reportOrdersTools');
+        if(shopRows.length)bindTableTools(result,'reportShopsTools');
+        if(categoryRows.length)bindTableTools(result,'reportCategoriesTools');
+        if(userRows.length)bindTableTools(result,'reportUsersTools');
+        result.querySelectorAll('[data-report-export]').forEach(button=>button.addEventListener('click',()=>{
+          const key=button.dataset.reportExport,entry=exportData[key];if(!entry)return;
+          downloadCsv('jawal-'+key+'-'+from+'-'+to+'.csv',entry.headers,entry.rows);
+        }));
+        if(primaryAdmin){
+          const finance=await query(supabase.rpc('admin_get_finance_report',{p_from:fromIso,p_to:toIso}));
+          const fd=finance.data||{},fs=fd.summary||{};
+          exportData.payments={headers:['تاريخ الاستلام','المتجر','التاجر','الخطة','طريقة الدفع','المبلغ SYP','مرجع العملية'],rows:(fd.payments||[]).map(x=>[x.paid_at,x.shop_name,x.merchant_name,x.plan_code,x.payment_method,x.amount_syp,x.transaction_reference])};
+          const financeRows=(fd.payments||[]).map(x=>'<tr data-page-row data-search="'+esc([x.shop_name,x.merchant_name,x.transaction_reference].join(' ').toLocaleLowerCase())+'"><td>'+dateText(x.paid_at)+'</td><td>'+esc(x.shop_name)+'</td><td>'+esc(x.merchant_name||'')+'</td><td>'+esc(x.plan_code)+'</td><td>'+esc(x.payment_method)+'</td><td><strong>'+Number(x.amount_syp||0).toLocaleString('ar-SY')+' ل.س</strong></td><td>'+esc(x.transaction_reference||'—')+'</td></tr>').join('');
+          result.insertAdjacentHTML('beforeend',shell('الملخص المالي للمالك فقط','المبالغ التي تم تأكيد استلامها فعلياً ضمن الفترة. لا تدخل طلبات الدفع المعلقة أو الاشتراكات المجانية في الإيراد.',
+            stats([stat(Number(fs.received_syp||0).toLocaleString('ar-SY')+' ل.س','المبالغ المستلمة'),stat(fs.payments_count||0,'دفعات مؤكدة'),stat(fs.pending_payment_count||0,'طلبات دفع معلقة')])+
+            '<div class="dash-actions"><button type="button" class="btn ghost" data-report-export="payments">تنزيل سجل الدفعات CSV</button></div>'+
+            (financeRows?tableToolsMarkup('reportPaymentsTools','ابحث باسم المتجر أو التاجر أو المرجع...')+'<div class="table-scroll"><table class="admin-data-table"><thead><tr><th>تاريخ الاستلام</th><th>المتجر</th><th>التاجر</th><th>الخطة</th><th>طريقة الدفع</th><th>المبلغ</th><th>المرجع</th></tr></thead><tbody>'+financeRows+'</tbody></table></div>':'<div class="empty">لا توجد دفعات مؤكدة ضمن الفترة.</div>')));
+          if(financeRows)bindTableTools(result,'reportPaymentsTools');
+          result.querySelectorAll('[data-report-export="payments"]').forEach(button=>button.addEventListener('click',()=>{
+            const entry=exportData.payments;downloadCsv('jawal-payments-'+from+'-'+to+'.csv',entry.headers,entry.rows);
+          }));
+        }
+      }catch(error){result.innerHTML=note(error?.message||'تعذر تحميل التقارير. تحقق من الصلاحيات والاتصال.','error');}
+    };
+    $('reportsFilters').addEventListener('submit',event=>{event.preventDefault();load();});
+    await load();
   }
 
   async function adminOperators(target) {
