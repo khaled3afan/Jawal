@@ -8,7 +8,7 @@ class CategoryItem {
   factory CategoryItem.fromMap(Map<String, dynamic> map) => CategoryItem(
     id: (map['id'] as num).toInt(), name: map['name_ar'] as String? ?? 'قسم',
     parentId: (map['parent_id'] as num?)?.toInt(), slug: map['slug'] as String? ?? '',
-    sortOrder: (map['sort_order'] as num?)?.toInt(),
+    sortOrder: (map['sort_order'] as num?)?.toInt() ?? 0,
   );
 }
 
