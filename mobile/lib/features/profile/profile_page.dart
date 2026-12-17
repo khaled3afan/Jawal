@@ -77,21 +77,24 @@ class _ProfileItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 9),
-      decoration: BoxDecoration(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 9),
+      child: Material(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: const Color(0xFFE9EEEA)),
-      ),
-      child: ListTile(
-        leading: Icon(icon, color: AppTheme.green),
-        title: Text(title,
-            style: const TextStyle(
-                fontWeight: FontWeight.w600, color: AppTheme.ink)),
-        trailing:
-            const Icon(Icons.chevron_left_rounded, color: AppTheme.muted),
-        onTap: () {},
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(15),
+          side: const BorderSide(color: Color(0xFFE9EEEA)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: ListTile(
+          leading: Icon(icon, color: AppTheme.green),
+          title: Text(title,
+              style: const TextStyle(
+                  fontWeight: FontWeight.w600, color: AppTheme.ink)),
+          trailing:
+              const Icon(Icons.chevron_left_rounded, color: AppTheme.muted),
+          onTap: () {},
+        ),
       ),
     );
   }
